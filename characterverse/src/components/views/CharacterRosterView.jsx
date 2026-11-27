@@ -35,18 +35,18 @@ export default function CharacterRosterView() {
   return (
     <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6 space-y-6 max-w-7xl mx-auto w-full">
       {/* Header banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#dbcee2] pb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#332B24] pb-6">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold text-[#7544ae] uppercase tracking-widest">Character Archive</span>
-            <span className="text-xs bg-[#f4edf8] text-[#7544ae] border border-[#dbcee2] px-2 py-0.5 rounded-full font-bold">
+            <span className="text-xs font-bold text-[#FF6A2A] uppercase tracking-widest">Character Archive</span>
+            <span className="text-xs bg-[#1E1A16] text-[#FF6A2A] border border-[#332B24] px-2 py-0.5 rounded-full font-bold">
               {characters.length} Heroes Available
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#261b35] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-black text-[#F4EFE7] tracking-tight">
             Select Your Champion
           </h1>
-          <p className="text-sm text-[#766c83] mt-1 max-w-2xl">
+          <p className="text-sm text-[#B8AC9C] mt-1 max-w-2xl">
             Choose any character to inspect, rotate, and customize in real-time inside the 3D Studio.
           </p>
         </div>
@@ -60,11 +60,11 @@ export default function CharacterRosterView() {
               placeholder="Search hero or role…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="bg-white border border-[#dbcee2] rounded-xl pl-9 pr-4 py-2 text-xs text-[#261b35] placeholder:text-slate-400 focus:outline-none focus:border-[#7544ae] focus:ring-1 focus:ring-[#7544ae]/30 w-full sm:w-56 shadow-xs"
+              className="bg-[#161412] border border-[#332B24] rounded-xl pl-9 pr-4 py-2 text-xs text-[#F4EFE7] placeholder:text-slate-400 focus:outline-none focus:border-[#FF6A2A] focus:ring-1 focus:ring-[#FF6A2A]/30 w-full sm:w-56 shadow-xs"
             />
           </div>
 
-          <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#dbcee2] shadow-xs">
+          <div className="flex items-center gap-1 bg-[#161412] p-1 rounded-xl border border-[#332B24] shadow-xs">
             {['ALL', 'RARE', 'EPIC', 'LEGENDARY'].map((r) => {
               const active = filter === r;
               const cfg = r !== 'ALL' ? getRarityConfig(r) : null;
@@ -75,8 +75,8 @@ export default function CharacterRosterView() {
                   className={[
                     'text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-all',
                     active
-                      ? 'bg-[#7544ae] text-white shadow-xs'
-                      : 'text-[#766c83] hover:text-[#261b35] hover:bg-[#f5edf8]',
+                      ? 'bg-[#FF6A2A] text-white shadow-xs'
+                      : 'text-[#B8AC9C] hover:text-[#F4EFE7] hover:bg-[#f5edf8]',
                   ].join(' ')}
                 >
                   {r === 'ALL' ? 'All' : cfg?.label}
@@ -101,8 +101,8 @@ export default function CharacterRosterView() {
               className={[
                 'rounded-2xl border p-5 flex flex-col justify-between transition-all duration-300 relative overflow-hidden group shadow-xs',
                 isSelected
-                  ? 'bg-gradient-to-b from-white to-[#fbf8fe] border-[#7544ae] ring-2 ring-[#7544ae]/40 shadow-sm'
-                  : 'bg-white border-[#dbcee2] hover:border-[#ba9fcb] hover:shadow-md',
+                  ? 'bg-gradient-to-b from-white to-[#fbf8fe] border-[#FF6A2A] ring-2 ring-[#FF6A2A]/40 shadow-sm'
+                  : 'bg-[#161412] border-[#332B24] hover:border-[#4A3D32] hover:shadow-md',
               ].join(' ')}
               style={isSelected ? { boxShadow: `0 0 20px -4px ${rarity.glowColor}` } : {}}
             >
@@ -141,38 +141,38 @@ export default function CharacterRosterView() {
                     }}
                   >
                     <span className="drop-shadow">{char.name.charAt(0)}</span>
-                    <div className="absolute top-0 left-0 w-full h-1/2 bg-white/20 rounded-t-2xl" />
+                    <div className="absolute top-0 left-0 w-full h-1/2 bg-[#161412]/20 rounded-t-2xl" />
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-black text-[#261b35] group-hover:text-[#7544ae] transition-colors">
+                    <h3 className="text-lg font-black text-[#F4EFE7] group-hover:text-[#FF6A2A] transition-colors">
                       {char.name}
                     </h3>
-                    <p className="text-xs font-semibold text-[#766c83] mt-0.5">{char.role}</p>
-                    <p className="text-[11px] text-[#766c83] italic mt-1 leading-tight">
+                    <p className="text-xs font-semibold text-[#B8AC9C] mt-0.5">{char.role}</p>
+                    <p className="text-[11px] text-[#B8AC9C] italic mt-1 leading-tight">
                       {char.quote}
                     </p>
                   </div>
                 </div>
 
                 {/* Lore description */}
-                <p className="text-xs text-[#261b35] leading-relaxed bg-[#f8f4fb] p-3 rounded-xl border border-[#dbcee2] mb-4">
+                <p className="text-xs text-[#F4EFE7] leading-relaxed bg-[#141210] p-3 rounded-xl border border-[#332B24] mb-4">
                   {char.description}
                 </p>
 
                 {/* Visual stats comparison preview */}
-                <div className="space-y-1.5 bg-[#fbf9fc] p-3 rounded-xl border border-[#dbcee2] mb-4">
+                <div className="space-y-1.5 bg-[#fbf9fc] p-3 rounded-xl border border-[#332B24] mb-4">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[#766c83]">Agility</span>
-                    <span className="font-bold text-[#261b35]">{char.attributes.agility}</span>
+                    <span className="text-[#B8AC9C]">Agility</span>
+                    <span className="font-bold text-[#F4EFE7]">{char.attributes.agility}</span>
                   </div>
                   <div className="h-1 bg-[#ebe3f0] rounded-full overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${char.attributes.agility}%`, background: char.colors.accentColor }} />
                   </div>
 
                   <div className="flex items-center justify-between text-[11px] pt-1">
-                    <span className="text-[#766c83]">Dash Speed</span>
-                    <span className="font-bold text-[#261b35]">{char.attributes.dashSpeed}</span>
+                    <span className="text-[#B8AC9C]">Dash Speed</span>
+                    <span className="font-bold text-[#F4EFE7]">{char.attributes.dashSpeed}</span>
                   </div>
                   <div className="h-1 bg-[#ebe3f0] rounded-full overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${char.attributes.dashSpeed}%`, background: char.colors.accentColor }} />
@@ -185,7 +185,7 @@ export default function CharacterRosterView() {
                 {!isOwned && (
                   <button
                     onClick={() => unlockCharacter(char.id)}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold text-white transition-all shadow-md hover:brightness-105 active:scale-95 bg-gradient-to-r from-amber-600 via-[#7544ae] to-[#542b82]"
+                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold text-white transition-all shadow-md hover:brightness-105 active:scale-95 bg-gradient-to-r from-amber-600 via-[#FF6A2A] to-[#E05519]"
                   >
                     <Lock className="w-3.5 h-3.5 text-amber-300" />
                     <span>Unlock (2,000 Coins)</span>
@@ -193,7 +193,7 @@ export default function CharacterRosterView() {
                 )}
                 <button
                   onClick={() => handleCustomize(char.id)}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold text-white transition-all shadow-md hover:brightness-105 active:scale-95 bg-gradient-to-r from-[#7544ae] to-[#542b82]"
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold text-white transition-all shadow-md hover:brightness-105 active:scale-95 bg-gradient-to-r from-[#FF6A2A] to-[#E05519]"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>{isOwned ? "Customize in 3D" : "Inspect in 3D"}</span>

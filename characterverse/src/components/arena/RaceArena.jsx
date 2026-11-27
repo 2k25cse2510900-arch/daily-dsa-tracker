@@ -780,12 +780,12 @@ function RaceModeSelectionModal({
               padding: '10px 24px',
               borderRadius: '12px',
               border: 'none',
-              background: 'linear-gradient(135deg, #7544ae 0%, #4f46e5 100%)',
+              background: 'linear-gradient(135deg, #FF6A2A 0%, #4f46e5 100%)',
               color: '#ffffff',
               fontWeight: '800',
               fontSize: '13px',
               cursor: 'pointer',
-              boxShadow: '0 4px 14px rgba(117, 68, 174, 0.4)',
+              boxShadow: '0 4px 14px rgba(255, 106, 42, 0.4)',
             }}
           >
             Enter Live Arena →

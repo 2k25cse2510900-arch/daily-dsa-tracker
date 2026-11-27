@@ -36,14 +36,14 @@ const SLOT_LABELS = {
 function StatBar({ label, value, color }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[10px] text-[#766c83] w-20 flex-shrink-0">{label}</span>
+      <span className="text-[10px] text-[#B8AC9C] w-20 flex-shrink-0">{label}</span>
       <div className="flex-1 h-1.5 bg-[#ebe3f0] rounded-full overflow-hidden">
         <div
           className="h-full rounded-full transition-all duration-700"
           style={{ width: `${value}%`, background: color }}
         />
       </div>
-      <span className="text-[10px] font-bold text-[#261b35] w-6 text-right">{value}</span>
+      <span className="text-[10px] font-bold text-[#F4EFE7] w-6 text-right">{value}</span>
     </div>
   );
 }
@@ -60,7 +60,7 @@ function EquipSlot({ slotKey, item, onOpenSlot }) {
       {/* Icon */}
       <div
         className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs transition-transform group-hover:scale-105"
-        style={{ background: item ? slotRarity.accentHex + '20' : '#f0e8f7' }}
+        style={{ background: item ? slotRarity.accentHex + '20' : '#1E1A16' }}
       >
         <Icon
           className="w-3.5 h-3.5"
@@ -70,8 +70,8 @@ function EquipSlot({ slotKey, item, onOpenSlot }) {
 
       {/* Info */}
       <div className="flex-1 min-w-0">
-        <p className="text-[10px] text-[#766c83]">{SLOT_LABELS[slotKey]}</p>
-        <p className={`text-xs font-semibold truncate ${item ? 'text-[#261b35] group-hover:text-[#7544ae]' : 'text-[#9e94aa]'}`}>
+        <p className="text-[10px] text-[#B8AC9C]">{SLOT_LABELS[slotKey]}</p>
+        <p className={`text-xs font-semibold truncate ${item ? 'text-[#F4EFE7] group-hover:text-[#FF6A2A]' : 'text-[#9e94aa]'}`}>
           {item ? item.name : '— Empty Slot —'}
         </p>
       </div>
@@ -83,7 +83,7 @@ function EquipSlot({ slotKey, item, onOpenSlot }) {
             {slotRarity.label.slice(0, 3).toUpperCase()}
           </span>
         )}
-        <ChevronRight className="w-3 h-3 text-[#9e94aa] group-hover:text-[#7544ae] group-hover:translate-x-0.5 transition-all" />
+        <ChevronRight className="w-3 h-3 text-[#9e94aa] group-hover:text-[#FF6A2A] group-hover:translate-x-0.5 transition-all" />
       </div>
     </button>
   );
@@ -114,7 +114,7 @@ export default function CharacterDetails() {
   if (!selectedCharacter) {
     return (
       <div className="flex items-center justify-center h-full">
-        <p className="text-[#766c83] text-sm">No character selected</p>
+        <p className="text-[#B8AC9C] text-sm">No character selected</p>
       </div>
     );
   }
@@ -158,29 +158,29 @@ export default function CharacterDetails() {
           >
             {selectedCharacter.name}
           </h2>
-          <p className="text-xs text-[#766c83] mt-0.5 font-medium">{selectedCharacter.role}</p>
+          <p className="text-xs text-[#B8AC9C] mt-0.5 font-medium">{selectedCharacter.role}</p>
 
           {/* Active Colors Swatch Row */}
-          <div className="flex items-center gap-3 mt-2.5 bg-[#f8f4fb] p-2 rounded-xl border border-[#dbcee2]">
+          <div className="flex items-center gap-3 mt-2.5 bg-[#141210] p-2 rounded-xl border border-[#332B24]">
             <div className="flex items-center gap-1.5">
-              <span className="w-4 h-4 rounded-md border border-[#dbcee2] shadow-xs" style={{ background: colors.baseColor }} />
-              <span className="text-[10px] text-[#766c83]">Clothing</span>
+              <span className="w-4 h-4 rounded-md border border-[#332B24] shadow-xs" style={{ background: colors.baseColor }} />
+              <span className="text-[10px] text-[#B8AC9C]">Clothing</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-4 h-4 rounded-md border border-[#dbcee2] shadow-xs" style={{ background: colors.secondaryColor }} />
-              <span className="text-[10px] text-[#766c83]">Cape</span>
+              <span className="w-4 h-4 rounded-md border border-[#332B24] shadow-xs" style={{ background: colors.secondaryColor }} />
+              <span className="text-[10px] text-[#B8AC9C]">Cape</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-4 h-4 rounded-md border border-[#dbcee2] shadow-xs" style={{ background: colors.accentColor }} />
-              <span className="text-[10px] text-[#766c83]">Accent</span>
+              <span className="w-4 h-4 rounded-md border border-[#332B24] shadow-xs" style={{ background: colors.accentColor }} />
+              <span className="text-[10px] text-[#B8AC9C]">Accent</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-4 h-4 rounded-md border border-[#dbcee2] shadow-xs" style={{ background: colors.podiumGlow }} />
-              <span className="text-[10px] text-[#766c83]">Glow</span>
+              <span className="w-4 h-4 rounded-md border border-[#332B24] shadow-xs" style={{ background: colors.podiumGlow }} />
+              <span className="text-[10px] text-[#B8AC9C]">Glow</span>
             </div>
             <button
               onClick={() => { setActiveWardrobeCategory('color'); setActiveTab('wardrobe'); }}
-              className="ml-auto text-[10px] font-bold text-[#7544ae] hover:underline flex items-center gap-1"
+              className="ml-auto text-[10px] font-bold text-[#FF6A2A] hover:underline flex items-center gap-1"
             >
               <Palette className="w-3 h-3" />
               <span>Paint</span>
@@ -189,17 +189,17 @@ export default function CharacterDetails() {
         </div>
 
         {/* Description */}
-        <div className="bg-[#fbf9fc] rounded-xl p-3 border border-[#dbcee2]">
-          <p className="text-xs text-[#261b35] leading-relaxed">{selectedCharacter.description}</p>
-          <p className="text-[11px] text-[#766c83] mt-2 italic">{selectedCharacter.quote}</p>
+        <div className="bg-[#fbf9fc] rounded-xl p-3 border border-[#332B24]">
+          <p className="text-xs text-[#F4EFE7] leading-relaxed">{selectedCharacter.description}</p>
+          <p className="text-[11px] text-[#B8AC9C] mt-2 italic">{selectedCharacter.quote}</p>
         </div>
 
         {/* Hero Outfit Section */}
-        <div className="bg-[#fbf9fc] rounded-2xl p-3 border border-[#dbcee2] space-y-3 shadow-xs">
+        <div className="bg-[#fbf9fc] rounded-2xl p-3 border border-[#332B24] space-y-3 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <h3 className="text-[11px] font-bold text-[#261b35] uppercase tracking-wider">
+              <h3 className="text-[11px] font-bold text-[#F4EFE7] uppercase tracking-wider">
                 Hero Outfit ({outfits?.length || 1} Option{outfits?.length === 1 ? '' : 's'})
               </h3>
             </div>
@@ -213,7 +213,7 @@ export default function CharacterDetails() {
                 <span>Revert</span>
               </button>
             ) : (
-              <span className="text-[10px] text-[#766c83] font-medium">Select &amp; Unlock</span>
+              <span className="text-[10px] text-[#B8AC9C] font-medium">Select &amp; Unlock</span>
             )}
           </div>
 
@@ -233,12 +233,12 @@ export default function CharacterDetails() {
                   className={[
                     'p-2 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between gap-1.5 relative overflow-hidden group select-none',
                     isOutfitPreviewing
-                      ? 'bg-gradient-to-b from-[#fbf8fe] to-[#f4edf8] border-[#7544ae] ring-2 ring-[#7544ae]/50 shadow-sm scale-[1.02]'
+                      ? 'bg-gradient-to-b from-[#fbf8fe] to-[#1E1A16] border-[#FF6A2A] ring-2 ring-[#FF6A2A]/50 shadow-sm scale-[1.02]'
                       : isOutfitEquipped
                       ? 'bg-emerald-50 border-emerald-300 shadow-xs'
                       : isOutfitLocked
                       ? 'bg-slate-50 border-slate-200 hover:border-amber-300'
-                      : 'bg-white border-[#dbcee2] hover:bg-[#f8f4fb] hover:border-[#ba9fcb]',
+                      : 'bg-[#161412] border-[#332B24] hover:bg-[#141210] hover:border-[#4A3D32]',
                   ].join(' ')}
                   title={`${outfit.name}: Click to Preview in 3D`}
                 >
@@ -250,10 +250,10 @@ export default function CharacterDetails() {
                     }}
                   >
                     <Icon className="w-4 h-4 text-white drop-shadow" />
-                    <div className="absolute top-0 left-0 w-full h-1/2 bg-white/20 rounded-t-lg" />
+                    <div className="absolute top-0 left-0 w-full h-1/2 bg-[#161412]/20 rounded-t-lg" />
                   </div>
 
-                  <span className="text-[11px] font-bold text-[#261b35] block truncate w-full leading-tight">
+                  <span className="text-[11px] font-bold text-[#F4EFE7] block truncate w-full leading-tight">
                     {outfit.name}
                   </span>
 
@@ -357,29 +357,29 @@ export default function CharacterDetails() {
                       <span>Unlock {previewed.name} Outfit ({previewed.priceCoins} Coins)</span>
                     </button>
                   )}
-                  <p className="text-[10px] text-[#766c83] text-center">
+                  <p className="text-[10px] text-[#B8AC9C] text-center">
                     Previewing {previewed.name} on 3D turntable.
                   </p>
                 </div>
               );
             })()
           ) : (
-            <div className="flex items-center justify-between text-[10px] text-[#766c83] bg-[#f8f4fb] px-2.5 py-1.5 rounded-xl border border-[#dbcee2]">
-              <span>Current Outfit: <strong className="text-[#261b35] capitalize">{activeEquippedOutfitId?.replace('outfit-', '') || 'Default'}</strong></span>
-              <span className="text-[#766c83]">Click outfit to preview in 3D</span>
+            <div className="flex items-center justify-between text-[10px] text-[#B8AC9C] bg-[#141210] px-2.5 py-1.5 rounded-xl border border-[#332B24]">
+              <span>Current Outfit: <strong className="text-[#F4EFE7] capitalize">{activeEquippedOutfitId?.replace('outfit-', '') || 'Default'}</strong></span>
+              <span className="text-[#B8AC9C]">Click outfit to preview in 3D</span>
             </div>
           )}
         </div>
 
         {/* Equipped Vehicle Row */}
-        <div className="bg-[#fbf9fc] rounded-xl p-3 border border-[#dbcee2] flex items-center justify-between gap-2 shadow-xs">
+        <div className="bg-[#fbf9fc] rounded-xl p-3 border border-[#332B24] flex items-center justify-between gap-2 shadow-xs">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-300 flex items-center justify-center flex-shrink-0">
               <Gauge className="w-4 h-4 text-amber-700" />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] text-[#766c83]">Active Ride</p>
-              <p className="text-xs font-bold text-[#261b35] truncate">
+              <p className="text-[10px] text-[#B8AC9C]">Active Ride</p>
+              <p className="text-xs font-bold text-[#F4EFE7] truncate">
                 {effectiveCharacter.vehicle ? effectiveCharacter.vehicle.name : 'On Foot'}
               </p>
             </div>
@@ -396,16 +396,16 @@ export default function CharacterDetails() {
         {/* Equipped Cosmetics Slots — Phase 2 Interactive */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-[10px] font-bold text-[#766c83] uppercase tracking-widest">Equipped Cosmetics</h3>
+            <h3 className="text-[10px] font-bold text-[#B8AC9C] uppercase tracking-widest">Equipped Cosmetics</h3>
             <button
               onClick={() => setActiveTab('wardrobe')}
-              className="text-[10px] font-bold text-[#7544ae] hover:underline flex items-center gap-0.5"
+              className="text-[10px] font-bold text-[#FF6A2A] hover:underline flex items-center gap-0.5"
             >
               <span>Open Wardrobe</span>
               <ChevronRight className="w-3 h-3" />
             </button>
           </div>
-          <div className="bg-[#fbf9fc] rounded-xl p-2 border border-[#dbcee2] space-y-0.5">
+          <div className="bg-[#fbf9fc] rounded-xl p-2 border border-[#332B24] space-y-0.5">
             {['head', 'face', 'upperBody', 'lowerBody', 'footwear', 'backAccessory', 'effect'].map((slotKey) => (
               <EquipSlot
                 key={slotKey}
@@ -420,13 +420,13 @@ export default function CharacterDetails() {
         {/* Attributes — Phase 4 note */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-[10px] font-semibold text-[#766c83] uppercase tracking-widest">Attributes</h3>
-            <div className="flex items-center gap-1 text-[10px] text-[#766c83]">
+            <h3 className="text-[10px] font-semibold text-[#B8AC9C] uppercase tracking-widest">Attributes</h3>
+            <div className="flex items-center gap-1 text-[10px] text-[#B8AC9C]">
               <Info className="w-3 h-3" />
               <span>Cosmetics do not affect stats</span>
             </div>
           </div>
-          <div className="space-y-2 bg-[#fbf9fc] rounded-xl p-3 border border-[#dbcee2]">
+          <div className="space-y-2 bg-[#fbf9fc] rounded-xl p-3 border border-[#332B24]">
             <StatBar label="Agility" value={attributes.agility} color={colors.accentColor} />
             <StatBar label="Dash Speed" value={attributes.dashSpeed} color={colors.accentColor} />
             <StatBar label="Jump Force" value={attributes.jumpForce} color={colors.accentColor} />
@@ -437,11 +437,11 @@ export default function CharacterDetails() {
       </div>
 
       {/* Action footer */}
-      <div className="flex-shrink-0 px-4 pb-4 pt-2 space-y-2 border-t border-[#dbcee2]">
+      <div className="flex-shrink-0 px-4 pb-4 pt-2 space-y-2 border-t border-[#332B24]">
         {!isOwned ? (
           <button
             onClick={() => unlockCharacter(selectedCharacter.id)}
-            className="w-full rounded-xl py-2.5 text-sm font-bold transition-all duration-200 text-white relative overflow-hidden group shadow-md bg-gradient-to-r from-amber-600 via-[#7544ae] to-[#542b82] hover:brightness-105 active:scale-95 flex items-center justify-center gap-2"
+            className="w-full rounded-xl py-2.5 text-sm font-bold transition-all duration-200 text-white relative overflow-hidden group shadow-md bg-gradient-to-r from-amber-600 via-[#FF6A2A] to-[#E05519] hover:brightness-105 active:scale-95 flex items-center justify-center gap-2"
           >
             <Lock className="w-4 h-4 text-amber-300" />
             <span>Unlock {selectedCharacter.name}</span>
@@ -456,7 +456,7 @@ export default function CharacterDetails() {
         ) : (
           <button
             onClick={equipCurrentCharacter}
-            className="w-full rounded-xl py-2.5 text-sm font-bold transition-all duration-200 text-white relative overflow-hidden group shadow-md bg-gradient-to-r from-[#7544ae] to-[#542b82]"
+            className="w-full rounded-xl py-2.5 text-sm font-bold transition-all duration-200 text-white relative overflow-hidden group shadow-md bg-gradient-to-r from-[#FF6A2A] to-[#E05519]"
           >
             <span className="relative z-10">Set as Active Match Hero</span>
           </button>
@@ -464,7 +464,7 @@ export default function CharacterDetails() {
 
         <button
           onClick={() => setActiveTab('wardrobe')}
-          className="w-full rounded-xl py-2 text-xs font-semibold bg-white hover:bg-[#f8f4fb] text-[#7544ae] hover:text-[#542b82] border border-[#dbcee2] transition-all flex items-center justify-center gap-1.5 shadow-xs"
+          className="w-full rounded-xl py-2 text-xs font-semibold bg-[#161412] hover:bg-[#141210] text-[#FF6A2A] hover:text-[#E05519] border border-[#332B24] transition-all flex items-center justify-center gap-1.5 shadow-xs"
         >
           <Crown className="w-3.5 h-3.5" />
           <span>Customize Cosmetics &amp; Paint</span>

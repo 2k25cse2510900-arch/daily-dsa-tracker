@@ -1318,7 +1318,7 @@ function Podium({ glowColor }) {
 
 function CanvasLoader() {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#080b14] rounded-xl z-20">
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0D0C0B] rounded-xl z-20">
       <div className="w-12 h-12 rounded-full border-4 border-indigo-500/30 border-t-indigo-500 animate-spin" />
       <p className="text-slate-400 text-xs font-semibold tracking-wider uppercase">Loading 3D Studio…</p>
     </div>
@@ -1467,7 +1467,7 @@ class ModelErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/95 backdrop-blur-sm border border-red-200 rounded-2xl p-6 text-center z-20">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#161412]/95 backdrop-blur-sm border border-red-200 rounded-2xl p-6 text-center z-20">
           <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center text-red-500 mb-3 shadow-xs">
             <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
@@ -1475,13 +1475,13 @@ class ModelErrorBoundary extends React.Component {
               <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
           </div>
-          <h3 className="text-base font-black text-[#261b35]">Unable to load {this.props.characterName || 'character'} model</h3>
-          <p className="text-xs text-[#766c83] max-w-sm mt-1 leading-relaxed">
+          <h3 className="text-base font-black text-[#F4EFE7]">Unable to load {this.props.characterName || 'character'} model</h3>
+          <p className="text-xs text-[#B8AC9C] max-w-sm mt-1 leading-relaxed">
             {this.state.error?.message || 'The 3D model asset could not be loaded.'}
           </p>
           <button
             onClick={() => this.setState({ hasError: false, error: null })}
-            className="mt-4 px-4 py-2 bg-gradient-to-r from-[#7544ae] to-[#542b82] text-white rounded-xl text-xs font-bold shadow-md hover:brightness-105 active:scale-95 transition-all"
+            className="mt-4 px-4 py-2 bg-gradient-to-r from-[#FF6A2A] to-[#E05519] text-white rounded-xl text-xs font-bold shadow-md hover:brightness-105 active:scale-95 transition-all"
           >
             Retry Loading
           </button>
@@ -1505,7 +1505,7 @@ export default function CharacterViewer({ characterData, autoRotate, resetTrigge
 
   if (!characterData) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-[#080b14] rounded-xl">
+      <div className="absolute inset-0 flex items-center justify-center bg-[#0D0C0B] rounded-xl">
         <p className="text-slate-500 text-sm">No character selected</p>
       </div>
     );

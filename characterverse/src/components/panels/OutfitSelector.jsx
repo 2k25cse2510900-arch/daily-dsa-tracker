@@ -19,12 +19,12 @@ function OutfitCard({ outfit, isEquipped, isUnlocked, isLocked, isPreviewing, on
       className={[
         'rounded-2xl border p-4 transition-all duration-200 relative overflow-hidden flex flex-col justify-between gap-3 cursor-pointer group select-none shadow-xs',
         isPreviewing
-          ? 'bg-gradient-to-b from-[#fbf8fe] to-[#f4edf8] border-[#7544ae] ring-2 ring-[#7544ae]/40 shadow-sm'
+          ? 'bg-gradient-to-b from-[#fbf8fe] to-[#1E1A16] border-[#FF6A2A] ring-2 ring-[#FF6A2A]/40 shadow-sm'
           : isEquipped
           ? 'bg-emerald-50 border-emerald-300'
           : isLocked
           ? 'bg-slate-50/80 border-slate-200 hover:border-amber-300'
-          : 'bg-white border-[#dbcee2] hover:bg-[#f8f4fb] hover:border-[#ba9fcb]',
+          : 'bg-[#161412] border-[#332B24] hover:bg-[#141210] hover:border-[#4A3D32]',
       ].join(' ')}
       style={isPreviewing ? { boxShadow: `0 0 16px -4px ${rarity.glowColor}` } : {}}
     >
@@ -36,7 +36,7 @@ function OutfitCard({ outfit, isEquipped, isUnlocked, isLocked, isPreviewing, on
           >
             {rarity.label.toUpperCase()}
           </span>
-          <span className="text-[9px] font-semibold text-[#766c83] bg-[#f4edf8] px-1.5 py-0.5 rounded border border-[#dbcee2]">
+          <span className="text-[9px] font-semibold text-[#B8AC9C] bg-[#1E1A16] px-1.5 py-0.5 rounded border border-[#332B24]">
             {outfit.badge}
           </span>
         </div>
@@ -56,7 +56,7 @@ function OutfitCard({ outfit, isEquipped, isUnlocked, isLocked, isPreviewing, on
               LOCKED
             </span>
           ) : isPreviewing ? (
-            <span className="flex items-center gap-1 text-[10px] font-bold bg-[#f4edf8] text-[#7544ae] border border-[#dbcee2] px-2 py-0.5 rounded-full animate-pulse">
+            <span className="flex items-center gap-1 text-[10px] font-bold bg-[#1E1A16] text-[#FF6A2A] border border-[#332B24] px-2 py-0.5 rounded-full animate-pulse">
               <Eye className="w-2.5 h-2.5" />
               PREVIEWING
             </span>
@@ -77,20 +77,20 @@ function OutfitCard({ outfit, isEquipped, isUnlocked, isLocked, isPreviewing, on
           }}
         >
           <Icon className="w-6 h-6 text-white drop-shadow" />
-          <div className="absolute top-0 left-0 w-full h-1/2 bg-white/20 rounded-t-xl" />
+          <div className="absolute top-0 left-0 w-full h-1/2 bg-[#161412]/20 rounded-t-xl" />
         </div>
 
         <div className="min-w-0 flex-1">
-          <h4 className="text-sm font-black text-[#261b35] leading-tight">{outfit.name}</h4>
-          <p className="text-[11px] text-[#766c83] line-clamp-2 mt-0.5 leading-snug">
+          <h4 className="text-sm font-black text-[#F4EFE7] leading-tight">{outfit.name}</h4>
+          <p className="text-[11px] text-[#B8AC9C] line-clamp-2 mt-0.5 leading-snug">
             {outfit.description}
           </p>
         </div>
       </div>
 
       {/* Coordinated Palette Swatches */}
-      <div className="flex items-center justify-between bg-[#f8f4fb] p-2 rounded-xl border border-[#dbcee2]">
-        <span className="text-[10px] font-semibold text-[#766c83]">Palette:</span>
+      <div className="flex items-center justify-between bg-[#141210] p-2 rounded-xl border border-[#332B24]">
+        <span className="text-[10px] font-semibold text-[#B8AC9C]">Palette:</span>
         <div className="flex items-center gap-1.5">
           {[
             { label: 'Clothing', color: outfit.colors.baseColor },
@@ -113,7 +113,7 @@ function OutfitCard({ outfit, isEquipped, isUnlocked, isLocked, isPreviewing, on
         {outfit.features.map((feat, i) => (
           <span
             key={i}
-            className="text-[9px] font-medium text-[#7544ae] bg-[#f4edf8] border border-[#dbcee2] px-1.5 py-0.5 rounded-md"
+            className="text-[9px] font-medium text-[#FF6A2A] bg-[#1E1A16] border border-[#332B24] px-1.5 py-0.5 rounded-md"
           >
             {feat}
           </span>
@@ -121,7 +121,7 @@ function OutfitCard({ outfit, isEquipped, isUnlocked, isLocked, isPreviewing, on
       </div>
 
       {/* Action Buttons */}
-      <div className="flex items-center gap-2 pt-1 border-t border-[#dbcee2]">
+      <div className="flex items-center gap-2 pt-1 border-t border-[#332B24]">
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -130,8 +130,8 @@ function OutfitCard({ outfit, isEquipped, isUnlocked, isLocked, isPreviewing, on
           className={[
             'flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 border shadow-xs',
             isPreviewing
-              ? 'bg-[#f4edf8] text-[#7544ae] border-[#7544ae]'
-              : 'bg-white hover:bg-[#f8f4fb] text-[#4c3c5b] border-[#dbcee2]',
+              ? 'bg-[#1E1A16] text-[#FF6A2A] border-[#FF6A2A]'
+              : 'bg-[#161412] hover:bg-[#141210] text-[#4c3c5b] border-[#332B24]',
           ].join(' ')}
           title="Preview this outfit in 3D without equipping permanently"
         >
@@ -197,7 +197,7 @@ export default function OutfitSelector() {
       {/* Header */}
       <div>
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-[#7544ae] uppercase tracking-widest flex items-center gap-1.5">
+          <h3 className="text-xs font-bold text-[#FF6A2A] uppercase tracking-widest flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
             Hero Outfit Sets (3 Available)
           </h3>
@@ -211,20 +211,20 @@ export default function OutfitSelector() {
             </button>
           )}
         </div>
-        <p className="text-xs text-[#766c83] mt-0.5">
+        <p className="text-xs text-[#B8AC9C] mt-0.5">
           Equip complete 3D gear packages for {selectedCharacter.name} with one click.
         </p>
       </div>
 
       {/* Preview Alert Banner */}
       {previewingOutfit && (
-        <div className="bg-[#f8f4fb] border border-[#dbcee2] rounded-xl p-2.5 flex items-center justify-between gap-3 text-[#261b35] shadow-xs">
+        <div className="bg-[#141210] border border-[#332B24] rounded-xl p-2.5 flex items-center justify-between gap-3 text-[#F4EFE7] shadow-xs">
           <div className="flex items-center gap-2 min-w-0">
-            <Eye className="w-4 h-4 text-[#7544ae] flex-shrink-0 animate-pulse" />
+            <Eye className="w-4 h-4 text-[#FF6A2A] flex-shrink-0 animate-pulse" />
             <div className="text-xs truncate">
-              <span className="text-[#766c83]">Previewing: </span>
-              <span className="font-bold text-[#261b35]">{previewingOutfit.name}</span>
-              <span className="text-[11px] text-[#766c83] ml-1.5">({previewingOutfit.price})</span>
+              <span className="text-[#B8AC9C]">Previewing: </span>
+              <span className="font-bold text-[#F4EFE7]">{previewingOutfit.name}</span>
+              <span className="text-[11px] text-[#B8AC9C] ml-1.5">({previewingOutfit.price})</span>
             </div>
           </div>
           {isPreviewingUnlocked ? (

@@ -182,26 +182,26 @@ function ComingSoonScreen({ tab }) {
   const navTab = branding.navigationTabs.find((t) => t.id === tab);
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center gap-6 px-8 text-center bg-gradient-to-b from-[#f7f3f9] via-[#ebe6f0] to-[#e4dde9]">
-      <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500/15 via-indigo-500/15 to-cyan-500/15 border border-[#dbcee2] flex items-center justify-center text-4xl shadow-md">
+    <div className="flex-1 flex flex-col items-center justify-center gap-6 px-8 text-center bg-gradient-to-b from-[#141210] via-[#0D0C0B] to-[#1E1A16]">
+      <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500/15 via-indigo-500/15 to-cyan-500/15 border border-[#332B24] flex items-center justify-center text-4xl shadow-md">
         🔒
       </div>
       <div>
-        <h2 className="text-2xl sm:text-3xl font-black text-[#261b35] mb-2 tracking-tight">
+        <h2 className="text-2xl sm:text-3xl font-black text-[#F4EFE7] mb-2 tracking-tight">
           {navTab?.label || 'Coming Soon'}
         </h2>
-        <p className="text-sm text-[#766c83] max-w-sm leading-relaxed">
+        <p className="text-sm text-[#B8AC9C] max-w-sm leading-relaxed">
           {navTab?.description || 'This feature is planned for a future phase.'}
         </p>
         {navTab?.badge && (
-          <span className="inline-block text-xs font-bold bg-[#f4edf8] text-[#7544ae] border border-[#dbcee2] px-3 py-1 rounded-full mt-3 uppercase tracking-wider">
+          <span className="inline-block text-xs font-bold bg-[#1E1A16] text-[#FF6A2A] border border-[#332B24] px-3 py-1 rounded-full mt-3 uppercase tracking-wider">
             {navTab.badge}
           </span>
         )}
       </div>
       <button
         onClick={() => setActiveTab('studio')}
-        className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#7544ae] to-[#542b82] text-white text-sm font-bold hover:brightness-105 active:scale-95 transition-all shadow-md shadow-purple-900/20"
+        className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF6A2A] to-[#E05519] text-white text-sm font-bold hover:brightness-105 active:scale-95 transition-all shadow-md shadow-black/40"
       >
         ← Return to 3D Studio
       </button>
@@ -218,9 +218,9 @@ function ViewerBackground({ character }) {
       style={{
         background: `
           radial-gradient(ellipse 65% 55% at 50% 80%, ${rarity.accentHex}15 0%, transparent 65%),
-          radial-gradient(ellipse 80% 60% at 50% 15%, rgba(117, 68, 174, 0.08) 0%, transparent 70%),
-          radial-gradient(ellipse 90% 70% at 50% 95%, rgba(14, 165, 233, 0.10) 0%, transparent 75%),
-          linear-gradient(180deg, #f7f3fb 0%, #ede6f4 55%, #e3dbed 100%)
+          radial-gradient(ellipse 80% 60% at 50% 15%, rgba(255, 106, 42, 0.08) 0%, transparent 70%),
+          radial-gradient(ellipse 90% 70% at 50% 95%, rgba(217, 155, 67, 0.10) 0%, transparent 75%),
+          linear-gradient(180deg, #141210 0%, #1E1A16 55%, #1E1A16 100%)
         `,
       }}
     />
@@ -277,15 +277,15 @@ function StudioView({ onPreviewReady, embedded = false }) {
         {/* Character name badge (bottom-left of viewer) */}
         {effectiveCharacter && (
           <div className="absolute bottom-4 left-4 pointer-events-none z-10">
-            <div className="bg-white/95 backdrop-blur-xl border border-[#dbcee2] rounded-2xl p-3.5 shadow-lg shadow-purple-950/10">
-              <span className="text-[10px] text-[#7544ae] font-extrabold uppercase tracking-widest block flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#7544ae] animate-ping inline-block" />
+            <div className="bg-[#161412]/95 backdrop-blur-xl border border-[#332B24] rounded-2xl p-3.5 shadow-lg shadow-purple-950/10">
+              <span className="text-[10px] text-[#FF6A2A] font-extrabold uppercase tracking-widest block flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#FF6A2A] animate-ping inline-block" />
                 Active 3D Customizer
               </span>
-              <span className="text-base font-black text-[#261b35] block leading-tight mt-0.5">
+              <span className="text-base font-black text-[#F4EFE7] block leading-tight mt-0.5">
                 {effectiveCharacter.name}
               </span>
-              <span className="text-xs font-semibold text-[#766c83] block mt-0.5">
+              <span className="text-xs font-semibold text-[#B8AC9C] block mt-0.5">
                 {effectiveCharacter.role}
               </span>
             </div>
@@ -294,9 +294,9 @@ function StudioView({ onPreviewReady, embedded = false }) {
 
         {/* Framing & Controls Tip */}
         <div className="absolute top-4 right-4 pointer-events-none hidden sm:block z-10">
-          <div className="bg-white/90 backdrop-blur-xl border border-[#dbcee2] rounded-xl px-3 py-1.5 text-right shadow-md">
-            <p className="text-[10px] text-[#7544ae] font-bold">🖱 Left Click + Drag to Orbit</p>
-            <p className="text-[10px] text-[#766c83]">Scroll Wheel or Pinch to Zoom</p>
+          <div className="bg-[#161412]/90 backdrop-blur-xl border border-[#332B24] rounded-xl px-3 py-1.5 text-right shadow-md">
+            <p className="text-[10px] text-[#FF6A2A] font-bold">🖱 Left Click + Drag to Orbit</p>
+            <p className="text-[10px] text-[#B8AC9C]">Scroll Wheel or Pinch to Zoom</p>
           </div>
         </div>
       </div>
@@ -338,7 +338,7 @@ export default function AppLayout({ embedded = false, onPreviewReady = null }) {
   }
 
   return (
-    <div className={`flex flex-col ${embedded ? 'min-h-[640px]' : 'h-screen'} bg-[#ebe6f0] text-[#261b35] overflow-hidden`}>
+    <div className={`flex flex-col ${embedded ? 'min-h-[640px]' : 'h-screen'} bg-[#0D0C0B] text-[#F4EFE7] overflow-hidden`}>
       {/* Top Nav */}
       <TopNav />
 
@@ -347,7 +347,7 @@ export default function AppLayout({ embedded = false, onPreviewReady = null }) {
         {activeTab === 'studio' ? (
           <>
             {/* ── LEFT: Character Collection ── */}
-            <aside className="hidden lg:flex flex-col w-64 xl:w-72 flex-shrink-0 border-r border-[#dbcee2] bg-white/95 backdrop-blur-xl overflow-hidden shadow-sm z-10">
+            <aside className="hidden lg:flex flex-col w-64 xl:w-72 flex-shrink-0 border-r border-[#332B24] bg-[#161412]/95 backdrop-blur-xl overflow-hidden shadow-sm z-10">
               <CharacterCollection />
             </aside>
 
@@ -357,23 +357,23 @@ export default function AppLayout({ embedded = false, onPreviewReady = null }) {
             </main>
 
             {/* ── RIGHT: Character Details ── */}
-            <aside className="hidden lg:flex flex-col w-72 xl:w-80 flex-shrink-0 border-l border-[#dbcee2] bg-white/95 backdrop-blur-xl overflow-hidden shadow-sm z-10">
+            <aside className="hidden lg:flex flex-col w-72 xl:w-80 flex-shrink-0 border-l border-[#332B24] bg-[#161412]/95 backdrop-blur-xl overflow-hidden shadow-sm z-10">
               <CharacterDetails />
             </aside>
           </>
         ) : activeTab === 'wardrobe' ? (
           /* ── INTERACTIVE WARDROBE & 3D STUDIO ── */
-          <main className="flex flex-1 min-w-0 min-h-0 overflow-hidden bg-[#ebe6f0]">
+          <main className="flex flex-1 min-w-0 min-h-0 overflow-hidden bg-[#0D0C0B]">
             <WardrobeView />
           </main>
         ) : activeTab === 'vehicles' || activeTab === 'shop' ? (
           /* ── PREMIUM VEHICLE HANGAR & STORE ── */
-          <main className="flex flex-1 min-w-0 min-h-0 overflow-hidden bg-[#ebe6f0]">
+          <main className="flex flex-1 min-w-0 min-h-0 overflow-hidden bg-[#0D0C0B]">
             <VehicleStoreView />
           </main>
         ) : activeTab === 'characters' ? (
           /* ── CHARACTERS ROSTER VIEW ── */
-          <main className="flex flex-1 min-w-0 min-h-0 overflow-hidden bg-[#ebe6f0]">
+          <main className="flex flex-1 min-w-0 min-h-0 overflow-hidden bg-[#0D0C0B]">
             <CharacterRosterView />
           </main>
         ) : activeTab === 'inventory' ? (
@@ -388,7 +388,7 @@ export default function AppLayout({ embedded = false, onPreviewReady = null }) {
 
       {/* Mobile: Bottom Character Switcher for quick selection in Studio */}
       {activeTab === 'studio' && (
-        <div className="lg:hidden border-t border-[#dbcee2] bg-white/95 backdrop-blur-xl px-3 py-2 flex-shrink-0">
+        <div className="lg:hidden border-t border-[#332B24] bg-[#161412]/95 backdrop-blur-xl px-3 py-2 flex-shrink-0">
           <MobileCharacterRow />
         </div>
       )}
@@ -416,8 +416,8 @@ function MobileCharacterRow() {
             className={[
               'flex-shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all select-none',
               isSelected
-                ? 'border-[#7544ae] bg-[#f4edf8] ring-1 ring-[#7544ae]/40 shadow-sm'
-                : 'border-[#dbcee2] bg-white hover:bg-[#f8f4fb]',
+                ? 'border-[#FF6A2A] bg-[#1E1A16] ring-1 ring-[#FF6A2A]/40 shadow-sm'
+                : 'border-[#332B24] bg-[#161412] hover:bg-[#141210]',
             ].join(' ')}
             style={isSelected ? { boxShadow: `0 0 14px -3px ${rarity.glowColor}` } : {}}
           >
@@ -428,7 +428,7 @@ function MobileCharacterRow() {
               {char.name.charAt(0)}
             </div>
             <div className="text-left leading-none">
-              <span className="text-xs font-bold text-[#261b35] block">{char.name}</span>
+              <span className="text-xs font-bold text-[#F4EFE7] block">{char.name}</span>
               <span className="text-[9px] font-extrabold block mt-0.5" style={{ color: rarity.accentHex }}>
                 {rarity.label}
               </span>

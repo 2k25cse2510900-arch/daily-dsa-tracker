@@ -33,10 +33,10 @@ function CosmeticCard({ item, isEquipped, isPreviewing, onClick }) {
       className={[
         'w-full text-left rounded-2xl p-3 border transition-all duration-200 relative overflow-hidden group select-none',
         isPreviewing
-          ? 'bg-gradient-to-b from-[#fbf8fe] to-[#f4edf8] border-[#7544ae] ring-2 ring-[#7544ae]/40 shadow-sm'
+          ? 'bg-gradient-to-b from-[#fbf8fe] to-[#1E1A16] border-[#FF6A2A] ring-2 ring-[#FF6A2A]/40 shadow-sm'
           : isEquipped
           ? 'bg-emerald-50/90 border-emerald-300 shadow-xs'
-          : 'bg-white border-[#dbcee2] hover:bg-[#f8f4fb] hover:border-[#ba9fcb]',
+          : 'bg-[#161412] border-[#332B24] hover:bg-[#141210] hover:border-[#4A3D32]',
       ].join(' ')}
       style={isPreviewing ? { boxShadow: `0 0 16px -4px ${rarity.glowColor}` } : {}}
       aria-label={`Select ${item.name}`}
@@ -63,7 +63,7 @@ function CosmeticCard({ item, isEquipped, isPreviewing, onClick }) {
             EQUIPPED
           </span>
         ) : isPreviewing ? (
-          <span className="text-[9px] font-bold bg-[#f4edf8] text-[#7544ae] border border-[#dbcee2] px-1.5 py-0.5 rounded-full">
+          <span className="text-[9px] font-bold bg-[#1E1A16] text-[#FF6A2A] border border-[#332B24] px-1.5 py-0.5 rounded-full">
             PREVIEWING
           </span>
         ) : null}
@@ -78,14 +78,14 @@ function CosmeticCard({ item, isEquipped, isPreviewing, onClick }) {
           }}
         >
           <Icon className="w-5 h-5 text-white drop-shadow" />
-          <div className="absolute top-0 left-0 w-full h-1/2 bg-white/20 rounded-t-xl" />
+          <div className="absolute top-0 left-0 w-full h-1/2 bg-[#161412]/20 rounded-t-xl" />
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold text-[#261b35] truncate group-hover:text-[#7544ae] transition-colors">
+          <p className="text-xs font-bold text-[#F4EFE7] truncate group-hover:text-[#FF6A2A] transition-colors">
             {item.name}
           </p>
-          <p className="text-[10px] text-[#766c83] line-clamp-1 mt-0.5">
+          <p className="text-[10px] text-[#B8AC9C] line-clamp-1 mt-0.5">
             {item.description}
           </p>
         </div>
@@ -129,38 +129,38 @@ export default function WardrobeView() {
   );
 
   return (
-    <div className="flex flex-1 min-h-0 min-w-0 overflow-hidden bg-[#ebe6f0]">
+    <div className="flex flex-1 min-h-0 min-w-0 overflow-hidden bg-[#0D0C0B]">
       {/* ── LEFT: Wardrobe Catalog & Categories Panel ── */}
-      <div className="w-full lg:w-96 xl:w-[26rem] flex-shrink-0 flex flex-col border-r border-[#dbcee2] bg-white/95 overflow-hidden">
+      <div className="w-full lg:w-96 xl:w-[26rem] flex-shrink-0 flex flex-col border-r border-[#332B24] bg-[#161412]/95 overflow-hidden">
         {/* Mobile 3D Preview (compact viewport for screens below lg) */}
-        <div className="lg:hidden h-52 relative border-b border-[#dbcee2] bg-gradient-to-b from-[#f7f3fb] to-[#ede6f4] flex-shrink-0">
+        <div className="lg:hidden h-52 relative border-b border-[#332B24] bg-gradient-to-b from-[#141210] to-[#1E1A16] flex-shrink-0">
           <CharacterViewer
             characterData={effectiveCharacter}
             autoRotate={isAutoRotating}
             resetTrigger={cameraResetTrigger}
           />
           <div className="absolute top-2 right-2">
-            <span className="text-[10px] font-semibold text-[#261b35] bg-white/80 px-2 py-0.5 rounded-lg backdrop-blur-sm border border-[#dbcee2]">
+            <span className="text-[10px] font-semibold text-[#F4EFE7] bg-[#161412]/80 px-2 py-0.5 rounded-lg backdrop-blur-sm border border-[#332B24]">
               Touch to rotate 3D preview
             </span>
           </div>
         </div>
 
         {/* Header & Tabs */}
-        <div className="p-4 border-b border-[#dbcee2] flex-shrink-0 space-y-3">
+        <div className="p-4 border-b border-[#332B24] flex-shrink-0 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-[10px] font-bold text-[#7544ae] uppercase tracking-widest block">
+              <span className="text-[10px] font-bold text-[#FF6A2A] uppercase tracking-widest block">
                 Hero Wardrobe &amp; Studio
               </span>
-              <h2 className="text-base font-black text-[#261b35] leading-tight">
+              <h2 className="text-base font-black text-[#F4EFE7] leading-tight">
                 Customizing {selectedCharacter.name}
               </h2>
             </div>
 
             <button
               onClick={resetCharacterAppearance}
-              className="flex items-center gap-1 text-[11px] font-bold text-[#766c83] hover:text-[#261b35] bg-white hover:bg-[#f5edf8] border border-[#dbcee2] px-2.5 py-1.5 rounded-lg transition-all shadow-xs"
+              className="flex items-center gap-1 text-[11px] font-bold text-[#B8AC9C] hover:text-[#F4EFE7] bg-[#161412] hover:bg-[#f5edf8] border border-[#332B24] px-2.5 py-1.5 rounded-lg transition-all shadow-xs"
               title="Reset appearance to character defaults"
             >
               <RotateCcw className="w-3 h-3" />
@@ -180,8 +180,8 @@ export default function WardrobeView() {
                   className={[
                     'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border flex-shrink-0 shadow-xs',
                     isActive
-                      ? 'bg-gradient-to-r from-[#7544ae] to-[#542b82] text-white border-transparent'
-                      : 'bg-white text-[#62566b] border-[#dbcee2] hover:text-[#261b35] hover:bg-[#f5edf8]',
+                      ? 'bg-gradient-to-r from-[#FF6A2A] to-[#E05519] text-white border-transparent'
+                      : 'bg-[#161412] text-[#B8AC9C] border-[#332B24] hover:text-[#F4EFE7] hover:bg-[#f5edf8]',
                   ].join(' ')}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -196,11 +196,11 @@ export default function WardrobeView() {
               className={[
                 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border flex-shrink-0 shadow-xs',
                 activeWardrobeCategory === 'color'
-                  ? 'bg-gradient-to-r from-[#7544ae] to-[#542b82] text-white border-transparent'
-                  : 'bg-white text-[#62566b] border-[#dbcee2] hover:text-[#261b35] hover:bg-[#f5edf8]',
+                  ? 'bg-gradient-to-r from-[#FF6A2A] to-[#E05519] text-white border-transparent'
+                  : 'bg-[#161412] text-[#B8AC9C] border-[#332B24] hover:text-[#F4EFE7] hover:bg-[#f5edf8]',
               ].join(' ')}
             >
-              <Palette className="w-3.5 h-3.5 text-[#7544ae]" />
+              <Palette className="w-3.5 h-3.5 text-[#FF6A2A]" />
               <span>Color Paint</span>
             </button>
           </div>
@@ -215,7 +215,7 @@ export default function WardrobeView() {
                   placeholder="Search cosmetics…"
                   value={wardrobeSearchQuery}
                   onChange={(e) => setWardrobeSearchQuery(e.target.value)}
-                  className="w-full bg-[#f8f4fb] border border-[#dbcee2] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[#261b35] placeholder:text-slate-400 focus:outline-none focus:border-[#7544ae]"
+                  className="w-full bg-[#141210] border border-[#332B24] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[#F4EFE7] placeholder:text-slate-400 focus:outline-none focus:border-[#FF6A2A]"
                 />
               </div>
 
@@ -229,8 +229,8 @@ export default function WardrobeView() {
                       className={[
                         'text-[10px] font-semibold px-2 py-1 rounded-md border transition-all',
                         active
-                          ? 'bg-[#7544ae] text-white border-[#7544ae]'
-                          : 'bg-white text-[#766c83] border-[#dbcee2] hover:text-[#261b35]',
+                          ? 'bg-[#FF6A2A] text-white border-[#FF6A2A]'
+                          : 'bg-[#161412] text-[#B8AC9C] border-[#332B24] hover:text-[#F4EFE7]',
                       ].join(' ')}
                     >
                       {r === 'ALL' ? 'All' : r.slice(0, 3)}
@@ -255,10 +255,10 @@ export default function WardrobeView() {
           ) : filteredWardrobeItems.length === 0 ? (
             <div className="py-12 text-center space-y-2">
               <Search className="w-8 h-8 text-slate-400 mx-auto" />
-              <p className="text-xs text-[#766c83]">No cosmetics found in this category.</p>
+              <p className="text-xs text-[#B8AC9C]">No cosmetics found in this category.</p>
               <button
                 onClick={() => { setWardrobeSearchQuery(''); setWardrobeRarityFilter('ALL'); }}
-                className="text-xs text-[#7544ae] hover:underline font-bold"
+                className="text-xs text-[#FF6A2A] hover:underline font-bold"
               >
                 Clear search filters
               </button>
@@ -286,11 +286,11 @@ export default function WardrobeView() {
 
         {/* Bottom Drawer: Selected Item Actions (when item is selected and not in color or outfits tab) */}
         {activeWardrobeCategory !== 'color' && activeWardrobeCategory !== 'outfits' && selectedItem && (
-          <div className="p-3.5 border-t border-[#dbcee2] bg-[#fbf9fc] flex-shrink-0 space-y-2.5">
+          <div className="p-3.5 border-t border-[#332B24] bg-[#fbf9fc] flex-shrink-0 space-y-2.5">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-[#261b35]">{selectedItem.name}</p>
-                <p className="text-[10px] text-[#766c83] capitalize">{selectedItem.category} Slot</p>
+                <p className="text-xs font-bold text-[#F4EFE7]">{selectedItem.name}</p>
+                <p className="text-[10px] text-[#B8AC9C] capitalize">{selectedItem.category} Slot</p>
               </div>
 
               {!compatibility.compatible && (
@@ -315,7 +315,7 @@ export default function WardrobeView() {
             ) : (
               <button
                 onClick={() => equipItem(selectedItem)}
-                className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-[#7544ae] to-[#542b82] hover:brightness-105 active:scale-95 text-white text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1.5"
+                className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-[#FF6A2A] to-[#E05519] hover:brightness-105 active:scale-95 text-white text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1.5"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Equip to {selectedItem.category.toUpperCase()} Slot</span>
@@ -338,14 +338,14 @@ export default function WardrobeView() {
 
           {/* Overlay Tag */}
           <div className="absolute bottom-4 left-4 pointer-events-none">
-            <div className="bg-white/95 backdrop-blur-md border border-[#dbcee2] rounded-2xl p-3 shadow-lg shadow-purple-950/10">
-              <span className="text-[10px] text-[#7544ae] font-bold uppercase tracking-widest block">
+            <div className="bg-[#161412]/95 backdrop-blur-md border border-[#332B24] rounded-2xl p-3 shadow-lg shadow-purple-950/10">
+              <span className="text-[10px] text-[#FF6A2A] font-bold uppercase tracking-widest block">
                 Live Cosmetic Turntable
               </span>
-              <span className="text-base font-black text-[#261b35] block leading-tight">
+              <span className="text-base font-black text-[#F4EFE7] block leading-tight">
                 {selectedCharacter.name}
               </span>
-              <span className="text-xs text-[#766c83] block mt-0.5">
+              <span className="text-xs text-[#B8AC9C] block mt-0.5">
                 {Object.values(activeCharEquipped).filter(Boolean).length} Cosmetics Equipped
               </span>
             </div>

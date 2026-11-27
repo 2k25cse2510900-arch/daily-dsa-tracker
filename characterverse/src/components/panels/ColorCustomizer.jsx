@@ -7,10 +7,10 @@ function ColorField({ label, colorKey, value, onChange, description }) {
   const isDefaultWhite = value?.toLowerCase() === '#ffffff';
 
   return (
-    <div className="bg-white border border-[#dbcee2] rounded-xl p-3 flex items-center justify-between gap-3 shadow-xs">
+    <div className="bg-[#161412] border border-[#332B24] rounded-xl p-3 flex items-center justify-between gap-3 shadow-xs">
       <div>
         <div className="flex items-center gap-2">
-          <label htmlFor={`color-${colorKey}`} className="text-xs font-bold text-[#261b35] block">
+          <label htmlFor={`color-${colorKey}`} className="text-xs font-bold text-[#F4EFE7] block">
             {label}
           </label>
           {isDefaultWhite && (
@@ -19,15 +19,15 @@ function ColorField({ label, colorKey, value, onChange, description }) {
             </span>
           )}
         </div>
-        <span className="text-[10px] text-[#766c83] block">{description}</span>
-        <span className="text-[11px] font-mono text-[#7544ae] font-semibold block mt-0.5">
+        <span className="text-[10px] text-[#B8AC9C] block">{description}</span>
+        <span className="text-[11px] font-mono text-[#FF6A2A] font-semibold block mt-0.5">
           {value}
         </span>
       </div>
 
       <div className="flex items-center gap-2">
         {/* Color preview circle with hidden native picker overlay */}
-        <div className="relative w-9 h-9 rounded-xl border border-[#dbcee2] shadow-xs cursor-pointer overflow-hidden group">
+        <div className="relative w-9 h-9 rounded-xl border border-[#332B24] shadow-xs cursor-pointer overflow-hidden group">
           <div
             className="w-full h-full"
             style={{ background: value }}
@@ -64,18 +64,18 @@ export default function ColorCustomizer() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-xs font-bold text-[#7544ae] uppercase tracking-widest flex items-center gap-1.5">
+          <h3 className="text-xs font-bold text-[#FF6A2A] uppercase tracking-widest flex items-center gap-1.5">
             <Palette className="w-3.5 h-3.5" />
             Character Color Studio
           </h3>
-          <p className="text-xs text-[#766c83] mt-0.5">
+          <p className="text-xs text-[#B8AC9C] mt-0.5">
             Customize clothing, cape accents, and podium glow in real time.
           </p>
         </div>
 
         <button
           onClick={resetCustomColors}
-          className="flex items-center gap-1 text-[11px] font-bold text-[#766c83] hover:text-[#261b35] bg-white hover:bg-[#f5edf8] border border-[#dbcee2] px-2.5 py-1.5 rounded-lg transition-all shadow-xs"
+          className="flex items-center gap-1 text-[11px] font-bold text-[#B8AC9C] hover:text-[#F4EFE7] bg-[#161412] hover:bg-[#f5edf8] border border-[#332B24] px-2.5 py-1.5 rounded-lg transition-all shadow-xs"
           title="Reset to original character textures"
         >
           <RotateCcw className="w-3 h-3" />
@@ -96,7 +96,7 @@ export default function ColorCustomizer() {
       {!isAllOriginal && (
         <button
           onClick={resetCustomColors}
-          className="w-full py-2 px-3 rounded-xl bg-white hover:bg-[#f8f4fb] border border-[#dbcee2] text-[#261b35] text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2"
+          className="w-full py-2 px-3 rounded-xl bg-[#161412] hover:bg-[#141210] border border-[#332B24] text-[#F4EFE7] text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2"
         >
           <Sun className="w-3.5 h-3.5 text-amber-600" />
           <span>Restore Pristine Original Model Textures</span>
@@ -105,7 +105,7 @@ export default function ColorCustomizer() {
 
       {/* Coordinated Color Presets */}
       <div>
-        <h4 className="text-[11px] font-bold text-[#766c83] uppercase tracking-wider mb-2 flex items-center gap-1">
+        <h4 className="text-[11px] font-bold text-[#B8AC9C] uppercase tracking-wider mb-2 flex items-center gap-1">
           <Sparkles className="w-3 h-3 text-amber-500" />
           Coordinated Color Presets
         </h4>
@@ -123,8 +123,8 @@ export default function ColorCustomizer() {
                 className={[
                   'border rounded-xl p-2.5 text-left transition-all duration-200 group active:scale-95 relative overflow-hidden select-none shadow-xs',
                   isSelected
-                    ? 'bg-gradient-to-r from-[#fbf8fe] to-[#f4edf8] border-[#7544ae] ring-1 ring-[#7544ae]/40'
-                    : 'bg-white hover:bg-[#f8f4fb] border-[#dbcee2] hover:border-[#ba9fcb]',
+                    ? 'bg-gradient-to-r from-[#fbf8fe] to-[#1E1A16] border-[#FF6A2A] ring-1 ring-[#FF6A2A]/40'
+                    : 'bg-[#161412] hover:bg-[#141210] border-[#332B24] hover:border-[#4A3D32]',
                 ].join(' ')}
               >
                 <div className="flex items-center justify-between mb-1.5">
@@ -137,9 +137,9 @@ export default function ColorCustomizer() {
                       />
                     ))}
                   </div>
-                  {isSelected && <Check className="w-3 h-3 text-[#7544ae]" />}
+                  {isSelected && <Check className="w-3 h-3 text-[#FF6A2A]" />}
                 </div>
-                <span className="text-[11px] font-bold text-[#261b35] group-hover:text-[#7544ae] block truncate">
+                <span className="text-[11px] font-bold text-[#F4EFE7] group-hover:text-[#FF6A2A] block truncate">
                   {palette.name}
                 </span>
               </button>
@@ -150,7 +150,7 @@ export default function ColorCustomizer() {
 
       {/* Individual Color Fields */}
       <div className="space-y-2">
-        <h4 className="text-[11px] font-bold text-[#766c83] uppercase tracking-wider">
+        <h4 className="text-[11px] font-bold text-[#B8AC9C] uppercase tracking-wider">
           Fine-Tune Color Slots
         </h4>
 

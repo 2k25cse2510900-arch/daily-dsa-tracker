@@ -32,10 +32,10 @@ export const RARITIES = {
     textColor: "text-purple-700",
     bgColor: "bg-purple-50",
     borderColor: "border-purple-300",
-    glowColor: "rgba(117, 68, 174, 0.30)",
+    glowColor: "rgba(255, 106, 42, 0.30)",
     badgeClass: "bg-purple-50 text-purple-700 border-purple-300 shadow-xs",
     pillBg: "bg-purple-50",
-    accentHex: "#7544ae",
+    accentHex: "#FF6A2A",
   },
   LEGENDARY: {
     key: "legendary",

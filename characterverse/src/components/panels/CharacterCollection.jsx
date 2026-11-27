@@ -14,8 +14,8 @@ function CharacterCard({ character, isSelected, isEquipped, isOwned = true, onCl
       className={[
         'w-full text-left rounded-xl p-3 border transition-all duration-200 relative overflow-hidden group',
         isSelected
-          ? 'bg-gradient-to-r from-[#f7eefb] to-[#f2e5f6] border-[#7544ae] ring-1 ring-[#7544ae]/40 shadow-sm'
-          : 'bg-white border-[#e5dcee] hover:bg-[#f8f3fa] hover:border-[#ba9fcb]',
+          ? 'bg-gradient-to-r from-[#f7eefb] to-[#f2e5f6] border-[#FF6A2A] ring-1 ring-[#FF6A2A]/40 shadow-sm'
+          : 'bg-[#161412] border-[#e5dcee] hover:bg-[#f8f3fa] hover:border-[#4A3D32]',
       ].join(' ')}
       style={isSelected ? { boxShadow: `0 0 16px -4px ${rarity.glowColor}` } : {}}
       aria-pressed={isSelected}
@@ -37,12 +37,12 @@ function CharacterCard({ character, isSelected, isEquipped, isOwned = true, onCl
           style={{ background: `linear-gradient(135deg, ${character.colors.themeColor || character.colors.accentColor}, ${character.colors.accentColor})` }}
         >
           <span className="text-white text-lg drop-shadow">{character.name.charAt(0)}</span>
-          <div className="absolute top-0 left-0 w-full h-1/2 bg-white/20 rounded-t-xl" />
+          <div className="absolute top-0 left-0 w-full h-1/2 bg-[#161412]/20 rounded-t-xl" />
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="font-bold text-sm text-[#261b35] truncate">{character.name}</span>
+            <span className="font-bold text-sm text-[#F4EFE7] truncate">{character.name}</span>
             {isEquipped ? (
               <span className="flex-shrink-0 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 px-1.5 py-0.5 rounded-full">
                 ACTIVE
@@ -54,7 +54,7 @@ function CharacterCard({ character, isSelected, isEquipped, isOwned = true, onCl
               </span>
             ) : null}
           </div>
-          <p className="text-[11px] text-[#766c83] truncate mt-0.5">{character.role}</p>
+          <p className="text-[11px] text-[#B8AC9C] truncate mt-0.5">{character.role}</p>
           {/* Rarity badge */}
           <span
             className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md mt-1 border ${rarity.badgeClass}`}
@@ -89,9 +89,9 @@ export default function CharacterCollection() {
     <div className="flex flex-col h-full overflow-hidden">
       {/* Panel header */}
       <div className="px-4 pt-4 pb-3 flex-shrink-0">
-        <h2 className="text-xs font-semibold text-[#766c83] uppercase tracking-widest mb-3">
+        <h2 className="text-xs font-semibold text-[#B8AC9C] uppercase tracking-widest mb-3">
           Character Roster
-          <span className="ml-2 bg-[#f4edf8] text-[#7544ae] border border-[#dbcee2] text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+          <span className="ml-2 bg-[#1E1A16] text-[#FF6A2A] border border-[#332B24] text-[10px] px-1.5 py-0.5 rounded-full font-bold">
             {characters.length}
           </span>
         </h2>
@@ -104,7 +104,7 @@ export default function CharacterCollection() {
             placeholder="Search characters…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#f8f4fb] border border-[#dbcee2] rounded-lg pl-8 pr-8 py-2 text-xs text-[#261b35] placeholder:text-slate-400 focus:outline-none focus:border-[#7544ae] focus:ring-1 focus:ring-[#7544ae]/30 transition-all"
+            className="w-full bg-[#141210] border border-[#332B24] rounded-lg pl-8 pr-8 py-2 text-xs text-[#F4EFE7] placeholder:text-slate-400 focus:outline-none focus:border-[#FF6A2A] focus:ring-1 focus:ring-[#FF6A2A]/30 transition-all"
           />
           {searchQuery && (
             <button
@@ -129,9 +129,9 @@ export default function CharacterCollection() {
                   'text-[10px] font-semibold px-2 py-1 rounded-md border transition-all',
                   isActive
                     ? r === 'ALL'
-                      ? 'bg-[#7544ae] text-white border-[#7544ae]'
+                      ? 'bg-[#FF6A2A] text-white border-[#FF6A2A]'
                       : 'border-current'
-                    : 'bg-white text-[#766c83] border-[#dbcee2] hover:text-[#261b35] hover:bg-[#f3edf7]',
+                    : 'bg-[#161412] text-[#B8AC9C] border-[#332B24] hover:text-[#F4EFE7] hover:bg-[#1E1A16]',
                 ].join(' ')}
                 style={isActive && config ? { color: config.accentHex, borderColor: config.accentHex, background: config.accentHex + '18' } : {}}
               >
@@ -147,10 +147,10 @@ export default function CharacterCollection() {
         {filteredCharacters.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 gap-2 text-center">
             <Search className="w-8 h-8 text-slate-400" />
-            <p className="text-[#766c83] text-xs">No characters match your search.</p>
+            <p className="text-[#B8AC9C] text-xs">No characters match your search.</p>
             <button
               onClick={() => { setSearchQuery(''); setRarityFilter('ALL'); }}
-              className="text-[#7544ae] text-xs hover:underline font-bold"
+              className="text-[#FF6A2A] text-xs hover:underline font-bold"
             >
               Clear filters
             </button>
