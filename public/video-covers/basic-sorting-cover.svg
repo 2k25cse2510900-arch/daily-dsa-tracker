@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="640" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171411"/>
+      <stop offset="100%" stop-color="#0D0C0A"/>
+    </linearGradient>
+    <radialGradient id="emberGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#FF6A2A" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FF6A2A" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="techGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" stroke="#2A241E" stroke-width="1" stroke-opacity="0.45"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="360" fill="url(#bgGrad)"/>
+  <rect width="640" height="360" fill="url(#techGrid)"/>
+  <rect width="640" height="360" fill="url(#emberGlow)"/>
+  <rect x="18" y="18" width="604" height="324" rx="14" stroke="#362E25" stroke-width="1.2"/>
+  <text x="36" y="48" fill="#D99B43" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="1.6">SORTING  ·  COMPARE &amp; SWAP</text>
+  
+    <rect x="115" y="185" width="46" height="85" rx="6" fill="#231E19" stroke="#524231" stroke-width="1.5"/>
+    <rect x="180" y="110" width="46" height="160" rx="6" fill="#FF6A2A" stroke="#F5B951" stroke-width="2"/>
+    <rect x="245" y="148" width="46" height="122" rx="6" fill="#F5B951" stroke="#FDE68A" stroke-width="2"/>
+    <rect x="310" y="160" width="46" height="110" rx="6" fill="#231E19" stroke="#524231" stroke-width="1.5"/>
+    <rect x="375" y="128" width="46" height="142" rx="6" fill="#231E19" stroke="#524231" stroke-width="1.5"/>
+    <rect x="440" y="92" width="46" height="178" rx="6" fill="#1F2937" stroke="#38BDF8" stroke-width="1.8"/>
+    <path d="M 203 95 C 203 72, 268 72, 268 130" stroke="#F5B951" stroke-width="2.5" stroke-linecap="round"/>
+    <polygon points="268,136 262,124 274,124" fill="#F5B951"/>
+    <path d="M 268 282 C 268 302, 203 302, 203 282" stroke="#FF6A2A" stroke-width="2.5" stroke-linecap="round"/>
+    <polygon points="203,276 197,288 209,288" fill="#FF6A2A"/>
+  
+</svg>

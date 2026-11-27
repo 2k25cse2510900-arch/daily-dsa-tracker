@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="640" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171411"/>
+      <stop offset="100%" stop-color="#0D0C0A"/>
+    </linearGradient>
+    <radialGradient id="emberGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#FF6A2A" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FF6A2A" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="techGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" stroke="#2A241E" stroke-width="1" stroke-opacity="0.45"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="360" fill="url(#bgGrad)"/>
+  <rect width="640" height="360" fill="url(#techGrid)"/>
+  <rect width="640" height="360" fill="url(#emberGlow)"/>
+  <rect x="18" y="18" width="604" height="324" rx="14" stroke="#362E25" stroke-width="1.2"/>
+  <text x="36" y="48" fill="#D99B43" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="1.6">PARTITION  ·  PIVOT</text>
+  
+    <!-- Left < pivot -->
+    <rect x="90" y="148" width="66" height="66" rx="8" fill="#17232E" stroke="#38BDF8" stroke-width="1.8"/>
+    <rect x="168" y="148" width="66" height="66" rx="8" fill="#17232E" stroke="#38BDF8" stroke-width="1.8"/>
+    <!-- Pivot -->
+    <rect x="286" y="136" width="74" height="86" rx="10" fill="#FF6A2A" stroke="#F5B951" stroke-width="2.5"/>
+    <!-- Right > pivot -->
+    <rect x="410" y="148" width="66" height="66" rx="8" fill="#231E19" stroke="#D99B43" stroke-width="1.8"/>
+    <rect x="488" y="148" width="66" height="66" rx="8" fill="#231E19" stroke="#D99B43" stroke-width="1.8"/>
+    <g font-family="Consolas, monospace" font-size="20" font-weight="700" text-anchor="middle">
+      <text x="123" y="188" fill="#93C5FD">12</text><text x="201" y="188" fill="#93C5FD">19</text>
+      <text x="323" y="187" fill="#141210">25</text>
+      <text x="443" y="188" fill="#F4EFE7">40</text><text x="521" y="188" fill="#F4EFE7">33</text>
+    </g>
+    <text x="323" y="114" fill="#F5B951" font-family="Segoe UI, sans-serif" font-size="13" font-weight="800" text-anchor="middle">PIVOT</text>
+    <text x="162" y="246" fill="#38BDF8" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" text-anchor="middle">&lt; 25</text>
+    <text x="482" y="246" fill="#D99B43" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" text-anchor="middle">&gt; 25</text>
+  
+</svg>

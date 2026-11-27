@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="640" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171411"/>
+      <stop offset="100%" stop-color="#0D0C0A"/>
+    </linearGradient>
+    <radialGradient id="emberGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#FF6A2A" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FF6A2A" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="techGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" stroke="#2A241E" stroke-width="1" stroke-opacity="0.45"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="360" fill="url(#bgGrad)"/>
+  <rect width="640" height="360" fill="url(#techGrid)"/>
+  <rect width="640" height="360" fill="url(#emberGlow)"/>
+  <rect x="18" y="18" width="604" height="324" rx="14" stroke="#362E25" stroke-width="1.2"/>
+  <text x="36" y="48" fill="#D99B43" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="1.6">LIFO  ·  LAST IN, FIRST OUT</text>
+  
+    <path d="M 244 90 L 244 294 L 396 294 L 396 90" stroke="#524231" stroke-width="3" stroke-linecap="round"/>
+    <rect x="260" y="236" width="120" height="44" rx="6" fill="#231E19" stroke="#524231" stroke-width="1.5"/>
+    <rect x="260" y="182" width="120" height="44" rx="6" fill="#231E19" stroke="#D99B43" stroke-width="1.6"/>
+    <rect x="260" y="128" width="120" height="44" rx="6" fill="#FF6A2A" stroke="#F5B951" stroke-width="2.2"/>
+    <g font-family="Consolas, monospace" font-size="17" font-weight="700" text-anchor="middle">
+      <text x="320" y="264" fill="#BFB5A6">10</text>
+      <text x="320" y="210" fill="#F4EFE7">20</text>
+      <text x="320" y="156" fill="#141210">30 (TOP)</text>
+    </g>
+    <path d="M 180 96 C 210 72, 265 72, 290 112" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="165" y="114" fill="#38BDF8" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700" text-anchor="middle">PUSH</text>
+    <path d="M 350 114 C 375 72, 430 72, 458 96" stroke="#F5B951" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="466" y="114" fill="#F5B951" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700" text-anchor="middle">POP</text>
+  
+</svg>

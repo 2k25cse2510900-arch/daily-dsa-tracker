@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="640" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171411"/>
+      <stop offset="100%" stop-color="#0D0C0A"/>
+    </linearGradient>
+    <radialGradient id="emberGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#FF6A2A" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FF6A2A" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="techGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" stroke="#2A241E" stroke-width="1" stroke-opacity="0.45"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="360" fill="url(#bgGrad)"/>
+  <rect width="640" height="360" fill="url(#techGrid)"/>
+  <rect width="640" height="360" fill="url(#emberGlow)"/>
+  <rect x="18" y="18" width="604" height="324" rx="14" stroke="#362E25" stroke-width="1.2"/>
+  <text x="36" y="48" fill="#D99B43" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="1.6">NODES  &amp;  NEXT POINTERS</text>
+  
+    <g>
+      <rect x="72" y="142" width="110" height="64" rx="8" fill="#231E19" stroke="#FF6A2A" stroke-width="2"/>
+      <line x1="138" y1="142" x2="138" y2="206" stroke="#524231" stroke-width="1.6"/>
+      <text x="105" y="180" fill="#F5B951" font-family="Consolas, monospace" font-size="19" font-weight="700" text-anchor="middle">10</text>
+      <circle cx="160" cy="174" r="5" fill="#FF6A2A"/>
+
+      <rect x="234" y="142" width="110" height="64" rx="8" fill="#231E19" stroke="#D99B43" stroke-width="1.8"/>
+      <line x1="300" y1="142" x2="300" y2="206" stroke="#524231" stroke-width="1.6"/>
+      <text x="267" y="180" fill="#F4EFE7" font-family="Consolas, monospace" font-size="19" font-weight="700" text-anchor="middle">20</text>
+      <circle cx="322" cy="174" r="5" fill="#F5B951"/>
+
+      <rect x="396" y="142" width="110" height="64" rx="8" fill="#231E19" stroke="#D99B43" stroke-width="1.8"/>
+      <line x1="462" y1="142" x2="462" y2="206" stroke="#524231" stroke-width="1.6"/>
+      <text x="429" y="180" fill="#F4EFE7" font-family="Consolas, monospace" font-size="19" font-weight="700" text-anchor="middle">30</text>
+      <circle cx="484" cy="174" r="5" fill="#38BDF8"/>
+    </g>
+    <path d="M 168 174 L 226 174 M 330 174 L 388 174 M 492 174 L 544 174" stroke="#F5B951" stroke-width="2.5"/>
+    <polygon points="232,174 220,168 220,180" fill="#F5B951"/>
+    <polygon points="394,174 382,168 382,180" fill="#F5B951"/>
+    <text x="568" y="179" fill="#8E8273" font-family="Consolas, monospace" font-size="14" font-weight="700" text-anchor="middle">NULL</text>
+    <text x="127" y="126" fill="#FF6A2A" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700" text-anchor="middle">HEAD</text>
+  
+</svg>
