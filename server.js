@@ -2,6 +2,7 @@
 
 require("dotenv").config();
 
+const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const express = require("express");
@@ -44,6 +45,7 @@ const { createCommunityLibraryService } = require("./community-library");
 const { createCommunityLibraryRouter } = require("./community-library-routes");
 const { createCodingRaceArenaService } = require("./coding-race-arena");
 const { createCodingRaceArenaRouter } = require("./coding-race-arena-routes");
+const { createLearningCoachProgressRouter } = require("./learning-coach-progress-routes");
 const { groupDailySubmissions, fetchLeetCodeQuestionDetail } = require("./daily-activity-helper");
 
 const PAGES = ["overview", "daily", "concepts", "members", "arena", "report", "leaderboard", "visualizer", "library"];
@@ -339,6 +341,7 @@ function sendDashboardShell(_req, res) {
   res.sendFile(dashboardIndex);
 }
 app.get(["/", "/index.html"], sendDashboardShell);
+app.get(["/learning-coach", "/learning-coach/*path"], sendDashboardShell);
 app.get("/profile/:memberId", (req, res) => {
   if (!/^[\w-]{1,100}$/.test(req.params.memberId)) return res.status(404).send("Profile not found.");
   return sendDashboardShell(req, res);
@@ -346,7 +349,131 @@ app.get("/profile/:memberId", (req, res) => {
 app.get("/style.css", (req, res) => res.sendFile(path.join(__dirname, "style.css")));
 app.get("/activity-date.js", (req, res) => res.sendFile(path.join(__dirname, "activity-date.js")));
 app.get("/firebase-client.js", (req, res) => res.sendFile(path.join(__dirname, "firebase-client.js")));
+app.get("/learning-coach-roadmap-data.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-roadmap-data.js")));
+app.get("/learning-coach-fundamentals-data.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-fundamentals-data.js")));
+app.get("/learning-coach-arrays-data.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-arrays-data.js")));
+app.get("/learning-coach-strings-data.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-strings-data.js")));
 app.get("/script.js", (req, res) => res.sendFile(path.join(__dirname, "script.js")));
+app.get("/vendor/three.module.min.js", (_req, res, next) => {
+  const builtPath = path.join(__dirname, "public", "vendor", "three.module.min.js");
+  const localPath = path.join(__dirname, "characterverse", "node_modules", "three", "build", "three.module.min.js");
+  const resolved = fs.existsSync(builtPath) ? builtPath : localPath;
+  if (!fs.existsSync(resolved)) return next();
+  res.type("application/javascript");
+  return res.sendFile(resolved);
+});
+const FUNDAMENTALS_RESOURCE_FILES = new Set(["Programming_Fundamentals_Java.pptx"]);
+app.get("/learning-resources/fundamentals/:filename", (req, res, next) => {
+  const filename = req.params.filename;
+  if (!FUNDAMENTALS_RESOURCE_FILES.has(filename)) return next();
+  const sourcePath = path.join(__dirname, "DSAverse_Learning_Library", "00_Programming_Fundamentals", filename);
+  const publicPath = path.join(__dirname, "public", "learning-resources", "fundamentals", filename);
+  const resolvedPath = fs.existsSync(sourcePath) ? sourcePath : publicPath;
+  if (!fs.existsSync(resolvedPath)) return next();
+  res.type("application/vnd.openxmlformats-officedocument.presentationml.presentation");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  return res.sendFile(resolvedPath);
+});
+const ARRAYS_RESOURCE_FILES = new Set(["Arrays_Java_Learning.pptx"]);
+app.get("/learning-resources/arrays/:filename", (req, res, next) => {
+  const filename = req.params.filename;
+  if (!ARRAYS_RESOURCE_FILES.has(filename)) return next();
+  const sourcePath = path.join(__dirname, "DSAverse_Learning_Library", "00_Arrays", filename);
+  const publicPath = path.join(__dirname, "public", "learning-resources", "arrays", filename);
+  const resolvedPath = fs.existsSync(sourcePath) ? sourcePath : publicPath;
+  if (!fs.existsSync(resolvedPath)) return next();
+  res.type("application/vnd.openxmlformats-officedocument.presentationml.presentation");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  return res.sendFile(resolvedPath);
+});
+const STRINGS_RESOURCE_FILES = new Set(["Strings_Java_Learning.pptx"]);
+app.get("/learning-resources/strings/:filename", (req, res, next) => {
+  const filename = req.params.filename;
+  if (!STRINGS_RESOURCE_FILES.has(filename)) return next();
+  const sourcePath = path.join(__dirname, "DSAverse_Learning_Library", "01_Strings", filename);
+  const publicPath = path.join(__dirname, "public", "learning-resources", "strings", filename);
+  const resolvedPath = fs.existsSync(sourcePath) ? sourcePath : publicPath;
+  if (!fs.existsSync(resolvedPath)) return next();
+  res.type("application/vnd.openxmlformats-officedocument.presentationml.presentation");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  return res.sendFile(resolvedPath);
+});
+const HASHING_RESOURCE_FILES = new Set(["HashMap_CPP.pdf", "HashMap_Java.pdf", "HashMap_Python.pdf"]);
+app.get("/learning-resources/hashing/:filename", (req, res, next) => {
+  const filename = req.params.filename;
+  if (!HASHING_RESOURCE_FILES.has(filename)) return next();
+  res.type("application/pdf");
+  return res.sendFile(path.join(__dirname, "public", "learning-resources", "hashing", filename));
+});
+const TWO_POINTERS_RESOURCE_FILES = new Set(["TwoPointers_CPP.pdf", "TwoPointers_Java.pdf", "TwoPointers_Python.pdf"]);
+app.get("/learning-resources/two-pointers/:filename", (req, res, next) => {
+  const filename = req.params.filename;
+  if (!TWO_POINTERS_RESOURCE_FILES.has(filename)) return next();
+  res.type("application/pdf");
+  return res.sendFile(path.join(__dirname, "public", "learning-resources", "two-pointers", filename));
+});
+const LINKED_LISTS_RESOURCE_FILES = new Set(["LinkedList_CPP.pdf", "LinkedList_Java.pdf", "LinkedList_Python.pdf"]);
+app.get("/learning-resources/linked-lists/:filename", (req, res, next) => {
+  const filename = req.params.filename;
+  if (!LINKED_LISTS_RESOURCE_FILES.has(filename)) return next();
+  res.type("application/pdf");
+  return res.sendFile(path.join(__dirname, "public", "learning-resources", "linked-lists", filename));
+});
+const BINARY_SEARCH_RESOURCE_FILES = new Set(["BinarySearch_CPP.pdf", "BinarySearch_Java.pdf", "BinarySearch_Python.pdf"]);
+app.get("/learning-resources/binary-search/:filename", (req, res, next) => {
+  const filename = req.params.filename;
+  if (!BINARY_SEARCH_RESOURCE_FILES.has(filename)) return next();
+  res.type("application/pdf");
+  return res.sendFile(path.join(__dirname, "public", "learning-resources", "binary-search", filename));
+});
+const APPROVED_VIDEO_COVER_FILES = new Set([
+  "basic-sorting-cover.svg",
+  "merge-sort-cover.svg",
+  "quick-sort-cover.svg",
+  "binary-search-cover.svg",
+  "hashmap-cover.svg",
+  "linked-lists-cover.svg",
+  "stack-cover.svg",
+  "queue-cover.svg",
+  "trees-fundamentals-cover.svg",
+  "tree-traversal-cover.svg",
+  "heap-priority-queue-cover.svg",
+  "graph-traversal-cover.svg"
+]);
+app.get("/video-covers/:filename", (req, res, next) => {
+  const filename = req.params.filename;
+  if (!APPROVED_VIDEO_COVER_FILES.has(filename)) return next();
+  const sourcePath = path.join(__dirname, "video-covers", filename);
+  const publicPath = path.join(__dirname, "public", "video-covers", filename);
+  const resolvedPath = fs.existsSync(sourcePath) ? sourcePath : publicPath;
+  if (!fs.existsSync(resolvedPath)) return next();
+  res.type("image/svg+xml");
+  return res.sendFile(resolvedPath);
+});
+const APPROVED_LEARNING_VIDEO_FILES = new Set([
+  "basic_sorting.mp4",
+  "binary-search.mp4",
+  "graph_treversal.mp4",
+  "hashmap_exp.mp4",
+  "heap_priority_queue.mp4",
+  "linked-lists-explained.mp4",
+  "merge_sort.mp4",
+  "queue-explained.mp4",
+  "quick_sort.mp4",
+  "stack-explained.mp4",
+  "trees-explained.mp4",
+  "tree_traversal.mp4"
+]);
+app.get("/learning-videos/:filename", (req, res, next) => {
+  const filename = req.params.filename;
+  if (!APPROVED_LEARNING_VIDEO_FILES.has(filename)) return next();
+  const sourcePath = path.join(__dirname, "dsavideos", filename);
+  const publicPath = path.join(__dirname, "public", "learning-videos", filename);
+  const resolvedPath = fs.existsSync(sourcePath) ? sourcePath : publicPath;
+  if (!fs.existsSync(resolvedPath)) return next();
+  res.type("video/mp4");
+  return res.sendFile(resolvedPath);
+});
 app.use(session(createAdminSessionOptions({
   secret: createSessionSecret(),
   store: MongoStore.create({ client: mongo, collectionName: "sessions", ttl: SESSION_TTL_SECONDS, autoRemove: "disabled" }),
@@ -394,6 +521,10 @@ app.use("/api/races", createCodingRaceArenaRouter({
   memberOnly,
   serviceFor: codingRaceArenaService,
   audit
+}));
+app.use("/api/learning-coach", createLearningCoachProgressRouter({
+  getDb: () => db,
+  memberOnly
 }));
 
 app.get("/api/session", async (req, res) => {

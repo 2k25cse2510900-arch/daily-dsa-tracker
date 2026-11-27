@@ -5,7 +5,21 @@ const ready = (async () => {
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Google sign-in is not configured.");
     const config = await response.json();
     stage = "firebase-sdk-load";
-    const [{ getApps, initializeApp }, { browserLocalPersistence, getAuth, GoogleAuthProvider, setPersistence, signInWithPopup, signOut }] = await Promise.all([
+    const [
+      { getApps, initializeApp },
+      {
+        browserLocalPersistence,
+        createUserWithEmailAndPassword,
+        getAuth,
+        GoogleAuthProvider,
+        sendPasswordResetEmail,
+        setPersistence,
+        signInWithEmailAndPassword,
+        signInWithPopup,
+        signOut,
+        updateProfile
+      }
+    ] = await Promise.all([
       import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js"),
       import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js")
     ]);
@@ -14,7 +28,16 @@ const ready = (async () => {
     stage = "firebase-auth-persistence";
     await setPersistence(auth, browserLocalPersistence);
     console.info("[member-auth]", { stage: "firebase-client-ready", outcome: "passed" });
-    return { auth, GoogleAuthProvider, signInWithPopup, signOut };
+    return {
+      auth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      sendPasswordResetEmail,
+      updateProfile,
+      signOut
+    };
   } catch (error) {
     console.warn("[member-auth]", { stage, outcome: "failed", code: error?.code || "initialization-error" });
     throw error;
@@ -40,6 +63,25 @@ window.memberFirebaseAuth = {
       console.warn("[member-auth]", { stage, outcome: "failed", code: error?.code || "unknown" });
       throw error;
     }
+  },
+  async signInWithEmail(email, password) {
+    const { auth, signInWithEmailAndPassword } = await ready;
+    const result = await signInWithEmailAndPassword(auth, email, password);
+    const idToken = await result.user.getIdToken(true);
+    return { idToken, uid: result.user.uid };
+  },
+  async signUpWithEmail(email, password, displayName = "") {
+    const { auth, createUserWithEmailAndPassword, updateProfile } = await ready;
+    const result = await createUserWithEmailAndPassword(auth, email, password);
+    if (displayName && typeof displayName === "string" && displayName.trim()) {
+      await updateProfile(result.user, { displayName: displayName.trim() }).catch(() => {});
+    }
+    const idToken = await result.user.getIdToken(true);
+    return { idToken, uid: result.user.uid };
+  },
+  async resetPassword(email) {
+    const { auth, sendPasswordResetEmail } = await ready;
+    await sendPasswordResetEmail(auth, email);
   },
   async signOut() {
     const { auth, signOut } = await ready;

@@ -4,34 +4,61 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#102a43">
-  <meta name="description" content="DSA group daily submissions and weekly concept tracker">
-  <title>DSA Admin Dashboard</title>
+  <meta name="theme-color" content="#0D0C0B">
+  <meta name="description" content="DSAverse — Structured DSA learning workspace, AI code mentor, and cohort consistency tracker">
+  <title>DSAverse — DSA Learning &amp; Cohort Workspace</title>
+  <script src="/activity-date.js"></script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <canvas id=dsaLiveBg class=dsa-live-bg-canvas aria-hidden=true></canvas>
   <div class="app-shell">
-    <aside class="sidebar">
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+    <aside class="sidebar" id="appSidebar" aria-label="Workspace sidebar">
       <div class="brand">
-        <div class="brand-mark">DS</div>
-        <div>
-          <strong>DSA TRACKER</strong>
-          <span>ADMIN WORKSPACE</span>
+        <div class="brand-identity">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <polygon points="16,2 28,9 28,23 16,30 4,23 4,9" fill="#2A2018" stroke="#FF6A2A" stroke-width="2"/>
+              <polygon points="16,6 24,11 24,21 16,26 8,21 8,11" fill="none" stroke="#FFB000" stroke-width="1.2"/>
+              <line x1="16" y1="2" x2="16" y2="30" stroke="#FF8A50" stroke-width="1.3"/>
+              <line x1="4" y1="9" x2="28" y2="23" stroke="#FF8A50" stroke-width="1.3"/>
+              <line x1="28" y1="9" x2="4" y2="23" stroke="#FF8A50" stroke-width="1.3"/>
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <strong>DSAverse</strong>
+            <span id="sidebarWorkspaceRole">ADMIN WORKSPACE</span>
+          </div>
         </div>
+        <button class="sidebar-close-btn" id="sidebarCloseBtn" type="button" aria-label="Close navigation menu">
+          <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
-      <div class="sidebar-label">WORKSPACE</div>
       <nav class="navigation" aria-label="Main navigation">
-        <button class="nav-link active" data-target="overview"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg><span>Overview</span></button>
-        <button class="nav-link" data-target="daily"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg><span>Daily submissions</span></button>
-        <button class="nav-link" data-target="concepts"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4.5h14v15H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Weekly concepts</span></button>
-        <button class="nav-link" data-target="members"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1.5a6 6 0 0 1 12 0V20M16 5a3.5 3.5 0 0 1 0 6.8M18 14a5 5 0 0 1 3 4.5V20"/></svg><span>Members</span></button>
-        <button class="nav-link" data-target="leaderboard"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V12h4v8M10 20V5h4v15M16 20V9h4v11"/></svg><span>Leaderboard</span></button>
-        <button class="nav-link" data-target="arena"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg><span>Race Arena</span></button>
-        <button class="nav-link" data-target="report"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20H6zM14 3.5V8h4M9 12h6M9 16h6"/></svg><span>Weekly report</span></button>
-                <button class="nav-link" data-target="visualizer" id="navVisualizerBtn"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Visualizer</span></button>
-        <button class="nav-link" data-target="library" id="navLibraryBtn"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM8 7h8M8 11h8"/></svg><span>DSA Library</span></button>
-<button class="nav-link" data-target="aimentor" id="navAiMentorBtn"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg><span>AI Code Mentor</span></button>
+        <div class="sidebar-label">CORE TRACKING</div>
+        <div class="nav-group">
+          <button class="nav-link active" data-target="overview"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>Overview</span></button>
+          <button class="nav-link" data-target="daily"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="2"/><path d="M8 2.5v4M16 2.5v4M3.5 9.5h17M9 14.5l2 2 4-4"/></svg><span>Daily submissions</span></button>
+          <button class="nav-link" data-target="concepts"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4.5h14v15H5zM8.5 8.5h7M8.5 12h7M8.5 15.5h4.5"/></svg><span>Weekly concepts</span></button>
+          <button class="nav-link" data-target="report"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20.5H6zM14 3.5V8h4M9 12.5h6M9 16.5h4.5"/></svg><span>Weekly report</span></button>
+        </div>
+
+        <div class="sidebar-label">COMMUNITY &amp; ARENA</div>
+        <div class="nav-group">
+          <button class="nav-link" data-target="members"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1.5a6 6 0 0 1 12 0V20M16 5.5a3.2 3.2 0 0 1 0 6.2M18 14a5 5 0 0 1 3 4.5V20"/></svg><span>Members</span></button>
+          <button class="nav-link" data-target="leaderboard"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V12h4v8M10 20V5h4v15M16 20V9h4v11"/></svg><span>Leaderboard</span></button>
+          <button class="nav-link" data-target="arena"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg><span>Race Arena</span></button>
+        </div>
+
+        <div class="sidebar-label">LEARNING STUDIO</div>
+        <div class="nav-group">
+          <button class="nav-link" data-target="coach" id="navLearningCoachBtn"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="10 14 14 10 12 6 8 10 10 14"/></svg><span>Learning Coach</span></button>
+          <button class="nav-link" data-target="aimentor" id="navAiMentorBtn"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><polyline points="8 9 5 12 8 15"/><polyline points="16 9 19 12 16 15"/><line x1="13.5" y1="7.5" x2="10.5" y2="16.5"/></svg><span>AI Code Mentor</span></button>
+          <button class="nav-link" data-target="visualizer" id="navVisualizerBtn"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><polygon points="6 4 19 12 6 20 6 4"/></svg><span>Virtual Playground</span></button>
+          <button class="nav-link" data-target="library" id="navLibraryBtn"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM8 7h8M8 11h8"/></svg><span>DSA Library</span></button>
+        </div>
       </nav>
 
       <div class="sidebar-bottom">
@@ -39,7 +66,7 @@
           <i></i>
           <span id="saveState">Saved in this browser</span>
         </div>
-        <p>One Question.<br>One Concept. One Day at a Time.</p>
+        <p>One Question. One Concept.<br>One Day at a Time.</p>
       </div>
     </aside>
 
@@ -75,39 +102,138 @@
       </div>
       <header class="topbar">
         <div class="topbar-heading">
-          <button class="account-profile-entry" id="adminPersonalProfileBtn" type="button" hidden aria-label="Open personal profile">
-            <span class="account-profile-avatar" id="adminProfileAvatar" aria-hidden="true">M</span>
-            <span class="account-profile-name" id="adminProfileName">Member</span>
+          <button class="sidebar-toggle-btn" id="sidebarMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="appSidebar">
+            <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
           </button>
           <div class="topbar-page-heading">
-            <div class="eyebrow" id="dashboardModeHeading">DSA COMMUNITY</div>
+            <div class="topbar-breadcrumb">
+              <span class="eyebrow" id="dashboardModeHeading">DSA COMMUNITY</span>
+              <span class="breadcrumb-sep" aria-hidden="true">/</span>
+              <span class="breadcrumb-current" id="topbarSectionCrumb">Overview</span>
+            </div>
             <h1 id="pageTitle">Overview</h1>
+            <p class="topbar-subtitle" id="pageSubtitle">Weekly consistency, member completion, and active schedule status</p>
           </div>
         </div>
 
         <div class="top-actions">
-          <button class="btn btn-light" id="loginBtn" type="button">Admin login</button>
-          <span id="adminModeIndicator" class="admin-mode-indicator" hidden>Admin Mode</span>
-          <span id="memberModeIndicator" class="admin-mode-indicator" hidden>Member Mode · Read only</span>
-          <button class="btn btn-light admin-only" id="adminSwitchMemberBtn" type="button" hidden>Switch to Member Mode</button>
-          <button class="btn btn-light" id="memberSwitchAdminBtn" type="button" hidden>Switch to Admin Mode</button>
-          <button class="btn btn-light" id="logoutBtn" type="button" hidden>Log out</button>
-          <button class="btn btn-light admin-only" id="backupBtn" type="button" hidden>Backup</button>
-          <button class="btn btn-primary" id="exportBtn" type="button">Export PDF</button>
+          <div class="topbar-identity-cluster">
+            <button class="account-profile-entry" id="adminPersonalProfileBtn" type="button" hidden aria-label="Open personal profile">
+              <span class="account-profile-avatar" id="adminProfileAvatar" aria-hidden="true">M</span>
+              <span class="account-profile-name" id="adminProfileName">Member</span>
+            </button>
+            <span id="adminModeIndicator" class="admin-mode-indicator" hidden>Admin Mode</span>
+            <span id="memberModeIndicator" class="admin-mode-indicator" hidden>Member Mode · Read only</span>
+          </div>
+          <div class="topbar-command-cluster">
+            <button class="btn btn-light" id="loginBtn" type="button">Admin login</button>
+            <button class="btn btn-light admin-only" id="adminSwitchMemberBtn" type="button" hidden>Switch to Member Mode</button>
+            <button class="btn btn-light" id="memberSwitchAdminBtn" type="button" hidden>Switch to Admin Mode</button>
+            <button class="btn btn-light" id="logoutBtn" type="button" hidden>
+              <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span>Log out</span>
+            </button>
+            <button class="btn btn-light admin-only" id="backupBtn" type="button" hidden>
+              <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Backup</span>
+            </button>
+            <button class="btn btn-primary" id="exportBtn" type="button">
+              <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span>Export PDF</span>
+            </button>
+            <button class="theme-toggle-btn" id="globalThemeToggle" data-theme-toggle type="button" aria-label="Switch theme" aria-pressed="false">
+              <svg class="ui-icon theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              <svg class="ui-icon theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            </button>
+          </div>
         </div>
       </header>
 
       <!-- OVERVIEW -->
       <section id="overviewPage" class="page active-page">
-        <div class="welcome-row">
-          <div>
-            <h2>Your consistency, at a glance.</h2>
-            <p>Track daily problem-solving and weekly concept proofs in one place.</p>
+        <div class="welcome-row dash-command-header">
+          <div class="welcome-copy">
+            <div class="welcome-badges">
+              <span class="hero-track-dot" aria-hidden="true"></span>
+              <span class="phase-status-pill" id="overviewPhasePill">ACTIVE SCHEDULE</span>
+              <div class="week-chip" id="weekChip">WEEK 1</div>
+            </div>
+            <h2 id="overviewGreeting">Your consistency, at a glance.</h2>
+            <p id="overviewScheduleMeta">Track daily problem-solving and weekly concept proofs in one place.</p>
+            <div class="overview-hero-kpis" id="overviewHeroKpis">
+              <div class="hero-kpi-item">
+                <strong id="overviewHeroDoneValue">—</strong>
+                <span>Week Tasks Completed</span>
+              </div>
+              <div class="hero-kpi-divider" aria-hidden="true"></div>
+              <div class="hero-kpi-item">
+                <strong id="overviewHeroPctValue">—</strong>
+                <span>Weekly Completion</span>
+              </div>
+            </div>
+            <div class="welcome-actions">
+              <button class="btn btn-primary" data-go="coach" type="button">Learning Coach</button>
+              <button class="btn btn-light" data-go="aimentor" type="button">AI Code Mentor</button>
+              <button class="btn btn-light" data-go="daily" type="button">Daily Submissions →</button>
+            </div>
           </div>
-          <div class="week-chip" id="weekChip">WEEK 1</div>
+
+          <!-- Interactive Three.js 3D Binary Search Stage -->
+          <div class="overview-3d-shell" id="overviewHero3DShell" aria-label="Interactive 3D Binary Search visualization — drag to rotate">
+            <canvas id="overviewThreeCanvas"></canvas>
+            <div class="overview-3d-hud-top">
+              <span class="hud-pill">3D BINARY SEARCH · TARGET = 23</span>
+              <span class="hud-drag-hint">Drag to Rotate · Scroll to Zoom</span>
+            </div>
+            <div class="overview-3d-hud-bottom">
+              <div class="hud-step-readout" id="overview3DStepReadout">Step 1/3: low=0, high=7, mid=3 &rarr; arr[3]=11 &lt; 23</div>
+              <div class="hud-btn-group">
+                <button type="button" class="hud-btn primary" id="btnOverviewStep3D">Step &rarr;</button>
+                <button type="button" class="hud-btn" id="btnOverviewReset3D" title="Reset 3D search and camera">Reset</button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="stats-grid" id="statsGrid"></div>
+        <!-- Band 2: Asymmetric First-Viewport Focus + Progress Hub -->
+        <div class="dash-hero-grid">
+          <section class="panel overview-analytics-panel" id="weeklyActivityPanel" aria-labelledby="weeklyActivityTitle">
+            <div class="panel-heading">
+              <div>
+                <h3 id="weeklyActivityTitle">Daily progress &amp; weekly momentum</h3>
+                <p id="overviewActivitySubtitle">Submissions, concept proofs, and weekday completion cadence</p>
+              </div>
+              <span class="tiny-tag" id="overviewWeekRangeTag">WEEK 1</span>
+            </div>
+            <div class="stats-grid dash-kpi-strip" id="statsGrid"></div>
+            <div id="overviewActivityBody" class="overview-activity-body"></div>
+          </section>
+
+          <section class="panel focus-contrast-panel" id="overviewContrastPanel" aria-labelledby="focusPanelTitle">
+            <div class="panel-heading">
+              <div>
+                <h3 id="focusPanelTitle">Today’s focus &amp; actions</h3>
+                <p id="overviewFocusSubtitle">Active day readiness, leader snapshot, and workflow tools</p>
+              </div>
+              <span class="tiny-tag contrast-tag">LIVE STATUS</span>
+            </div>
+            <div id="overviewFocusBody" class="overview-focus-body"></div>
+            <div class="focus-utility-actions">
+              <button class="focus-utility-btn" data-go="concepts" type="button">
+                <span><strong>Review Weekly Concepts</strong><small>Check and mark both proof slots</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button class="focus-utility-btn" data-go="report" type="button">
+                <span><strong>Export Weekly Report</strong><small>Full summary and printable PDF</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button class="focus-utility-btn admin-only" id="restoreAction" type="button" hidden>
+                <span><strong>Restore JSON Backup</strong><small>Load a previously saved tracker export</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </section>
+        </div>
 
         <section class="panel group-management-panel" id="groupManagementPanel" aria-labelledby="groupManagementTitle" hidden>
           <div class="panel-heading"><div><h3 id="groupManagementTitle">My groups</h3><p id="groupManagementSubtitle">Create a learning group or request to join one with an invitation code.</p></div><span class="tiny-tag">GROUPS</span></div>
@@ -118,17 +244,6 @@
             <form id="joinGroupForm"><label for="groupInviteInput">Option 2: Join with Invitation Code<input id="groupInviteInput" name="code" autocomplete="off" placeholder="Paste invitation code" required></label><button class="btn btn-light" type="submit">Request to join</button></form>
           </div>
           <div id="groupManagementList" class="group-management-list" aria-live="polite"></div>
-        </section>
-
-        <section class="panel arena-achievements-panel" aria-labelledby="arenaAchievementsTitle">
-          <div class="panel-heading">
-            <div>
-              <h3 id="arenaAchievementsTitle">Arena Achievements</h3>
-              <p>Recognizing verified progress for the selected week</p>
-            </div>
-            <span class="tiny-tag">WEEKLY HONORS</span>
-          </div>
-          <div id="arenaAchievements" class="arena-achievements"></div>
         </section>
 
         <div class="bulk-actions admin-only" hidden>
@@ -142,57 +257,59 @@
           </div>
         </div>
 
-        <div class="overview-grid">
-          <section class="panel">
+        <!-- Band 3: Wide Cohort Leaderboard & Consistency + Submission Activity Matrix -->
+        <div class="dash-comparison-grid">
+          <section class="panel overview-consistency-panel">
             <div class="panel-heading">
               <div>
-                <h3>Member consistency</h3>
-                <p>Daily submissions + concept proofs</p>
+                <h3>Group consistency &amp; cohort ranking</h3>
+                <p>Ranked completion across daily problems and concept proofs</p>
               </div>
-              <span class="tiny-tag">THIS WEEK</span>
+              <div class="preview-header-actions">
+                <span class="tiny-tag">THIS WEEK</span>
+                <button class="text-btn" data-go="leaderboard" type="button">Full leaderboard →</button>
+              </div>
             </div>
             <div id="memberSummary" class="member-summary"></div>
           </section>
 
-          <section class="panel">
+          <section class="panel overview-heatmap-panel" id="overviewHeatmapPanel" aria-labelledby="overviewHeatmapTitle">
             <div class="panel-heading">
               <div>
-                <h3>Quick actions</h3>
-                <p>Manage your weekly tracker</p>
+                <h3 id="overviewHeatmapTitle">Weekly activity matrix</h3>
+                <p id="overviewHeatmapSubtitle">Verified Mon–Sat submission and concept proof blocks</p>
               </div>
+              <span class="tiny-tag">ACTIVITY GRID</span>
             </div>
-            <div class="quick-actions">
-              <button class="quick-action" data-go="daily" type="button">
-                <span class="quick-icon"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
-                <span><b>Update daily tracker</b><small>Mark completed or missed days</small></span>
-                <span class="arrow">→</span>
-              </button>
-              <button class="quick-action" data-go="concepts" type="button">
-                <span class="quick-icon"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4.5h14v15H5zM8 8h8M8 12h8M8 16h5"/></svg></span>
-                <span><b>Check concept proofs</b><small>Review both weekly concepts</small></span>
-                <span class="arrow">→</span>
-              </button>
-              <button class="quick-action" data-go="report" type="button">
-                <span class="quick-icon"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20H6zM14 3.5V8h4M9 12h6M9 16h6"/></svg></span>
-                <span><b>Generate weekly report</b><small>Print or save as PDF</small></span>
-                <span class="arrow">→</span>
-              </button>
-              <button class="quick-action admin-only" id="restoreAction" type="button" hidden>
-                <span class="quick-icon"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M5 15v5h14v-5"/></svg></span>
-                <span><b>Restore a backup</b><small>Load a previously saved JSON file</small></span>
-                <span class="arrow">→</span>
-              </button>
-            </div>
+            <div id="overviewHeatmapBody" class="overview-heatmap-body"></div>
           </section>
         </div>
+
+        <!-- Band 4: Arena Honors Feature + Weekly Report Table -->
+        <section class="panel arena-achievements-panel" aria-labelledby="arenaAchievementsTitle">
+          <div class="panel-heading">
+            <div>
+              <h3 id="arenaAchievementsTitle">Arena challenges &amp; weekly honors</h3>
+              <p>Verified consistency awards and live cohort competition highlights</p>
+            </div>
+            <div class="preview-header-actions">
+              <span class="tiny-tag">WEEKLY HONORS</span>
+              <button class="text-btn" data-go="arena" type="button">Enter Race Arena →</button>
+            </div>
+          </div>
+          <div id="arenaAchievements" class="arena-achievements"></div>
+        </section>
 
         <section class="panel recent-panel">
           <div class="panel-heading">
             <div>
-              <h3>Weekly report preview</h3>
-              <p>Automatically calculated from your tracker</p>
+              <h3>Weekly report breakdown</h3>
+              <p>Complete member-by-member breakdown for the selected week</p>
             </div>
-            <button class="text-btn" data-go="report" type="button">Full report →</button>
+            <div class="preview-header-actions">
+              <span class="tiny-tag" id="previewMemberCount">0 MEMBERS</span>
+              <button class="text-btn" data-go="report" type="button">Full report →</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table class="summary-table">
@@ -801,336 +918,35 @@
       </section>
 
             <!-- MODULE 8: AI ALGORITHM VISUALIZER -->
-      <section id="visualizerPage" class="page visualizer-page">
-        <!-- Visualizer Top Bar -->
-        <div class="visualizer-header-bar">
+      <section id="visualizerPage" class="page visualizer-page" aria-labelledby="visPageTitle">
+        <header class="vis-library-header">
           <div class="vis-header-content">
-            <div class="vis-module-tag">MODULE 8 &middot; INTERACTIVE LEARNING ENGINE</div>
-            <h2 class="vis-main-title">AI Algorithm Visualizer</h2>
-            <p class="vis-main-subtitle">Step-by-step state machine, memory canvas, line dry runs, and algorithmic comparisons across 20 core DSA patterns.</p>
+            <h2 id="visPageTitle" class="vis-main-title">Virtual Playground</h2>
+            <p class="vis-main-subtitle">Algorithm Video Library</p>
           </div>
-          <!-- Subnavigation Pills -->
-          <div class="vis-subnav-cluster" role="tablist" aria-label="Visualizer Views">
-            <button class="vis-subnav-btn active" data-vis-tab="explore" type="button" role="tab" aria-selected="true">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z"/></svg>
-              Explore Library
-            </button>
-            <button class="vis-subnav-btn" data-vis-tab="canvas" type="button" role="tab" aria-selected="false">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><polygon points="4 2 16 10 4 18 4 2"/></svg>
-              Interactive Canvas
-            </button>
-            <button class="vis-subnav-btn" data-vis-tab="dryrun" type="button" role="tab" aria-selected="false">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path fill-rule="evenodd" d="M12.316 3.051a1 1 0 01.633 1.265l-4 12a1 1 0 11-1.898-.632l4-12a1 1 0 011.265-.633zM5.707 6.293a1 1 0 010 1.414L3.414 10l2.293 2.293a1 1 0 11-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0zm8.586 0a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 11-1.414-1.414L16.586 10l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-              Line Dry Run
-            </button>
-            <button class="vis-subnav-btn" data-vis-tab="compare" type="button" role="tab" aria-selected="false">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
-              Compare
-            </button>
-            <button class="vis-subnav-btn" data-vis-tab="aicode" type="button" role="tab" aria-selected="false">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/></svg>
-              AI Code Trace
-            </button>
-            <button class="vis-subnav-btn" data-vis-tab="history" type="button" role="tab" aria-selected="false">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/></svg>
-              History
-            </button>
+          <span id="visVideoCountBadge" class="vis-count-pill">12 Videos</span>
+        </header>
+
+        <!-- VIEW 1: ALGORITHM VIDEO LIBRARY -->
+        <div id="visLibraryView" class="vis-library-view">
+          <div id="visVideoLibraryGrid" class="vis-video-library-grid" aria-live="polite">
+            <!-- Populated dynamically from verified existing DSAverse videos -->
           </div>
         </div>
 
-        <!-- VIEW 1: EXPLORE LIBRARY -->
-        <div id="visExplorePanel" class="vis-panel-view active">
-          <!-- Filter & Search Toolbar -->
-          <div class="vis-toolbar-card">
-            <div class="vis-search-box">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
-              <input type="text" id="visSearchInput" placeholder="Search algorithms, categories, or keywords (e.g. binary, two sum, dp)..." autocomplete="off">
-            </div>
-            <div class="vis-category-filter" id="visCategoryFilter" role="group" aria-label="Category Filters">
-              <button class="vis-filter-pill active" data-category="ALL" type="button">All (20)</button>
-              <button class="vis-filter-pill" data-category="Searching" type="button">Searching</button>
-              <button class="vis-filter-pill" data-category="Sorting" type="button">Sorting</button>
-              <button class="vis-filter-pill" data-category="Hashing" type="button">Hashing</button>
-              <button class="vis-filter-pill" data-category="Two Pointers" type="button">Two Pointers</button>
-              <button class="vis-filter-pill" data-category="Sliding Window" type="button">Sliding Window</button>
-              <button class="vis-filter-pill" data-category="Prefix Sum" type="button">Prefix Sum</button>
-              <button class="vis-filter-pill" data-category="Stacks" type="button">Stacks</button>
-              <button class="vis-filter-pill" data-category="Queues" type="button">Queues</button>
-              <button class="vis-filter-pill" data-category="Linked Lists" type="button">Linked Lists</button>
-              <button class="vis-filter-pill" data-category="Trees" type="button">Trees</button>
-              <button class="vis-filter-pill" data-category="Graphs" type="button">Graphs</button>
-              <button class="vis-filter-pill" data-category="Dynamic Programming" type="button">Dynamic Programming</button>
+        <!-- VIEW 2: CLEAN VIDEO VIEWING PAGE -->
+        <div id="visVideoPlayerView" class="vis-player-view" hidden>
+          <div class="vis-player-topbar">
+            <button id="visBackToLibraryBtn" class="btn btn-light btn-sm" type="button">&larr; Back to Library</button>
+            <div class="vis-player-meta-row">
+              <span id="visPlayerCategoryBadge" class="vis-cat-pill" hidden>Algorithm</span>
+              <span id="visPlayerDurationBadge" class="vis-dur-pill" hidden></span>
             </div>
           </div>
 
-          <!-- Algorithms Grid -->
-          <div id="visAlgorithmsGrid" class="vis-algo-grid" aria-live="polite">
-            <!-- Populated dynamically via script.js -->
-          </div>
-        </div>
-
-        <!-- VIEW 2: INTERACTIVE CANVAS -->
-        <div id="visCanvasPanel" class="vis-panel-view" hidden>
-          <!-- Algorithm Header & Custom Input Controls -->
-          <div class="vis-canvas-header-card">
-            <div class="vis-canvas-selector-row">
-              <div class="vis-canvas-meta">
-                <label for="visAlgoSelect" class="vis-meta-label">Selected Algorithm</label>
-                <select id="visAlgoSelect" class="vis-select-box"></select>
-              </div>
-              <div class="vis-badge-cluster">
-                <span id="visCategoryBadge" class="vis-badge vis-badge-cat">Searching</span>
-                <span id="visDifficultyBadge" class="vis-badge vis-badge-diff">Easy</span>
-                <span id="visTimeBadge" class="vis-badge vis-badge-time">Time: O(log N)</span>
-                <span id="visSpaceBadge" class="vis-badge vis-badge-space">Space: O(1)</span>
-              </div>
-            </div>
-
-            <div class="vis-input-config-row">
-              <div class="vis-input-group">
-                <label for="visCustomInput" class="vis-field-label">Test Input (JSON / comma-separated):</label>
-                <div class="vis-input-wrapper">
-                  <input type="text" id="visCustomInput" class="vis-text-input" placeholder="e.g. [1, 3, 5, 7, 9, 11] or target=7">
-                  <button id="visApplyInputBtn" class="btn btn-sm btn-primary" type="button">Run Input</button>
-                  <button id="visResetDefaultBtn" class="btn btn-sm btn-light" type="button">Reset Default</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Interactive Visualization Stage -->
-          <div class="vis-stage-card">
-            <!-- State & Operation Status Banner -->
-            <div class="vis-status-banner">
-              <div class="vis-step-flag">
-                <span class="vis-flag-dot"></span>
-                <strong id="visStepOperation">INITIALIZATION</strong>
-              </div>
-              <div id="visStepExplanation" class="vis-step-narration">
-                Starting algorithm execution. Setting up pointers and initial state.
-              </div>
-            </div>
-
-            <!-- Memory Canvas Container -->
-            <div class="vis-canvas-container" id="visCanvasContainer">
-              <div id="visMemoryStage" class="vis-memory-stage">
-                <!-- Rendered dynamically (array boxes, pointers, hash table, stack, etc.) -->
-              </div>
-            </div>
-
-            <!-- Playback Controller Bar -->
-            <div class="vis-playback-bar">
-              <div class="vis-controls-cluster">
-                <button id="visRestartBtn" class="btn-vis-ctrl" title="Restart (Home)" type="button">
-                  <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"/></svg>
-                </button>
-                <button id="visPrevBtn" class="btn-vis-ctrl" title="Step Back (Left Arrow)" type="button">
-                  <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                </button>
-                <button id="visPlayPauseBtn" class="btn-vis-play" title="Play / Pause (Spacebar)" type="button">
-                  <svg id="visPlayIcon" viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><polygon points="6 4 16 10 6 16 6 4"/></svg>
-                  <svg id="visPauseIcon" viewBox="0 0 20 20" fill="currentColor" width="18" height="18" hidden><rect x="5" y="4" width="3.5" height="12"/><rect x="11.5" y="4" width="3.5" height="12"/></svg>
-                  <span id="visPlayLabel">Play</span>
-                </button>
-                <button id="visNextBtn" class="btn-vis-ctrl" title="Step Forward (Right Arrow)" type="button">
-                  <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
-                </button>
-              </div>
-
-              <!-- Timeline Track & Scrubber -->
-              <div class="vis-timeline-container">
-                <input type="range" id="visTimelineSlider" min="0" max="0" value="0" step="1" class="vis-slider" aria-label="Step timeline scrubber">
-                <div class="vis-timeline-meta">
-                  <span id="visStepCounter">Step 0 of 0</span>
-                  <span id="visProgressPercent">0%</span>
-                </div>
-              </div>
-
-              <!-- Speed Selector -->
-              <div class="vis-speed-cluster">
-                <label for="visSpeedSelect" class="vis-speed-label">Speed:</label>
-                <select id="visSpeedSelect" class="vis-speed-dropdown">
-                  <option value="1600">0.5x (Slow)</option>
-                  <option value="900" selected>1.0x (Normal)</option>
-                  <option value="500">1.5x (Fast)</option>
-                  <option value="250">2.5x (Rapid)</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- Bottom Split: Pseudocode & Live Watch Table -->
-          <div class="vis-details-grid">
-            <!-- Pseudocode Card -->
-            <div class="vis-card-panel">
-              <div class="vis-card-title-row">
-                <h4 class="vis-card-h4">Pseudocode Execution</h4>
-                <span class="vis-code-lang">Standard Algorithmic Form</span>
-              </div>
-              <div id="visPseudocodeBox" class="vis-pseudocode-view">
-                <!-- Lines populated dynamically with active highlight -->
-              </div>
-            </div>
-
-            <!-- Variable Watch & Invariant Card -->
-            <div class="vis-card-panel">
-              <div class="vis-card-title-row">
-                <h4 class="vis-card-h4">Real-time Variable Watch</h4>
-                <span class="vis-state-tag">Active Scope</span>
-              </div>
-              <div class="vis-watch-container">
-                <table class="vis-watch-table" id="visWatchTable">
-                  <thead>
-                    <tr><th>Variable</th><th>Current Value</th><th>Type / Role</th></tr>
-                  </thead>
-                  <tbody id="visWatchBody">
-                    <!-- Populated dynamically -->
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- VIEW 3: LINE-BY-LINE DRY RUN -->
-        <div id="visDryRunPanel" class="vis-panel-view" hidden>
-          <div class="vis-dryrun-header-card">
-            <div class="vis-dryrun-title-group">
-              <h3>Line-by-Line Code Execution &amp; Invariant Tracer</h3>
-              <p>Step through algorithm lines one by one. Inspect conditions evaluating to true/false and observe invariant preservation.</p>
-            </div>
-            <div class="vis-dryrun-controls">
-              <select id="visDryRunAlgoSelect" class="vis-select-box"></select>
-              <button id="visDryRunPrevBtn" class="btn btn-sm btn-light" type="button">&#8592; Prev Line</button>
-              <button id="visDryRunNextBtn" class="btn btn-sm btn-primary" type="button">Next Line &#8594;</button>
-              <button id="visDryRunResetBtn" class="btn btn-sm btn-light" type="button">&#8635; Reset</button>
-            </div>
-          </div>
-
-          <div class="vis-dryrun-grid">
-            <!-- Left: Executable Code Lines -->
-            <div class="vis-code-dryrun-panel">
-              <div class="vis-code-toolbar">
-                <span>Code Gutter &amp; Active Pointer</span>
-                <span id="visDryRunLineIndicator">Line 1</span>
-              </div>
-              <div id="visDryRunCodeLines" class="vis-dryrun-code-container">
-                <!-- Code lines with line numbers and active markers -->
-              </div>
-            </div>
-
-            <!-- Right: State & Condition Inspector -->
-            <div class="vis-inspector-dryrun-panel">
-              <!-- Condition Evaluation Box -->
-              <div class="vis-eval-box" id="visConditionBox">
-                <div class="vis-eval-title">Branch / Condition Evaluation:</div>
-                <div id="visConditionEvalText" class="vis-eval-result">Evaluating conditions...</div>
-              </div>
-
-              <!-- Watch Variables Table -->
-              <div class="vis-eval-title" style="margin-top: 1rem;">Scope Snapshot:</div>
-              <table class="vis-watch-table" id="visDryRunWatchTable">
-                <thead>
-                  <tr><th>Variable</th><th>Value</th><th>Change</th></tr>
-                </thead>
-                <tbody id="visDryRunWatchBody">
-                  <!-- Dynamic rows -->
-                </tbody>
-              </table>
-
-              <!-- Explanation -->
-              <div class="vis-eval-title" style="margin-top: 1rem;">Step Narrative:</div>
-              <div id="visDryRunNarrative" class="vis-narrative-box">
-                Ready to begin dry run.
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- VIEW 4: ALGORITHM COMPARISON -->
-        <div id="visComparePanel" class="vis-panel-view" hidden>
-          <div class="vis-compare-header-card">
-            <div class="vis-compare-picker-row">
-              <div class="vis-compare-slot">
-                <label for="visCompareAlgoA">Algorithm A</label>
-                <select id="visCompareAlgoA" class="vis-select-box"></select>
-              </div>
-              <div class="vis-compare-vs-badge">VS</div>
-              <div class="vis-compare-slot">
-                <label for="visCompareAlgoB">Algorithm B</label>
-                <select id="visCompareAlgoB" class="vis-select-box"></select>
-              </div>
-              <div class="vis-compare-action">
-                <button id="visExecuteCompareBtn" class="btn btn-primary" type="button">Run Head-to-Head Comparison</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Comparison Results Table & Metric Cards -->
-          <div id="visComparisonContainer" class="vis-comparison-content">
-            <!-- Dynamically populated comparison matrix -->
-          </div>
-        </div>
-
-        <!-- VIEW 5: AI CODE TRACE & VISUALIZER -->
-        <div id="visAiCodePanel" class="vis-panel-view" hidden>
-          <div class="vis-aicode-header-card">
-            <div class="vis-aicode-intro">
-              <h3>AI-Powered Custom Code Visualizer</h3>
-              <p>Submit custom code or LeetCode solution. Our Gemini AI engine synthesizes a verified step-by-step state machine trace with memory frames and variable watchers.</p>
-            </div>
-            <div class="vis-aicode-status-badge">
-              <span class="badge-provider">AI Pipeline: Google Gemini / Schema Grounded</span>
-            </div>
-          </div>
-
-          <div class="vis-aicode-workspace">
-            <div class="vis-aicode-input-pane">
-              <div class="vis-aicode-toolbar">
-                <div class="vis-aicode-inputs-group">
-                  <select id="visAiLangSelect" class="vis-select-box-sm">
-                    <option value="javascript">JavaScript</option>
-                    <option value="python" selected>Python</option>
-                    <option value="java">Java</option>
-                    <option value="cpp">C++</option>
-                  </select>
-                  <input type="text" id="visAiProblemInput" placeholder="Problem title or slug (e.g. 3Sum, Container With Most Water)" class="vis-aicode-title-field">
-                </div>
-                <div class="vis-aicode-samples">
-                  <button id="visAiSampleBtn1" class="btn-vis-pill" type="button">Sample: Two Sum</button>
-                  <button id="visAiSampleBtn2" class="btn-vis-pill" type="button">Sample: Binary Search</button>
-                </div>
-              </div>
-
-              <textarea id="visAiCodeEditor" class="vis-aicode-textarea" placeholder="Paste your algorithm code here...&#10;&#10;def twoSum(nums, target):&#10;    seen = {}&#10;    for i, n in enumerate(nums):&#10;        comp = target - n&#10;        if comp in seen:&#10;            return [seen[comp], i]&#10;        seen[n] = i&#10;    return []" spellcheck="false"></textarea>
-
-              <div class="vis-aicode-run-row">
-                <button id="visAiAnalyzeBtn" class="btn btn-primary" type="button">
-                  <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15"><polygon points="4 2 16 10 4 18 4 2"/></svg>
-                  Generate AI Step-by-Step Visualization
-                </button>
-                <span id="visAiStatusText" class="vis-aicode-status-msg"></span>
-              </div>
-            </div>
-
-            <!-- AI Result Canvas Container -->
-            <div id="visAiResultsContainer" class="vis-aicode-results-pane" hidden>
-              <!-- AI generated interactive trace mounts here -->
-            </div>
-          </div>
-        </div>
-
-        <!-- VIEW 6: HISTORY -->
-        <div id="visHistoryPanel" class="vis-panel-view" hidden>
-          <div class="vis-history-header-card">
-            <div>
-              <h3>Saved Visualization Traces</h3>
-              <p>Replay previously generated custom visualizations and algorithm dry-run sessions.</p>
-            </div>
-            <button id="visHistoryRefreshBtn" class="btn btn-sm btn-light" type="button">&#8635; Refresh History</button>
-          </div>
-          <div id="visHistoryList" class="vis-history-list">
-            <!-- Populated dynamically -->
+          <div class="vis-player-card">
+            <h3 id="visPlayerTitle" class="vis-player-title">Select a video</h3>
+            <div id="visPlayerMount" class="vis-player-mount"></div>
           </div>
         </div>
       </section>
@@ -1698,6 +1514,33 @@
         </div>
       </section>
 
+      <!-- DEDICATED LEARNING COACH MODULE -->
+      <section id="learningCoachPage" class="page learning-coach-page" aria-labelledby="coachHeroTitle">
+        <div id="coachRoadmapHeader" class="coach-compact-head">
+          <div class="coach-compact-head-copy">
+            <span class="coach-eyebrow">DSA ZERO &rarr; DSA HERO</span>
+            <h2 id="coachHeroTitle" class="coach-compact-title">DSA Roadmap Sheet</h2>
+          </div>
+          <div class="coach-head-progress-wrap">
+            <div class="coach-head-progress-meta">
+              <span class="coach-phase-badge">23 Topics &middot; 3 Active</span>
+              <span id="coachOverallProgressText" class="coach-overall-progress-text">0 / 66 (0%)</span>
+            </div>
+            <div class="coach-overall-bar" aria-hidden="true">
+              <span id="coachOverallProgressFill" class="coach-overall-bar-fill" style="width: 0%"></span>
+            </div>
+          </div>
+        </div>
+
+        <div id="coachSheetContainer" class="coach-striver-sheet" aria-label="Structured DSA Roadmap Sheet">
+          <!-- Populated dynamically from DSA_ROADMAP_SHEET -->
+        </div>
+
+        <div id="coachArraysView" class="coach-arrays-view" hidden aria-label="Arrays Full Learning Sheet">
+          <!-- Populated dynamically from DSA_ARRAYS_SHEET -->
+        </div>
+      </section>
+
       <footer class="app-footer">
         <span>DSA Admin Dashboard</span>
           <span>Shared group dashboard · Admin edits only</span>
@@ -1711,6 +1554,7 @@
       <nav class="member-view-nav" aria-label="Member navigation">
         <button class="member-view-button" id="memberDashboardNav" type="button" aria-controls="memberPersonalDashboard" aria-pressed="true">My Profile</button>
         <button class="member-view-button" id="memberProgressNav" type="button" aria-controls="memberProgressView" aria-pressed="false">My Progress</button>
+        <button class="member-view-button" id="memberCoachNav" type="button">Learning Coach</button>
         <button class="member-view-button" id="memberMentorNav" type="button">AI Code Mentor</button>
         <button class="member-view-button" id="memberVisualizerNav" type="button">Algorithm Visualizer</button>
         <button class="member-view-button" id="memberLibraryNav" type="button">Community Library</button>
@@ -1874,84 +1718,221 @@
 
   <main id="aiMentorPage" class="ai-mentor-page" hidden>
     <div class="ai-mentor-shell">
-      <!-- Top Navigation & Return -->
+      <!-- Top Navigation & Breadcrumb -->
       <div class="mentor-toolbar">
         <button id="mentorBackToProfile" class="leetcode-profile-back" type="button">
-          &#8592; Back to Profile
+          &#8592; Back to Dashboard
         </button>
-        <div class="mentor-toolbar-meta">
-          <span class="mentor-workspace-kicker">DSAverse AI Code Mentor</span>
+        <nav class="mentor-breadcrumb" aria-label="Breadcrumb">
+          <span class="crumb-root">DSAverse</span>
+          <span class="crumb-sep">&rsaquo;</span>
+          <span class="crumb-module">AI Code Mentor</span>
+          <span class="crumb-sep">&rsaquo;</span>
+          <span id="mentorBreadcrumbTitle" class="crumb-active">Code Workspace</span>
+        </nav>
+        <div class="mentor-secondary-tools">
+          <button id="mentorToggleHistoryBtn" class="mentor-tool-pill" type="button" aria-expanded="false" aria-controls="mentorHistoryPanel" title="View saved submission reviews">History <span id="mentorHistoryCountBadge" class="mentor-mini-count" hidden>0</span></button>
+          <button id="mentorModeLearningBtn" class="mentor-tool-pill" type="button" role="tab" aria-selected="false" aria-controls="learningCoachPage">Learning Coach</button>
+          <button id="mentorModeInterviewBtn" class="mentor-tool-pill" type="button" role="tab" aria-selected="false" aria-controls="mentorInterviewWorkspace">Mock Interview</button>
+          <button id="mentorSaveToLibraryBtn" class="mentor-tool-pill" type="button" title="Save learning note to Library">Save Note</button>
+          <a id="mentorLeetCodeLink" class="mentor-tool-pill" href="https://leetcode.com/" target="_blank" rel="noopener noreferrer">LeetCode &#8599;</a>
         </div>
       </div>
 
-      <!-- Problem Header Card -->
+      <!-- Clean Educational Header -->
       <header class="mentor-header-card">
         <div class="mentor-header-info">
           <div class="mentor-header-tags">
-            <span id="mentorDifficultyBadge" class="badge-difficulty badge-easy">Easy</span>
-            <span id="mentorStatusBadge" class="badge-status status-accepted">Accepted</span>
-            <span id="mentorAttemptsBadge" class="badge-attempts">&#9889; 1 attempt</span>
-            <span id="mentorLangBadge" class="badge-lang">Python 3</span>
-            <span id="mentorProviderBadge" class="badge-provider">Provider: Local Educational Knowledge Engine</span>
+            <span id="mentorAnalysisStateBadge" class="badge-analysis-state state-not-analysed">Not Analysed</span>
+            <span id="mentorStatusBadge" class="badge-status status-unverified">Not Run</span>
+            <span id="mentorDifficultyBadge" class="badge-difficulty badge-medium" hidden>Medium</span>
+            <span id="mentorAttemptsBadge" class="badge-attempts" hidden>1 attempt</span>
+            <span class="mentor-header-meta-inline">
+              <span id="mentorLangBadge">Python 3</span> &middot; <span id="mentorProviderBadge">Gemini AI Teacher</span>
+            </span>
           </div>
-          <h1 id="mentorProblemTitle" class="mentor-problem-title">Two Sum</h1>
-          <p id="mentorProblemMeta" class="mentor-problem-meta">LeetCode Problem #1 &middot; AI Code Mentor Review</p>
+          <h1 id="mentorProblemTitle" class="mentor-problem-title">AI Code Mentor</h1>
+          <p id="mentorProblemMeta" class="mentor-problem-meta">Paste code below or find a LeetCode problem to test and review.</p>
         </div>
         <div class="mentor-header-controls">
-          <div class="mentor-mode-toggle" role="tablist" aria-label="Learning Mode">
+          <div class="mentor-mode-toggle" role="tablist" aria-label="AI Code Mentor Modes">
+            <button id="mentorOpenHomeTabBtn" class="mentor-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="mentorHomeSection">
+              Mentor Home
+            </button>
+            <button id="mentorModeTeachBtn" class="mentor-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="mentorLearningModeCard">
+              Learning Mode
+            </button>
             <button id="mentorModeNormalBtn" class="mentor-mode-tab active" type="button" role="tab" aria-selected="true" aria-controls="mentorNormalWorkspace">
               <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"/></svg>
-              Normal Mode
-            </button>
-            <button id="mentorModeAnimaticBtn" class="mentor-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="mentorAnimaticWorkspace">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zm12.553 1.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z"/></svg>
-              Advanced Animatic Mode
-            </button>
-            <button id="mentorModeLearningBtn" class="mentor-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="mentorLearningWorkspace">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path d="M10.394 2.08a1 1 0 00-.788 0l-7 3a1 1 0 000 1.84L5.25 8.051a.999.999 0 01.356-.257l4-1.714a1 1 0 11.788 1.838L7.667 9.088l1.94.831a1 1 0 00.787 0l7-3a1 1 0 000-1.838l-7-3zM3.31 9.397L5 10.12v4.102a8.969 8.969 0 00-1.05-.174 1 1 0 01-.89-.89 11.115 11.115 0 01.25-3.762zM9.3 16.573A9.026 9.026 0 007 14.935v-3.957l1.818.78a3 3 0 002.364 0l5.508-2.361a11.026 11.026 0 01.25 3.762 1 1 0 01-.89.89 8.968 8.968 0 00-5.35 2.524 1 1 0 01-1.4 0zM6 18a1 1 0 001-1v-2.065a8.935 8.935 0 00-2-.712V17a1 1 0 001 1z"/></svg>
-              My Learning Journey
-            </button>
-            <button id="mentorModeInterviewBtn" class="mentor-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="mentorInterviewWorkspace">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clip-rule="evenodd"/></svg>
-              Mock Interview
+              Code Review Mode
             </button>
           </div>
-          <button id="mentorSaveToLibraryBtn" class="btn btn-light mentor-save-lib-btn" type="button" title="Save this learning note to the Community Library">
-            <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z"/></svg>
-            Save to Library
-          </button>
-          <button id="mentorVisualizeBtn" class="btn btn-secondary mentor-visualize-btn" type="button" title="Visualize this algorithm interactively">
-            <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
-            Visualize Algorithm
-          </button>
-          <a id="mentorLeetCodeLink" class="btn btn-light mentor-leetcode-link" href="https://leetcode.com/problems/two-sum/" target="_blank" rel="noopener noreferrer">
-            View on LeetCode &#8599;
-          </a>
         </div>
       </header>
+
+      <!-- AI MENTOR HOME HUB (Today's Questions, Previous Analyses & Manual Entry) -->
+      <section id="mentorHomeSection" class="mentor-home-section" aria-label="AI Mentor Home" hidden>
+        <div class="mentor-home-grid">
+          <div class="mentor-home-main">
+            <!-- Today's Questions from Daily Workspace -->
+            <div class="mentor-card mentor-home-card">
+              <div class="mentor-card-head">
+                <div class="mentor-card-title-wrap">
+                  <span class="mentor-card-kicker">DAILY WORKSPACE</span>
+                  <h2 class="mentor-section-heading">Today's Questions</h2>
+                </div>
+                <div class="mentor-card-actions">
+                  <button id="mentorHomeRefreshTodayBtn" class="mentor-btn-outline" type="button">Refresh Today</button>
+                  <button id="mentorHomeGoWorkspaceBtn" class="mentor-btn-secondary" type="button">Open Workspace</button>
+                </div>
+              </div>
+              <p id="mentorHomeTodayMeta" class="mentor-muted-copy">Real submissions synced from your Daily Workspace. No submissions are fabricated when unavailable.</p>
+              <div id="mentorHomeTodayGrid" class="mentor-home-today-grid">
+                <div class="mentor-empty-center">Loading your Daily Workspace questions…</div>
+              </div>
+            </div>
+
+            <!-- Previous Analyses -->
+            <div class="mentor-card mentor-home-card">
+              <div class="mentor-card-head">
+                <div class="mentor-card-title-wrap">
+                  <span class="mentor-card-kicker">SAVED REVIEWS</span>
+                  <h2 class="mentor-section-heading">Previous Analyses <span id="mentorHomeHistoryCountBadge" class="badge-tag">0 saved</span></h2>
+                </div>
+                <div class="mentor-card-actions">
+                  <button id="mentorHomeRefreshHistoryBtn" class="mentor-btn-ghost" type="button">Refresh</button>
+                </div>
+              </div>
+              <div class="mentor-home-history-controls">
+                <div class="mentor-home-filter-pills" role="group" aria-label="Filter saved analyses">
+                  <button class="mentor-hist-filter-pill active" data-hist-filter="all" type="button">All</button>
+                  <button class="mentor-hist-filter-pill" data-hist-filter="accepted" type="button">Accepted</button>
+                  <button class="mentor-hist-filter-pill" data-hist-filter="needs_fix" type="button">Needs Fix</button>
+                </div>
+                <input id="mentorHomeHistoryFilterInput" class="mentor-input mentor-hist-search" type="search" placeholder="Filter by problem title..." aria-label="Filter previous analyses">
+              </div>
+              <div id="mentorHomeHistoryGrid" class="mentor-home-history-grid">
+                <div class="mentor-empty-center">Saved AI Mentor reviews appear here after your first analysis.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manual Problem Entry (Works With or Without Code) -->
+          <aside class="mentor-card mentor-home-manual-card" aria-label="Manual Problem Entry">
+            <div class="mentor-card-head">
+              <div class="mentor-card-title-wrap">
+                <span class="mentor-card-kicker">UNIVERSAL ENTRY</span>
+                <h2 class="mentor-section-heading">Manual Problem Entry</h2>
+              </div>
+            </div>
+            <p class="mentor-muted-copy">Start with any DSA problem below — works whether you already wrote code or want step-by-step Learning Mode without code.</p>
+            <div class="mentor-manual-form-stack">
+              <label class="mentor-field-label">
+                <span>Problem Title</span>
+                <input id="mentorHomeManualTitle" class="mentor-input" type="text" placeholder="e.g. Search in Rotated Sorted Array, Coin Change, LRU Cache">
+              </label>
+              <label class="mentor-field-label">
+                <span>Problem Statement, Examples &amp; Constraints</span>
+                <textarea id="mentorHomeManualDesc" class="mentor-textarea" rows="4" placeholder="Paste the problem description, sample input/output, and constraints (optional)…"></textarea>
+              </label>
+              <label class="mentor-field-label">
+                <span>Programming Language</span>
+                <select id="mentorHomeManualLang" class="mentor-input-select">
+                  <option value="python3">Python</option>
+                  <option value="java">Java</option>
+                  <option value="cpp">C++</option>
+                </select>
+              </label>
+              <label class="mentor-field-label">
+                <span>Your Code (Optional — leave blank for Learning Mode)</span>
+                <textarea id="mentorHomeManualCode" class="mentor-textarea mentor-mono-textarea" rows="5" spellcheck="false" placeholder="Optional: paste your attempt here, or leave blank to learn interactively first…"></textarea>
+              </label>
+              <div class="mentor-home-manual-actions">
+                <button id="mentorHomeStartLearningBtn" class="mentor-btn-outline" type="button">Start Learning Mode (No Code)</button>
+                <button id="mentorHomeOpenWorkspaceBtn" class="mentor-btn-primary" type="button">Open &amp; Analyse</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- On-Demand Collapsible Review History Panel -->
+      <section id="mentorHistoryPanel" class="mentor-history-drawer-wrap" aria-label="Saved submission reviews" hidden>
+        <div id="mentorHistoryCard" class="mentor-card mentor-history-card">
+          <div class="mentor-card-head">
+            <div class="mentor-card-title-wrap">
+              <span class="mentor-card-kicker">REVIEW HISTORY</span>
+              <h4 class="mentor-card-subtitle">Saved Submission Reviews</h4>
+            </div>
+            <div class="mentor-history-actions">
+              <button id="mentorRefreshHistoryBtn" class="btn btn-light btn-sm" type="button">Refresh</button>
+              <button id="mentorCloseHistoryBtn" class="btn btn-light btn-sm" type="button">Close</button>
+            </div>
+          </div>
+          <div id="mentorHistoryList" class="mentor-history-list">
+            <p class="mentor-history-empty">No saved reviews loaded yet.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 1: Unified Problem Finder & Context Strip -->
+      <section class="mentor-problem-finder-bar" aria-label="Problem selector">
+        <div class="mentor-finder-row">
+          <div class="mentor-finder-input-wrap">
+            <span class="mentor-step-badge">1</span>
+            <input id="mentorProblemSearchInput" class="mentor-finder-input" type="text" placeholder="Search problem by name or # (e.g. 1, Two Sum, Binary Search) or paste LeetCode URL..." autocomplete="off">
+            <button id="mentorProblemSearchBtn" class="btn btn-light btn-sm" type="button">Find / Fetch</button>
+          </div>
+          <div class="mentor-finder-meta">
+            <span id="mentorContextStatusBadge" class="badge-context-status status-context-unavailable">General Code Review</span>
+            <button id="mentorToggleManualContextBtn" class="btn btn-light btn-sm" type="button" aria-expanded="false" aria-controls="mentorManualContextDrawer">Paste Problem / Details</button>
+          </div>
+        </div>
+        <div id="mentorProblemSearchResults" class="mentor-search-results" hidden></div>
+        <div id="mentorContextGuidance" class="mentor-finder-guidance">General Code Review mode: paste your code directly, or select/paste a LeetCode problem above to enable problem-specific tests and two-tier solutions.</div>
+        <div id="mentorManualContextDrawer" class="mentor-manual-drawer" hidden>
+          <div class="mentor-input-row">
+            <input id="mentorProblemTitleInput" class="mentor-input" type="text" placeholder="Problem title (optional, e.g. Two Sum)">
+            <select id="mentorVerdictSelect" class="mentor-input-select" aria-label="Submission Verdict">
+              <option value="">Verdict: Auto / Unspecified</option>
+              <option value="Accepted">Accepted</option>
+              <option value="Wrong Answer">Wrong Answer</option>
+              <option value="Time Limit Exceeded">Time Limit Exceeded</option>
+              <option value="Runtime Error">Runtime Error</option>
+              <option value="Compilation Error">Compilation Error</option>
+            </select>
+            <button id="mentorClearContextBtn" class="btn btn-light btn-sm" type="button">Clear</button>
+          </div>
+          <input id="mentorProblemUrlInput" class="mentor-input" type="url" placeholder="LeetCode URL (optional, e.g. https://leetcode.com/problems/two-sum/)">
+          <textarea id="mentorProblemDescInput" class="mentor-textarea" rows="3" placeholder="Paste problem statement, examples, and constraints when automatic retrieval is unavailable..."></textarea>
+          <div class="sr-only"><span id="mentorProblemContextTitle">General Code Review</span><p id="mentorProblemDescription"></p></div>
+        </div>
+      </section>
 
       <!-- NORMAL MODE WORKSPACE -->
       <section id="mentorNormalWorkspace" class="mentor-workspace-section" role="tabpanel" aria-labelledby="mentorModeNormalBtn">
         <div class="mentor-grid">
-          <!-- Left Column: Code Editor & Submission -->
+          <!-- Left Column: Code Editor, Language, Custom Input & Execution -->
           <div class="mentor-col-editor">
             <div class="mentor-card editor-card">
               <div class="mentor-card-head">
                 <div class="mentor-card-title-wrap">
-                  <span class="mentor-card-kicker">CODE INPUT</span>
-                  <h3 class="mentor-card-title">Submitted Solution <span id="mentorCodeSourceBadge" class="mentor-source-badge">Source: Manual Input</span></h3>
+                  <span class="mentor-card-kicker"><span class="mentor-step-dot">2-3</span> CODE WORKSPACE</span>
+                  <h3 class="mentor-card-title">Your Solution <span id="mentorCodeSourceBadge" class="mentor-source-badge">Source: Manual Input</span></h3>
                 </div>
                 <div class="mentor-card-actions">
+                  <div class="mentor-lang-tabs" role="tablist" aria-label="Language Tabs">
+                    <button class="mentor-lang-tab active" type="button" data-lang-tab="python3">Python</button>
+                    <button class="mentor-lang-tab" type="button" data-lang-tab="java">Java</button>
+                    <button class="mentor-lang-tab" type="button" data-lang-tab="cpp">C++</button>
+                  </div>
                   <label for="mentorLangSelect" class="sr-only">Language</label>
-                  <select id="mentorLangSelect" class="mentor-lang-select" aria-label="Programming Language">
-                    <option value="python3">Python 3</option>
-                    <option value="cpp">C++</option>
+                  <select id="mentorLangSelect" class="mentor-lang-select sr-only" aria-label="Programming Language">
+                    <option value="python3">Python</option>
                     <option value="java">Java</option>
-                    <option value="javascript">JavaScript</option>
-                    <option value="typescript">TypeScript</option>
-                    <option value="go">Go</option>
-                    <option value="rust">Rust</option>
+                    <option value="cpp">C++</option>
                   </select>
+                  <button id="mentorToggleLearningWorkspaceBtn" class="mentor-btn-ghost" type="button" title="Toggle interactive Learning Mode (no code needed)">Learning Mode</button>
                   <button id="mentorCopyCodeBtn" class="mentor-btn-icon" type="button" title="Copy code" aria-label="Copy code">
                     <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M8 2a1 1 0 000 2h2a1 1 0 100-2H8z"/><path d="M3 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v6h-2V5H5v11h4v2H5a2 2 0 01-2-2V5z"/><path d="M15 8h-4a1 1 0 00-1 1v7a1 1 0 001 1h4a1 1 0 001-1V9a1 1 0 00-1-1z"/></svg>
                     Copy
@@ -1997,13 +1978,9 @@
                       <div class="mentor-modal-field">
                         <label for="mentorImportLangSelect"><strong>Language:</strong></label>
                         <select id="mentorImportLangSelect" class="mentor-lang-select">
-                          <option value="python3">Python 3</option>
+                          <option value="python3">Python</option>
                           <option value="java">Java</option>
                           <option value="cpp">C++</option>
-                          <option value="javascript">JavaScript</option>
-                          <option value="typescript">TypeScript</option>
-                          <option value="go">Go</option>
-                          <option value="rust">Rust</option>
                         </select>
                       </div>
                       <div class="mentor-modal-tools">
@@ -2029,8 +2006,23 @@
 
               <div class="mentor-editor-container">
                 <div id="mentorLineNumbers" class="mentor-line-numbers" aria-hidden="true">1</div>
-                <textarea id="mentorCodeInput" class="mentor-code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste or edit solution code here..." aria-label="Code Editor"></textarea>
+                <textarea id="mentorCodeInput" class="mentor-code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Write or paste your Java, C++, or Python solution here..." aria-label="Code Editor"></textarea>
               </div>
+
+              <!-- Custom Stdin / Test Case Panel -->
+              <details class="mentor-custom-input-panel" id="mentorCustomInputPanel">
+                <summary>Custom Input / Test Case (Optional)</summary>
+                <div class="mentor-custom-input-grid">
+                  <label>
+                    <span>Input (stdin or LeetCode arguments, e.g. <code>nums = [2,7,11,15], target = 9</code>)</span>
+                    <textarea id="mentorCustomInput" class="mentor-textarea" rows="2" placeholder="Enter custom stdin lines or problem arguments..."></textarea>
+                  </label>
+                  <label>
+                    <span>Expected Output (optional)</span>
+                    <input id="mentorCustomExpected" class="mentor-input" type="text" placeholder="e.g. [0,1] or 42">
+                  </label>
+                </div>
+              </details>
 
               <!-- Editor Footer -->
               <div class="mentor-editor-footer">
@@ -2043,119 +2035,157 @@
                 </div>
                 <div class="mentor-editor-btns">
                   <button id="mentorRunStudentBtn" class="btn btn-secondary mentor-run-student-btn" type="button" aria-label="Run student code verification">
-                    &#9654; Run My Code
+                    &#9654; Run Code
                   </button>
                   <button id="mentorFindMistakeQuickBtn" class="btn btn-light mentor-mistake-btn" type="button">
-                    &#9888; Find Mistake
+                    Find Mistake
                   </button>
                   <button id="mentorAnalyzeBtn" class="btn btn-primary" type="button">
-                    &#10024; Get AI Analysis
+                    Review with AI Mentor
                   </button>
                 </div>
               </div>
               <div id="mentorStudentExecResult" class="mentor-exec-results" hidden></div>
             </div>
 
-            <!-- Problem Context & Description Box (Interactive & Standalone) -->
-            <div class="mentor-card mentor-context-card">
+            <!-- Synchronized Active Code Line Trace Strip (when stepping through Dry Run) -->
+            <div id="mentorSyncedCodeCard" class="mentor-card mentor-synced-code-card" hidden>
               <div class="mentor-card-head">
                 <div class="mentor-card-title-wrap">
-                  <div class="mentor-context-kicker-row">
-                    <span class="mentor-card-kicker">PROBLEM CONTEXT (OPTIONAL)</span>
-                    <span id="mentorContextStatusBadge" class="badge-context-status status-context-unavailable">General Code Review</span>
-                  </div>
-                  <h4 class="mentor-card-subtitle" id="mentorProblemContextTitle">Custom Problem Review</h4>
+                  <span class="mentor-card-kicker">EXECUTION LINE SYNC</span>
+                  <h4 class="mentor-card-subtitle">Synchronized Code Trace</h4>
+                </div>
+                <span id="mentorSyncedLinePill" class="badge-tag">Line 1</span>
+              </div>
+              <div id="mentorSyncedCodeLines" class="mentor-synced-code-lines" role="region" aria-label="Synchronized code lines"></div>
+            </div>
+
+            <!-- Adaptive Algorithm Visualization Stage -->
+            <div id="mentorAdaptiveVisualCard" class="mentor-card mentor-adaptive-visual-card">
+              <div class="mentor-card-head">
+                <div class="mentor-card-title-wrap">
+                  <span class="mentor-card-kicker">ADAPTIVE VISUAL ENGINE</span>
+                  <h3 class="mentor-section-heading">Algorithm Visualization</h3>
                 </div>
                 <div class="mentor-card-actions">
-                  <button id="mentorClearContextBtn" class="mentor-btn-sm" type="button" title="Clear problem context inputs">Clear</button>
+                  <span id="mentorVisualPatternBadge" class="badge-tag">Pattern Trace</span>
+                  <span id="mentorVisualTruthBadge" class="badge-tag badge-exec-grey">Conceptual Trace</span>
                 </div>
               </div>
-              <div class="mentor-context-inputs">
-                <div class="mentor-input-row">
-                  <input id="mentorProblemTitleInput" class="mentor-input" type="text" placeholder="Problem title (e.g. Two Sum) or leave blank for general review...">
-                  <select id="mentorVerdictSelect" class="mentor-input-select" aria-label="Submission Verdict">
-                    <option value="">Verdict: Unspecified</option>
-                    <option value="Accepted">Accepted</option>
-                    <option value="Wrong Answer">Wrong Answer</option>
-                    <option value="Time Limit Exceeded">Time Limit Exceeded</option>
-                    <option value="Runtime Error">Runtime Error</option>
-                    <option value="Compilation Error">Compilation Error</option>
-                  </select>
-                </div>
-                <input id="mentorProblemUrlInput" class="mentor-input" type="url" placeholder="Problem URL (optional, e.g. https://leetcode.com/problems/...)">
-                <textarea id="mentorProblemDescInput" class="mentor-textarea" rows="3" placeholder="Problem statement, examples, and constraints (optional). If omitted, a general code review will be performed."></textarea>
-                <div id="mentorContextGuidance" class="mentor-context-guidance">No external problem statement supplied. The AI Mentor will review code syntax, potential bugs, time/space complexity, and clean code principles.</div>
+              <div id="mentorAdaptiveVisualStage" class="mentor-adaptive-stage">
+                <div class="mentor-empty-center">Select a problem, run Learning Mode, or click <strong>Review with AI Mentor</strong> to view an algorithm-specific visualization.</div>
               </div>
-              <p id="mentorProblemDescription" class="mentor-context-text" hidden>
-                Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target. You may assume that each input would have exactly one solution, and you may not use the same element twice.
-              </p>
+            </div>
+
+            <!-- Live Dry Run and Variable Intelligence -->
+            <div id="mentorLiveDryRunCard" class="mentor-card mentor-live-dryrun-card">
+              <div class="mentor-card-head">
+                <div class="mentor-card-title-wrap">
+                  <span class="mentor-card-kicker">STEPPER &amp; VARIABLE WATCH</span>
+                  <h3 class="mentor-section-heading">Live Dry Run &amp; Variable Intelligence</h3>
+                </div>
+                <div class="mentor-sync-controls">
+                  <button id="mentorSyncPrevBtn" class="mentor-btn-secondary mentor-btn-compact" type="button" disabled>Previous</button>
+                  <button id="mentorSyncNextBtn" class="mentor-btn-secondary mentor-btn-compact" type="button" disabled>Next</button>
+                  <button id="mentorSyncPlayBtn" class="mentor-btn-primary mentor-btn-compact" type="button" disabled>Play</button>
+                  <button id="mentorSyncResetBtn" class="mentor-btn-ghost mentor-btn-compact" type="button" disabled>Reset</button>
+                </div>
+              </div>
+              <div class="mentor-sync-scrubber-row">
+                <input id="mentorSyncScrubber" class="mentor-sync-scrubber" type="range" min="0" max="0" value="0" aria-label="Dry run step scrubber" disabled>
+                <span id="mentorSyncStepLabel" class="mentor-sync-step-label">Step 0 of 0</span>
+              </div>
+              <div class="mentor-sync-state-grid">
+                <div id="mentorSyncVariables" class="mentor-sync-variables">
+                  <span class="mentor-muted-copy">Tracked variables update automatically per step.</span>
+                </div>
+                <div id="mentorSyncExplanation" class="mentor-sync-explanation">
+                  Step explanations synchronize with the active code line, visualization, and variable values.
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Learning Mode (When No Code Exists or Explicitly Opened) -->
+            <div id="mentorLearningModeCard" class="mentor-card mentor-learning-mode-card" hidden>
+              <div class="mentor-card-head">
+                <div class="mentor-card-title-wrap">
+                  <span class="mentor-card-kicker">LEARNING MODE (NO CODE REQUIRED)</span>
+                  <h3 class="mentor-section-heading" id="mentorLearningHeading">Guided Step-by-Step Tutor</h3>
+                </div>
+                <span id="mentorLearningPatternTag" class="badge-tag">Pattern Guidance</span>
+              </div>
+              <div id="mentorLearningStagesBar" class="mentor-learning-stages-bar" role="list" aria-label="Learning Progression"></div>
+              <div id="mentorLearningBody" class="mentor-learning-body">
+                <p>Choose an action below to understand the problem, uncover core intuition, try a worked example, or reveal hints progressively without spoiling the code.</p>
+              </div>
+              <div id="mentorLearningRevealedCodeWrap" class="mentor-code-block-wrap" hidden>
+                <pre class="mentor-code-block"><code id="mentorLearningRevealedCode"></code></pre>
+              </div>
+              <div class="mentor-learning-actions">
+                <button id="mentorLearnHintBtn" class="mentor-btn-secondary" type="button">Hint</button>
+                <button id="mentorLearnSimplerBtn" class="mentor-btn-secondary" type="button">Explain Simpler</button>
+                <button id="mentorLearnExampleBtn" class="mentor-btn-secondary" type="button">Give Example</button>
+                <button id="mentorLearnNextStepBtn" class="mentor-btn-outline" type="button">Show Next Step</button>
+                <button id="mentorLearnRevealBtn" class="mentor-btn-primary" type="button">Reveal Solution</button>
+              </div>
             </div>
           </div>
 
-          <!-- Right Column: AI Analysis & Guidance -->
+          <!-- Right Column: Sticky Contextual AI Mentor Panel (Sections A-L) -->
+          <aside class="mentor-col-side-panel" aria-label="AI Mentor Panel">
+            <div id="mentorAccordionPanel" class="mentor-card mentor-accordion-panel">
+              <div class="mentor-panel-top">
+                <span class="mentor-card-kicker">CONTEXTUAL TEACHER</span>
+                <h2 class="mentor-section-heading">AI Mentor Panel</h2>
+              </div>
+              <div id="mentorPanelLeadSummary" class="mentor-panel-lead">
+                Select a problem or submit your solution to unlock structured guidance across intuition, mistakes, complexity, line-by-line review, and dry runs.
+              </div>
+              <div id="mentorAccordionList" class="mentor-accordion-list">
+                <details class="mentor-acc-item" open data-acc="A"><summary><span>Understand the Problem</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccUnderstand">Select or enter a problem to clarify inputs, outputs, constraints, and goal.</div></details>
+                <details class="mentor-acc-item" data-acc="B"><summary><span>Understand My Approach</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccApproach">Paste code to analyse your approach, or use Learning Mode when starting from scratch.</div></details>
+                <details class="mentor-acc-item" data-acc="C"><summary><span>Find the Mistake</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccMistake">No bugs reported yet. Run code or click Find Mistake / Review with AI Mentor.</div></details>
+                <details class="mentor-acc-item" data-acc="D"><summary><span>Build Intuition</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccIntuition">Core insight connecting problem constraints to the algorithm invariant.</div></details>
+                <details class="mentor-acc-item" data-acc="E"><summary><span>Brute Force</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccBruteForce">Baseline exhaustive strategy and why it slows down at constraint limits.</div></details>
+                <details class="mentor-acc-item" data-acc="F"><summary><span>Optimal Approach</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccOptimal">Core idea, correctness invariant, and decision rules.</div></details>
+                <details class="mentor-acc-item" data-acc="G"><summary><span>Code Solution</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccCode">Matches your selected language (Python, Java, or C++).</div></details>
+                <details class="mentor-acc-item" data-acc="H"><summary><span>Line-by-Line Explanation</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccLineByLine">Walkthrough of key lines, loops, and conditions.</div></details>
+                <details class="mentor-acc-item" data-acc="I"><summary><span>Interactive Dry Run</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccDryRun">Use Previous / Next / Play in the live trace below to step through states.</div></details>
+                <details class="mentor-acc-item" data-acc="J"><summary><span>Complexity Analysis</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccComplexity">Time and auxiliary space breakdown appears after analysis.</div></details>
+                <details class="mentor-acc-item" data-acc="K"><summary><span>Edge Cases</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccEdgeCases">Boundary inputs and empty/single-element checks.</div></details>
+                <details class="mentor-acc-item" data-acc="L"><summary><span>Related Concepts</span><span class="acc-chevron" aria-hidden="true">&#8964;</span></summary><div class="mentor-acc-body" id="mentorAccRelated">Connected patterns and follow-up problems.</div></details>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Detailed Perspectives Strip (Specs, Review, Multi-Tier Solutions, Trace Tables) -->
           <div class="mentor-col-analysis">
-            <!-- Quota Bar -->
-            <div class="mentor-quota-status-bar">
-              <div class="mentor-quota-info">
-                <span class="mentor-quota-icon">&#129302;</span>
-                <span class="mentor-quota-title">AI Code Mentor Status</span>
+            <!-- 4-Tab Navigation Header (Concept A) -->
+            <div class="mentor-tabs-header-row">
+              <div class="mentor-panel-tabs" role="tablist" aria-label="AI Mentor Analysis Perspectives">
+                <button id="mentorTabBtnSpecs" class="mentor-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="mentorTabSpecs" data-mentor-tab="specs">
+                  <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/></svg>
+                  Problem Specs
+                </button>
+                <button id="mentorTabBtnReview" class="mentor-tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="mentorTabReview" data-mentor-tab="review">
+                  <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+                  AI Review
+                </button>
+                <button id="mentorTabBtnSolutions" class="mentor-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="mentorTabSolutions" data-mentor-tab="solutions">
+                  <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M12.316 3.051a1 1 0 01.633 1.265l-4 12a1 1 0 11-1.898-.632l4-12a1 1 0 011.265-.633zM5.707 6.293a1 1 0 010 1.414L3.414 10l2.293 2.293a1 1 0 01-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0zm8.586 0a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 11-1.414-1.414L16.586 10l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                  Solutions
+                </button>
+                <button id="mentorTabBtnVisualizer" class="mentor-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="mentorTabVisualizer" data-mentor-tab="visualizer">
+                  <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+                  Visualizer
+                </button>
               </div>
-              <span id="mentorQuotaText" class="mentor-quota-badge">10 reviews remaining today &middot; Resets 00:00 IST</span>
+              <span id="mentorQuotaText" class="mentor-quota-inline">10 reviews remaining today &middot; Resets 00:00 IST</span>
             </div>
 
-            <!-- AI Configuration Notice -->
-            <div id="mentorAiConfigNotice" class="mentor-alert-card config-alert" hidden>
-              <div class="mentor-alert-icon">&#9432;</div>
-              <div class="mentor-alert-content">
-                <strong class="mentor-alert-title">Knowledge Engine Active</strong>
-                <p id="mentorAiConfigText" class="mentor-alert-body">Primary AI provider is temporarily unavailable or unconfigured. AI Code Mentor is running in Local Educational Knowledge Engine mode.</p>
-              </div>
-            </div>
-
-            <!-- 11 Learning Action Chips (Module 5) -->
-            <div class="mentor-action-bar" role="tablist" aria-label="Analysis perspective">
-              <button class="mentor-action-chip active" type="button" data-mentor-chip="deep-analysis">Deep Analysis</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="dry-run">Dry Run</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="track-vars">Track Variables</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="learn-concepts">Learn Concepts</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="hints">Progressive Hints</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="find-mistakes">Find Mistakes / Review</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="brute-force">Brute Force</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="optimal-solution">Optimal Solution</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="complexity">Complexity Analysis</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="edge-cases">Edge Cases</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="code-comparison">Code Comparison</button>
-              <button class="mentor-action-chip" type="button" data-mentor-chip="learning-journey">My Learning Journey</button>
-            </div>
-
-            <!-- Mistake Detection Alert (When applicable) -->
-            <!-- Accepted Solution Affirmation Card -->
-            <div id="mentorAcceptedAlert" class="mentor-alert-card accepted-alert" hidden>
-              <div class="mentor-alert-icon">&#10004;</div>
-              <div class="mentor-alert-content">
-                <h4 class="mentor-alert-title" id="mentorAcceptedTitle">Solution Accepted</h4>
-                <p id="mentorAcceptedDetail" class="mentor-alert-body">Your solution was Accepted on LeetCode. No correctness issues identified.</p>
-                <div class="mentor-alert-fix" id="mentorAcceptedFix">
-                  <strong>Optimization Roadmap:</strong> Your solution is correct! Check the optimal solution below to compare asymptotic time and memory efficiency.
-                </div>
-              </div>
-            </div>
-
-            <div id="mentorMistakeAlert" class="mentor-alert-card mistake-alert" hidden>
-              <div class="mentor-alert-icon">&#9888;</div>
-              <div class="mentor-alert-content">
-                <h4 class="mentor-alert-title" id="mentorMistakeTitle">Mistake Detected: Self-Pairing Bug</h4>
-                <p id="mentorMistakeDetail" class="mentor-alert-body">
-                  When target = 6 and nums = [3, 2, 4], using the same element index twice returns [0, 0] instead of distinct indices [1, 2].
-                </p>
-                <div class="mentor-alert-fix" id="mentorMistakeFix">
-                  <strong>Recommended fix:</strong> Ensure that the checked complement index is not equal to the current index, or insert elements into the hash map only after checking.
-                </div>
-              </div>
-            </div>
-
-            <!-- Problem Understanding Card (Module 4) -->
-            <div id="mentorProblemUnderstandingCard" class="mentor-card mentor-understanding-card">
+            <!-- TAB 1: PROBLEM SPECS -->
+            <div id="mentorTabSpecs" class="mentor-tab-panel" role="tabpanel" aria-labelledby="mentorTabBtnSpecs" hidden>
+              <div id="mentorProblemUnderstandingCard" class="mentor-card mentor-understanding-card">
               <div class="mentor-card-head">
                 <div class="mentor-card-title-wrap">
                   <span class="mentor-card-kicker">PROBLEM UNDERSTANDING</span>
@@ -2165,58 +2195,323 @@
               <div class="mentor-understanding-grid">
                 <div class="understanding-item">
                   <strong>What It Asks:</strong>
-                  <p id="mentorProblemWhatItAsks">Find two distinct indices in the array whose elements sum to target.</p>
+                  <p id="mentorProblemWhatItAsks">Select or paste a problem above to inspect task requirements.</p>
                 </div>
                 <div class="understanding-item">
                   <strong>Input &amp; Output:</strong>
-                  <p id="mentorProblemInputOutput">Input: <code>nums: int[]</code>, <code>target: int</code>. Output: <code>[index1, index2]</code>.</p>
+                  <p id="mentorProblemInputOutput">Not specified yet.</p>
                 </div>
                 <div class="understanding-item">
                   <strong>Constraints &amp; Scale:</strong>
-                  <p id="mentorProblemConstraints">2 &le; nums.length &le; 10⁴, -10⁹ &le; nums[i], target &le; 10⁹. Exactly one valid answer exists.</p>
+                  <p id="mentorProblemConstraints">No constraints supplied.</p>
                 </div>
                 <div class="understanding-item highlight-observation">
                   <strong>Key Algorithmic Observation:</strong>
-                  <p id="mentorProblemKeyObservation">For each element x, the required partner is uniquely determined as (target - x), enabling single-pass hash lookups.</p>
+                  <p id="mentorProblemKeyObservation">Awaiting problem context or code analysis.</p>
                 </div>
               </div>
             </div>
-
-            <!-- Complexity Metrics Grid (Module 4 - All 4 Metrics, No Blank Dashes) -->
-            <div id="mentorComplexityCard" class="mentor-complexity-row">
-              <div class="mentor-stat-card">
-                <span class="mentor-stat-label">Time Complexity</span>
-                <strong id="mentorTimeComplexity" class="mentor-stat-value">O(n)</strong>
-                <span id="mentorTimeExplain" class="mentor-stat-sub">Single linear pass through the array</span>
+              <div id="mentorEdgeCasesCard" class="mentor-card mentor-edgecases-card">
+              <div class="mentor-card-head">
+                <div class="mentor-card-title-wrap">
+                  <span class="mentor-card-kicker">ROBUSTNESS CHECKLIST</span>
+                  <h4 class="mentor-card-subtitle">Edge Cases &amp; Boundary Conditions</h4>
+                </div>
               </div>
-              <div class="mentor-stat-card">
-                <span class="mentor-stat-label">Space Complexity</span>
-                <strong id="mentorSpaceComplexity" class="mentor-stat-value">O(n)</strong>
-                <span id="mentorSpaceExplain" class="mentor-stat-sub">Auxiliary hash table storing up to n elements</span>
-              </div>
-              <div class="mentor-stat-card">
-                <span class="mentor-stat-label">Auxiliary Space</span>
-                <strong id="mentorAuxiliarySpace" class="mentor-stat-value">O(n)</strong>
-                <span id="mentorAuxiliaryExplain" class="mentor-stat-sub">Extra allocated memory excluding input array</span>
-              </div>
-              <div class="mentor-stat-card">
-                <span class="mentor-stat-label">Total Space</span>
-                <strong id="mentorTotalSpace" class="mentor-stat-value">O(n)</strong>
-                <span id="mentorTotalExplain" class="mentor-stat-sub">Input buffer plus auxiliary hash map</span>
+              <div class="mentor-table-wrapper">
+                <table class="mentor-comparison-table">
+                  <thead>
+                    <tr>
+                      <th>Scenario</th>
+                      <th>Input Example</th>
+                      <th>Expected Output</th>
+                      <th>Handling</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mentorEdgeCasesTableBody">
+                    <tr><td colspan="4">Select a problem or run AI review to inspect problem-specific edge cases.</td></tr>
+                  </tbody>
+                </table>
               </div>
             </div>
+            </div>
 
-            <!-- Module 5: Verification Control Bar -->
-            <div class="mentor-verification-header-bar">
+            <!-- TAB 2: AI REVIEW (Default active tab) -->
+            <div id="mentorTabReview" class="mentor-tab-panel active" role="tabpanel" aria-labelledby="mentorTabBtnReview">
+              <div id="mentorOutdatedBanner" class="mentor-alert-card outdated-alert" hidden>
+                <div class="mentor-alert-icon">&#8635;</div>
+                <div class="mentor-alert-content">
+                  <strong class="mentor-alert-title">Analysis Outdated — Workspace Changed</strong>
+                  <p class="mentor-alert-body">Your code, language, or problem context changed after the last review. Click <strong>Review with AI Mentor</strong> to generate an accurate review for your current submission.</p>
+                </div>
+              </div>
+
+              <div id="mentorAiConfigNotice" class="mentor-alert-card config-alert" hidden>
+                <div class="mentor-alert-icon">&#9432;</div>
+                <div class="mentor-alert-content">
+                  <strong class="mentor-alert-title">Mentor Notice</strong>
+                  <p id="mentorAiConfigText" class="mentor-alert-body"></p>
+                </div>
+              </div>
+
+              <div id="mentorEmptyReviewState" class="mentor-empty-review-card">
+                <h4>Ready for code review</h4>
+                <p>Select a problem (optional), run your code to verify real output, and click <strong>Review with AI Mentor</strong> for concise analysis and progressive hints.</p>
+              </div>
+
+              <div id="mentorReviewContent" class="mentor-review-content" hidden>
+                <!-- A. Overall Analysis -->
+                <div id="mentorSectionOverall" class="mentor-card mentor-review-section">
+                  <div class="mentor-card-head">
+                    <div class="mentor-card-title-wrap">
+                      <span class="mentor-card-kicker">A &middot; OVERALL ANALYSIS</span>
+                      <h4 class="mentor-card-subtitle">Verdict &amp; Summary</h4>
+                    </div>
+                    <div class="mentor-overall-badges">
+                      <span id="mentorOverallVerdictPill" class="badge-analysis-state state-not-analysed">Reviewed</span>
+                      <span id="mentorOverallExecPill" class="badge-status status-unverified">Code Not Run</span>
+                    </div>
+                  </div>
+                  <p id="mentorOverallSummary" class="mentor-overall-summary"></p>
+                  <div id="mentorOverallGrid" class="sr-only" aria-hidden="true"></div>
+                  <div id="mentorAcceptedAlert" class="mentor-alert-card accepted-alert" hidden>
+                    <div class="mentor-alert-icon">&#10004;</div>
+                    <div class="mentor-alert-content">
+                      <h4 class="mentor-alert-title" id="mentorAcceptedTitle">Assessment Summary</h4>
+                      <p id="mentorAcceptedDetail" class="mentor-alert-body"></p>
+                      <div class="mentor-alert-fix" id="mentorAcceptedFix"></div>
+                    </div>
+                  </div>
+                  <div id="mentorMistakeAlert" class="mentor-alert-card mistake-alert" hidden>
+                    <div class="mentor-alert-icon">&#9888;</div>
+                    <div class="mentor-alert-content">
+                      <h4 class="mentor-alert-title" id="mentorMistakeTitle">Issue Detected</h4>
+                      <p id="mentorMistakeDetail" class="mentor-alert-body"></p>
+                      <div class="mentor-alert-fix" id="mentorMistakeFix"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- B. Understand My Code -->
+                <div id="mentorAnalysisCard" class="mentor-card mentor-analysis-card">
+                  <div class="mentor-card-head">
+                    <div class="mentor-card-title-wrap">
+                      <span class="mentor-card-kicker">B &middot; UNDERSTAND MY CODE</span>
+                      <h4 class="mentor-card-subtitle" id="mentorAnalysisHeading">How Your Solution Works</h4>
+                    </div>
+                  </div>
+                  <div id="mentorAnalysisBody" class="mentor-prose"></div>
+                </div>
+
+                <!-- C. Complexity Analysis -->
+                <div id="mentorComplexityCard" class="mentor-card">
+                  <div class="mentor-card-head">
+                    <div class="mentor-card-title-wrap">
+                      <span class="mentor-card-kicker">C &middot; COMPLEXITY ANALYSIS</span>
+                      <h4 class="mentor-card-subtitle">Time &amp; Space Efficiency</h4>
+                    </div>
+                  </div>
+                  <div class="mentor-complexity-row mentor-complexity-two">
+                    <div class="mentor-stat-card">
+                      <span class="mentor-stat-label">Time Complexity</span>
+                      <strong id="mentorTimeComplexity" class="mentor-stat-value">&mdash;</strong>
+                      <span id="mentorTimeExplain" class="mentor-stat-sub">Awaiting analysis</span>
+                    </div>
+                    <div class="mentor-stat-card">
+                      <span class="mentor-stat-label">Space Complexity</span>
+                      <strong id="mentorSpaceComplexity" class="mentor-stat-value">&mdash;</strong>
+                      <span id="mentorSpaceExplain" class="mentor-stat-sub">Awaiting analysis</span>
+                    </div>
+                  </div>
+                  <div id="mentorExtraSpaceMeta" class="mentor-extra-space-meta" hidden>
+                    <span>Auxiliary: <strong id="mentorAuxiliarySpace">&mdash;</strong> (<span id="mentorAuxiliaryExplain">Beyond input</span>)</span> &middot;
+                    <span>Total: <strong id="mentorTotalSpace">&mdash;</strong> (<span id="mentorTotalExplain">With input</span>)</span>
+                  </div>
+                </div>
+
+                <!-- D. Mistakes & Edge Cases (Conditional) -->
+                <div id="mentorSectionMistakes" class="mentor-card mentor-review-section" hidden>
+                  <div class="mentor-card-head">
+                    <div class="mentor-card-title-wrap">
+                      <span class="mentor-card-kicker">D &middot; MISTAKES &amp; EDGE CASES</span>
+                      <h4 class="mentor-card-subtitle">Issues &amp; Boundary Risks</h4>
+                    </div>
+                  </div>
+                  <div id="mentorMistakesBody" class="mentor-prose"></div>
+                </div>
+
+                <!-- E. TLE / Performance (Conditional) -->
+                <div id="mentorSectionTle" class="mentor-card mentor-review-section" hidden>
+                  <div class="mentor-card-head">
+                    <div class="mentor-card-title-wrap">
+                      <span class="mentor-card-kicker">E &middot; TLE / PERFORMANCE</span>
+                      <h4 class="mentor-card-subtitle">Performance Bottlenecks</h4>
+                    </div>
+                    <span id="mentorTleSourceTag" class="badge-tag">Theoretical</span>
+                  </div>
+                  <div id="mentorTleBody" class="mentor-prose"></div>
+                </div>
+
+                <!-- Suggested Fix / Improvements kept hidden unless actionable corrected code exists -->
+                <div id="mentorSectionImprovements" class="mentor-card mentor-review-section" hidden>
+                  <div class="mentor-card-head">
+                    <div class="mentor-card-title-wrap">
+                      <span class="mentor-card-kicker">SUGGESTED REVISION</span>
+                      <h4 class="mentor-card-subtitle">Targeted Code Fix</h4>
+                    </div>
+                  </div>
+                  <div id="mentorImprovementsBody" class="mentor-prose"></div>
+                </div>
+              </div>
+
+              <!-- F. Progressive Hints -->
+              <div id="mentorHintCard" class="mentor-card mentor-hint-card" hidden>
+                <div class="mentor-card-head">
+                  <div class="mentor-card-title-wrap">
+                    <span class="mentor-card-kicker">F &middot; PROGRESSIVE HINTS</span>
+                    <h4 class="mentor-card-subtitle" id="mentorHintLevelTitle">Progressive Hints</h4>
+                  </div>
+                  <button id="mentorNextHintBtn" class="mentor-btn-sm mentor-hint-next-btn" type="button">Next Hint &#8594;</button>
+                </div>
+                <div id="mentorHintBody" class="mentor-hint-body">
+                  <div id="mentorHintText" class="mentor-hint-list"></div>
+                </div>
+              </div>
+
+              <div id="mentorTakeawaysCard" class="mentor-card mentor-takeaways-card" hidden>
+                <ul id="mentorTakeawaysList" class="mentor-takeaways-list"></ul>
+              </div>
+
+              <details class="mentor-quick-jump-drawer" hidden>
+                <summary>Quick Study Actions</summary>
+                <div class="mentor-quick-chips" role="group" aria-label="Quick AI Mentor study tools">
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="deep-analysis" data-mentor-mode="explain">Deep Analysis</button>
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="find-mistakes" data-mentor-mode="mistake">Find Mistakes</button>
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="complexity" data-mentor-mode="complexity">Complexity</button>
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="edge-cases" data-mentor-mode="explain">Edge Cases</button>
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="brute-force" data-mentor-mode="brute-force">Brute Force</button>
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="optimal-solution" data-mentor-mode="optimize">Optimal Solution</button>
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="code-comparison" data-mentor-mode="explain">Compare Matrix</button>
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="hints" data-mentor-mode="hint">Hints</button>
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="learn-concepts" data-mentor-mode="teach">Key Concepts</button>
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="dry-run" data-mentor-mode="dry-run">Dry Run</button>
+                  <button type="button" class="mentor-action-chip" data-mentor-chip="track-vars" data-mentor-mode="dry-run">Variable Watch</button>
+                </div>
+              </details>
+            </div>
+
+            <!-- TAB 3: SOLUTIONS -->
+            <div id="mentorTabSolutions" class="mentor-tab-panel" role="tabpanel" aria-labelledby="mentorTabBtnSolutions" hidden>
+              <div class="mentor-verification-header-bar">
               <button id="mentorVerifyAllBtn" class="mentor-btn-action btn-verify-all" type="button">
                 <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/></svg>
                 Verify All Solutions
               </button>
               <span id="mentorVerifyAllStatus" class="mentor-verify-all-status">Independent execution verification across all available solution tiers</span>
             </div>
-
-            <!-- Approach Comparison Table (Module 4 & 5 - 4-Way Multi-Tier Matrix) -->
-            <div id="mentorComparisonTableCard" class="mentor-card mentor-table-card">
+              <div id="mentorSolutionCard" class="mentor-card mentor-solution-card">
+              <div class="mentor-card-head">
+                <div class="mentor-card-title-wrap">
+                  <span class="mentor-card-kicker">OPTIMAL SOLUTION</span>
+                  <h4 class="mentor-card-subtitle" id="mentorOptimalTitle">Optimal Solution</h4>
+                </div>
+                <div class="mentor-card-tools">
+                  <span id="mentorOptimalTechniqueBadge" class="badge-tag badge-technique">Two Pointers</span>
+                  <span id="mentorOptimalTimeBadge" class="badge-tag">O(n) Time</span>
+                  <span id="mentorOptimalSpaceBadge" class="badge-tag">O(1) Aux Space</span>
+                  <button id="mentorRunOptimalBtn" class="mentor-btn-icon btn-run-execution" type="button" aria-label="Run optimal solution verification">
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+                    Run
+                  </button>
+                  <span id="mentorOptimalExecBadge" class="badge-tag badge-exec-grey">Not Run</span>
+                  <button id="mentorCopyOptimalBtn" class="mentor-btn-icon" type="button" aria-label="Copy optimal code">
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M8 2a1 1 0 000 2h2a1 1 0 100-2H8z"/><path d="M3 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v6h-2V5H5v11h4v2H5a2 2 0 01-2-2V5z"/><path d="M15 8h-4a1 1 0 00-1 1v7a1 1 0 001 1h4a1 1 0 001-1V9a1 1 0 00-1-1z"/></svg>
+                    Copy
+                  </button>
+                </div>
+              </div>
+              <div class="mentor-code-block-wrap">
+                <pre class="mentor-code-block"><code id="mentorOptimalCode">// Select a problem with verified specifications or submit code for AI Mentor analysis to view the optimal approach.</code></pre>
+              </div>
+              <p id="mentorOptimalInvariants" class="mentor-card-subtext"></p>
+              <div id="mentorOptimalExecResult" class="mentor-exec-results" hidden></div>
+              <div class="mentor-solution-disclaimer" role="note">
+                <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+                <span>AI-generated solution &mdash; execution verification not yet performed</span>
+              </div>
+            </div>
+              <div id="mentorImprovedCard" class="mentor-card mentor-improved-card">
+              <div class="mentor-card-head">
+                <div class="mentor-card-title-wrap">
+                  <span class="mentor-card-kicker">INTERMEDIATE ENHANCEMENT</span>
+                  <h4 class="mentor-card-subtitle" id="mentorImprovedTitle">Improved / Intermediate Approach</h4>
+                </div>
+                <div class="mentor-card-tools">
+                  <span id="mentorImprovedTechniqueBadge" class="badge-tag badge-technique">Binary Search</span>
+                  <span id="mentorImprovedTimeBadge" class="badge-tag">O(N log M) Time</span>
+                  <span id="mentorImprovedSpaceBadge" class="badge-tag">O(M) Space</span>
+                  <button id="mentorRunImprovedBtn" class="mentor-btn-icon btn-run-execution" type="button" aria-label="Run improved approach verification">
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+                    Run
+                  </button>
+                  <span id="mentorImprovedExecBadge" class="badge-tag badge-exec-grey">Not Run</span>
+                  <button id="mentorCopyImprovedBtn" class="mentor-btn-icon" type="button" aria-label="Copy improved approach code">
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M8 2a1 1 0 000 2h2a1 1 0 100-2H8z"/><path d="M3 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v6h-2V5H5v11h4v2H5a2 2 0 01-2-2V5z"/><path d="M15 8h-4a1 1 0 00-1 1v7a1 1 0 001 1h4a1 1 0 001-1V9a1 1 0 00-1-1z"/></svg>
+                    Copy
+                  </button>
+                </div>
+              </div>
+              <p id="mentorImprovedAlgorithm" class="mentor-improved-desc">
+                Intermediate algorithmic enhancement addressing brute force bottlenecks.
+              </p>
+              <div id="mentorImprovedUnavailable" class="mentor-improved-unavailable" hidden>
+                <p id="mentorImprovedUnavailableReason">No intermediate approach between brute force baseline and optimal exists for this problem structure.</p>
+              </div>
+              <div id="mentorImprovedCodeWrap" class="mentor-code-block-wrap">
+                <pre class="mentor-code-block"><code id="mentorImprovedCode">// Improved solution code</code></pre>
+              </div>
+              <p id="mentorImprovedTradeoff" class="mentor-card-subtext"></p>
+              <div id="mentorImprovedExecResult" class="mentor-exec-results" hidden></div>
+              <div class="mentor-solution-disclaimer" role="note">
+                <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+                <span>AI-generated solution &mdash; execution verification not yet performed</span>
+              </div>
+            </div>
+              <div id="mentorBruteForceCard" class="mentor-card mentor-bruteforce-card">
+              <div class="mentor-card-head">
+                <div class="mentor-card-title-wrap">
+                  <span class="mentor-card-kicker">BASELINE BENCHMARK</span>
+                  <h4 class="mentor-card-subtitle" id="mentorBruteForceTitle">Brute Force Baseline</h4>
+                </div>
+                <div class="mentor-card-tools">
+                  <span id="mentorBruteForceTechniqueBadge" class="badge-tag badge-technique">Exhaustive</span>
+                  <span id="mentorBruteForceTimeBadge" class="badge-tag">O(n²) Time</span>
+                  <span id="mentorBruteForceSpaceBadge" class="badge-tag">O(1) Space</span>
+                  <button id="mentorRunBruteForceBtn" class="mentor-btn-icon btn-run-execution" type="button" aria-label="Run brute force verification">
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+                    Run
+                  </button>
+                  <span id="mentorBruteForceExecBadge" class="badge-tag badge-exec-grey">Not Run</span>
+                  <button id="mentorCopyBruteForceBtn" class="mentor-btn-icon" type="button" aria-label="Copy brute force code">
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M8 2a1 1 0 000 2h2a1 1 0 100-2H8z"/><path d="M3 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v6h-2V5H5v11h4v2H5a2 2 0 01-2-2V5z"/><path d="M15 8h-4a1 1 0 00-1 1v7a1 1 0 001 1h4a1 1 0 001-1V9a1 1 0 00-1-1z"/></svg>
+                    Copy
+                  </button>
+                </div>
+              </div>
+              <p id="mentorBruteForceAlgorithm" class="mentor-bruteforce-desc">
+                Select a problem or click Review with AI Mentor to view brute-force intuition, complexity, and limitations.
+              </p>
+              <div class="mentor-code-block-wrap">
+                <pre class="mentor-code-block"><code id="mentorBruteForceCode">// Select a problem or submit code to compare brute-force vs optimal approaches.</code></pre>
+              </div>
+              <p id="mentorBruteForceLimitations" class="mentor-card-subtext"></p>
+              <div id="mentorBruteForceExecResult" class="mentor-exec-results" hidden></div>
+              <div class="mentor-solution-disclaimer" role="note">
+                <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+                <span>AI-generated solution &mdash; execution verification not yet performed</span>
+              </div>
+            </div>
+              <div id="mentorComparisonTableCard" class="mentor-card mentor-table-card">
               <div class="mentor-card-head">
                 <div class="mentor-card-title-wrap">
                   <span class="mentor-card-kicker">PARADIGM COMPARISON</span>
@@ -2281,208 +2576,11 @@
                 </table>
               </div>
             </div>
-
-            <!-- Detailed Analysis Section -->
-            <div id="mentorAnalysisCard" class="mentor-card mentor-analysis-card">
-              <div class="mentor-card-head">
-                <div class="mentor-card-title-wrap">
-                  <span class="mentor-card-kicker">EDUCATIONAL ANALYSIS</span>
-                  <h4 class="mentor-card-subtitle" id="mentorAnalysisHeading">Algorithm Analysis &amp; Logic</h4>
-                </div>
-              </div>
-              <div id="mentorAnalysisBody" class="mentor-prose">
-                <p>The solution uses an auxiliary hash map (<code>seen</code>) to keep track of previous array elements and their respective indices in single pass.</p>
-                <p>For each element <code>num</code>, we determine the required difference <code>target - num</code>. If this complement was already observed, we have immediately discovered the unique pair whose sum equals the target.</p>
-              </div>
             </div>
 
-            <!-- Brute Force Approach & Code (Module 4) -->
-            <div id="mentorBruteForceCard" class="mentor-card mentor-bruteforce-card">
-              <div class="mentor-card-head">
-                <div class="mentor-card-title-wrap">
-                  <span class="mentor-card-kicker">BASELINE BENCHMARK</span>
-                  <h4 class="mentor-card-subtitle" id="mentorBruteForceTitle">Brute Force Baseline</h4>
-                </div>
-                <div class="mentor-card-tools">
-                  <span id="mentorBruteForceTechniqueBadge" class="badge-tag badge-technique">Exhaustive</span>
-                  <span id="mentorBruteForceTimeBadge" class="badge-tag">O(n²) Time</span>
-                  <span id="mentorBruteForceSpaceBadge" class="badge-tag">O(1) Space</span>
-                  <button id="mentorRunBruteForceBtn" class="mentor-btn-icon btn-run-execution" type="button" aria-label="Run brute force verification">
-                    <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
-                    Run
-                  </button>
-                  <span id="mentorBruteForceExecBadge" class="badge-tag badge-exec-grey">Not Run</span>
-                  <button id="mentorCopyBruteForceBtn" class="mentor-btn-icon" type="button" aria-label="Copy brute force code">
-                    <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M8 2a1 1 0 000 2h2a1 1 0 100-2H8z"/><path d="M3 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v6h-2V5H5v11h4v2H5a2 2 0 01-2-2V5z"/><path d="M15 8h-4a1 1 0 00-1 1v7a1 1 0 001 1h4a1 1 0 001-1V9a1 1 0 00-1-1z"/></svg>
-                    Copy
-                  </button>
-                </div>
-              </div>
-              <p id="mentorBruteForceAlgorithm" class="mentor-bruteforce-desc">
-                Iterate through every element i, then iterate through all elements j > i to check if nums[i] + nums[j] == target. While easy to formulate, this scales quadratically and causes Time Limit Exceeded on large inputs.
-              </p>
-              <div class="mentor-code-block-wrap">
-                <pre class="mentor-code-block"><code id="mentorBruteForceCode">class Solution:
-    def twoSum(self, nums: list[int], target: int) -> list[int]:
-        n = len(nums)
-        for i in range(n):
-            for j in range(i + 1, n):
-                if nums[i] + nums[j] == target:
-                    return [i, j]
-        return []</code></pre>
-              </div>
-              <p id="mentorBruteForceLimitations" class="mentor-card-subtext"></p>
-              <div id="mentorBruteForceExecResult" class="mentor-exec-results" hidden></div>
-              <div class="mentor-solution-disclaimer" role="note">
-                <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
-                <span>AI-generated solution &mdash; execution verification not yet performed</span>
-              </div>
-            </div>
-
-            <!-- Improved / Intermediate Approach (Module 4) -->
-            <div id="mentorImprovedCard" class="mentor-card mentor-improved-card">
-              <div class="mentor-card-head">
-                <div class="mentor-card-title-wrap">
-                  <span class="mentor-card-kicker">INTERMEDIATE ENHANCEMENT</span>
-                  <h4 class="mentor-card-subtitle" id="mentorImprovedTitle">Improved / Intermediate Approach</h4>
-                </div>
-                <div class="mentor-card-tools">
-                  <span id="mentorImprovedTechniqueBadge" class="badge-tag badge-technique">Binary Search</span>
-                  <span id="mentorImprovedTimeBadge" class="badge-tag">O(N log M) Time</span>
-                  <span id="mentorImprovedSpaceBadge" class="badge-tag">O(M) Space</span>
-                  <button id="mentorRunImprovedBtn" class="mentor-btn-icon btn-run-execution" type="button" aria-label="Run improved approach verification">
-                    <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
-                    Run
-                  </button>
-                  <span id="mentorImprovedExecBadge" class="badge-tag badge-exec-grey">Not Run</span>
-                  <button id="mentorCopyImprovedBtn" class="mentor-btn-icon" type="button" aria-label="Copy improved approach code">
-                    <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M8 2a1 1 0 000 2h2a1 1 0 100-2H8z"/><path d="M3 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v6h-2V5H5v11h4v2H5a2 2 0 01-2-2V5z"/><path d="M15 8h-4a1 1 0 00-1 1v7a1 1 0 001 1h4a1 1 0 001-1V9a1 1 0 00-1-1z"/></svg>
-                    Copy
-                  </button>
-                </div>
-              </div>
-              <p id="mentorImprovedAlgorithm" class="mentor-improved-desc">
-                Intermediate algorithmic enhancement addressing brute force bottlenecks.
-              </p>
-              <div id="mentorImprovedUnavailable" class="mentor-improved-unavailable" hidden>
-                <p id="mentorImprovedUnavailableReason">No intermediate approach between brute force baseline and optimal exists for this problem structure.</p>
-              </div>
-              <div id="mentorImprovedCodeWrap" class="mentor-code-block-wrap">
-                <pre class="mentor-code-block"><code id="mentorImprovedCode">// Improved solution code</code></pre>
-              </div>
-              <p id="mentorImprovedTradeoff" class="mentor-card-subtext"></p>
-              <div id="mentorImprovedExecResult" class="mentor-exec-results" hidden></div>
-              <div class="mentor-solution-disclaimer" role="note">
-                <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
-                <span>AI-generated solution &mdash; execution verification not yet performed</span>
-              </div>
-            </div>
-
-            <!-- Optimized Solution Panel -->
-            <div id="mentorSolutionCard" class="mentor-card mentor-solution-card">
-              <div class="mentor-card-head">
-                <div class="mentor-card-title-wrap">
-                  <span class="mentor-card-kicker">OPTIMAL SOLUTION</span>
-                  <h4 class="mentor-card-subtitle" id="mentorOptimalTitle">Optimal Solution</h4>
-                </div>
-                <div class="mentor-card-tools">
-                  <span id="mentorOptimalTechniqueBadge" class="badge-tag badge-technique">Two Pointers</span>
-                  <span id="mentorOptimalTimeBadge" class="badge-tag">O(n) Time</span>
-                  <span id="mentorOptimalSpaceBadge" class="badge-tag">O(1) Aux Space</span>
-                  <button id="mentorRunOptimalBtn" class="mentor-btn-icon btn-run-execution" type="button" aria-label="Run optimal solution verification">
-                    <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
-                    Run
-                  </button>
-                  <span id="mentorOptimalExecBadge" class="badge-tag badge-exec-grey">Not Run</span>
-                  <button id="mentorCopyOptimalBtn" class="mentor-btn-icon" type="button" aria-label="Copy optimal code">
-                    <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M8 2a1 1 0 000 2h2a1 1 0 100-2H8z"/><path d="M3 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v6h-2V5H5v11h4v2H5a2 2 0 01-2-2V5z"/><path d="M15 8h-4a1 1 0 00-1 1v7a1 1 0 001 1h4a1 1 0 001-1V9a1 1 0 00-1-1z"/></svg>
-                    Copy
-                  </button>
-                </div>
-              </div>
-              <div class="mentor-code-block-wrap">
-                <pre class="mentor-code-block"><code id="mentorOptimalCode">class Solution:
-    def twoSum(self, nums: list[int], target: int) -> list[int]:
-        seen = {}
-        for i, num in enumerate(nums):
-            complement = target - num
-            if complement in seen:
-                return [seen[complement], i]
-            seen[num] = i
-        return []</code></pre>
-              </div>
-              <p id="mentorOptimalInvariants" class="mentor-card-subtext"></p>
-              <div id="mentorOptimalExecResult" class="mentor-exec-results" hidden></div>
-              <div class="mentor-solution-disclaimer" role="note">
-                <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
-                <span>AI-generated solution &mdash; execution verification not yet performed</span>
-              </div>
-            </div>
-
-            <!-- Edge Cases Section (Module 4 & 5) -->
-            <div id="mentorEdgeCasesCard" class="mentor-card mentor-edgecases-card">
-              <div class="mentor-card-head">
-                <div class="mentor-card-title-wrap">
-                  <span class="mentor-card-kicker">ROBUSTNESS CHECKLIST</span>
-                  <h4 class="mentor-card-subtitle">Edge Cases &amp; Boundary Conditions</h4>
-                </div>
-              </div>
-              <div class="mentor-table-wrapper">
-                <table class="mentor-comparison-table">
-                  <thead>
-                    <tr>
-                      <th>Scenario</th>
-                      <th>Input Example</th>
-                      <th>Expected Output</th>
-                      <th>How Optimal Algorithm Handles It</th>
-                    </tr>
-                  </thead>
-                  <tbody id="mentorEdgeCasesTableBody">
-                    <tr>
-                      <td><strong>Identical Values</strong></td>
-                      <td><code>nums = [3, 3], target = 6</code></td>
-                      <td><code>[0, 1]</code></td>
-                      <td>Querying <code>seen</code> before inserting current index prevents self-pairing and safely pairs duplicate values.</td>
-                    </tr>
-                    <tr>
-                      <td><strong>Negative Numbers</strong></td>
-                      <td><code>nums = [-1, -2, -3, -4], target = -7</code></td>
-                      <td><code>[2, 3]</code></td>
-                      <td>Algebraic difference <code>(-7) - (-4) = -3</code> handles negative numbers naturally in hash table lookup.</td>
-                    </tr>
-                    <tr>
-                      <td><strong>Zero Values</strong></td>
-                      <td><code>nums = [0, 4, 3, 0], target = 0</code></td>
-                      <td><code>[0, 3]</code></td>
-                      <td>Zero complements are properly matched against stored zero indices.</td>
-                    </tr>
-                    <tr>
-                      <td><strong>Large Coordinates</strong></td>
-                      <td><code>nums = [10⁹, -10⁹], target = 0</code></td>
-                      <td><code>[0, 1]</code></td>
-                      <td>64-bit integer arithmetic avoids overflow under maximum LeetCode constraint bounds.</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- Progressive Hint Card -->
-            <div id="mentorHintCard" class="mentor-card mentor-hint-card" hidden>
-              <div class="mentor-card-head">
-                <div class="mentor-card-title-wrap">
-                  <span class="mentor-card-kicker">PROGRESSIVE GUIDANCE</span>
-                  <h4 class="mentor-card-subtitle" id="mentorHintLevelTitle">Hint 1 of 3: Conceptual Direction</h4>
-                </div>
-                <button id="mentorNextHintBtn" class="mentor-btn-sm" type="button">Next Hint &#8594;</button>
-              </div>
-              <div id="mentorHintBody" class="mentor-hint-body">
-                <p id="mentorHintText">Think about what invariant must be preserved at each step.</p>
-              </div>
-            </div>
-
-            <!-- Dry Run Trace Card -->
-            <div id="mentorDryRunCard" class="mentor-card mentor-dryrun-card" hidden>
+            <!-- TAB 4: VISUALIZER (DRY RUN, VARIABLE WATCH, & LAB CTA) -->
+            <div id="mentorTabVisualizer" class="mentor-tab-panel" role="tabpanel" aria-labelledby="mentorTabBtnVisualizer" hidden>
+              <div id="mentorDryRunCard" class="mentor-card mentor-dryrun-card" hidden>
               <div class="mentor-card-head">
                 <div class="mentor-card-title-wrap">
                   <span class="mentor-card-kicker">STEP-BY-STEP TRACE</span>
@@ -2500,9 +2598,7 @@
                 </table>
               </div>
             </div>
-
-            <!-- Live Variable Tracking Watch Card (Module 5) -->
-            <div id="mentorTrackVariablesCard" class="mentor-card mentor-vars-watch-card" hidden>
+              <div id="mentorTrackVariablesCard" class="mentor-card mentor-vars-watch-card" hidden>
               <div class="mentor-card-head">
                 <div class="mentor-card-title-wrap">
                   <span class="mentor-card-kicker">VARIABLE WATCH</span>
@@ -2521,21 +2617,30 @@
               </div>
             </div>
 
-            <!-- Final Takeaways Card -->
-            <div id="mentorTakeawaysCard" class="mentor-card mentor-takeaways-card">
-              <div class="mentor-card-head">
-                <div class="mentor-card-title-wrap">
-                  <span class="mentor-card-kicker">KEY TAKEAWAYS &amp; CONCEPTS</span>
-                  <h4 class="mentor-card-subtitle">DSA Principles to Remember</h4>
+              <!-- Interactive Algorithm Lab & Advanced Animatic Launch Card -->
+              <div class="mentor-card mentor-lab-cta-card">
+                <div class="mentor-card-head">
+                  <div class="mentor-card-title-wrap">
+                    <span class="mentor-card-kicker">ADVANCED ALGORITHM LAB (CONCEPT C)</span>
+                    <h4 class="mentor-card-subtitle">Interactive Stepper &amp; Canvas Simulation</h4>
+                  </div>
+                </div>
+                <div class="mentor-lab-cta-body">
+                  <p>Step through execution of your submitted code with visual variable tracking, or open the full Interactive Algorithm Lab to simulate algorithm patterns.</p>
+                  <div class="mentor-lab-cta-actions">
+                    <button id="mentorLaunchAnimaticBtn" class="btn btn-secondary mentor-lab-btn" type="button">
+                      <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zm12.553 1.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z"/></svg>
+                      Step-by-Step Animatic (Student Code)
+                    </button>
+                    <button id="mentorLaunchLabBtn" class="btn btn-primary mentor-lab-btn" type="button">
+                      <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+                      Open Interactive Algorithm Lab
+                    </button>
+                  </div>
                 </div>
               </div>
-              <ul id="mentorTakeawaysList" class="mentor-takeaways-list">
-                <li><span class="takeaway-bullet">&#10003;</span> <strong>Space-Time Tradeoff:</strong> Trading O(n) memory in a hash map drops time complexity from O(n&sup2;) to O(n).</li>
-                <li><span class="takeaway-bullet">&#10003;</span> <strong>Complement Formula:</strong> Look up <code>target - current</code> to verify pairs in constant O(1) time.</li>
-                <li><span class="takeaway-bullet">&#10003;</span> <strong>Self-Pairing Avoidance:</strong> Query the map before storing the current element to prevent using the same index twice.</li>
-              </ul>
             </div>
-          </div>
+</div>
         </div>
       </section>
 
@@ -2577,8 +2682,9 @@
               </div>
             </div>
             <div class="animatic-stage-badges">
-              <span class="badge-tag" id="animaticTargetBadge">Target: 9</span>
-              <span class="badge-tag" id="animaticAlgorithmBadge">Hash Map Algorithm</span>
+              <span class="badge-tag badge-trace-mode" id="animaticTraceTypeBadge">Conceptual Walkthrough</span>
+              <span class="badge-tag" id="animaticTargetBadge">State Preview</span>
+              <span class="badge-tag" id="animaticAlgorithmBadge">Algorithm Trace</span>
             </div>
           </div>
 
@@ -2728,174 +2834,6 @@
             </div>
             <div class="mentor-code-block-wrap">
               <pre class="mentor-code-block animatic-code-block"><code id="animaticSynchronizedCode"></code></pre>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- MY LEARNING JOURNEY WORKSPACE (MODULE 6) -->
-      <section id="mentorLearningWorkspace" class="mentor-workspace-section mentor-learning-workspace" role="tabpanel" aria-labelledby="mentorModeLearningBtn" hidden>
-        <!-- Coach Banner & Refresh -->
-        <div class="learning-coach-hero">
-          <div class="coach-hero-left">
-            <div class="coach-avatar">&#129302;</div>
-            <div class="coach-hero-info">
-              <h2 class="coach-hero-title">Ada &mdash; Adaptive DSA Coach</h2>
-              <p class="coach-hero-subtitle">Continuous mastery analysis, recurring mistake prevention, and spaced-repetition retention.</p>
-            </div>
-          </div>
-          <div class="coach-hero-actions">
-            <button id="coachRefreshBtn" class="btn btn-secondary btn-sm" type="button">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"/></svg>
-              Refresh Coach
-            </button>
-          </div>
-        </div>
-
-        <!-- 1. Learning Overview Metrics Grid -->
-        <div class="mentor-card learning-overview-card">
-          <div class="mentor-card-head">
-            <div class="mentor-card-title-wrap">
-              <span class="mentor-card-kicker">LEARNING OVERVIEW</span>
-              <h3 class="mentor-card-title">Practice Signals &amp; Mastery Breakdown</h3>
-            </div>
-            <span class="badge-tag" id="coachLastUpdatedBadge">Active</span>
-          </div>
-
-          <div class="learning-stats-grid">
-            <div class="mentor-stat-card">
-              <span class="mentor-stat-label">Problems Attempted</span>
-              <strong id="learningStatAttempted" class="mentor-stat-value">0</strong>
-              <span class="mentor-stat-sub">Across DSAverse daily submissions</span>
-            </div>
-            <div class="mentor-stat-card">
-              <span class="mentor-stat-label">Problems Solved</span>
-              <strong id="learningStatSolved" class="mentor-stat-value">0</strong>
-              <span class="mentor-stat-sub">Accepted &amp; verified passes</span>
-            </div>
-            <div class="mentor-stat-card">
-              <span class="mentor-stat-label">Execution Pass Rate</span>
-              <strong id="learningStatPassRate" class="mentor-stat-value">0%</strong>
-              <span class="mentor-stat-sub">Verified test runs</span>
-            </div>
-            <div class="mentor-stat-card">
-              <span class="mentor-stat-label">Revisions Due</span>
-              <strong id="learningStatRevisionDue" class="mentor-stat-value">0</strong>
-              <span class="mentor-stat-sub">Spaced repetition schedule</span>
-            </div>
-            <div class="mentor-stat-card">
-              <span class="mentor-stat-label">Strong Concepts</span>
-              <strong id="learningStatStrong" class="mentor-stat-value">0</strong>
-              <span class="mentor-stat-sub">Mastery level &ge; 85%</span>
-            </div>
-          </div>
-
-          <div class="learning-disclaimer-banner">
-            <span class="disclaimer-icon">&#9432;</span>
-            <p id="learningDisclaimerText" class="disclaimer-text">
-              AI assessments are educational estimations based strictly on your recorded DSAverse daily activity and code submissions. Not affiliated with official LeetCode lifetime statistics.
-            </p>
-          </div>
-        </div>
-
-        <!-- 2. Adaptive Recommendations Section -->
-        <div class="mentor-card learning-recs-card">
-          <div class="mentor-card-head">
-            <div class="mentor-card-title-wrap">
-              <span class="mentor-card-kicker">ADAPTIVE GUIDANCE</span>
-              <h3 class="mentor-card-title">Recommended Next Actions</h3>
-            </div>
-          </div>
-          <div id="learningRecommendationsList" class="learning-recs-list">
-            <!-- Populated dynamically -->
-          </div>
-        </div>
-
-        <!-- 3. Concept Mastery Grid -->
-        <div class="mentor-card learning-mastery-card">
-          <div class="mentor-card-head">
-            <div class="mentor-card-title-wrap">
-              <span class="mentor-card-kicker">CONCEPT MASTERY</span>
-              <h3 class="mentor-card-title">15 Core Pattern Mastery Levels</h3>
-            </div>
-            <div class="mastery-legend">
-              <span class="legend-chip chip-strong">Strong (&ge;85%)</span>
-              <span class="legend-chip chip-proficient">Proficient (65-84%)</span>
-              <span class="legend-chip chip-developing">Developing (35-64%)</span>
-              <span class="legend-chip chip-learning">Learning (&lt;35%)</span>
-              <span class="legend-chip chip-not-started">Not Started</span>
-            </div>
-          </div>
-          <div id="learningMasteryGrid" class="learning-mastery-grid">
-            <!-- Populated dynamically -->
-          </div>
-        </div>
-
-        <!-- 4. Spaced Repetition Revision Center -->
-        <div class="mentor-card learning-revision-card">
-          <div class="mentor-card-head">
-            <div class="mentor-card-title-wrap">
-              <span class="mentor-card-kicker">SPACED REPETITION</span>
-              <h3 class="mentor-card-title">Revision Center</h3>
-            </div>
-            <div class="revision-filter-tabs" role="tablist">
-              <button class="revision-filter-tab active" data-rev-filter="due" type="button">Due for Revision (<span id="revDueCount">0</span>)</button>
-              <button class="revision-filter-tab" data-rev-filter="upcoming" type="button">Upcoming</button>
-              <button class="revision-filter-tab" data-rev-filter="recently_revised" type="button">Recently Revised</button>
-            </div>
-          </div>
-          <div id="learningRevisionList" class="learning-revision-list">
-            <!-- Populated dynamically -->
-          </div>
-        </div>
-
-        <!-- 5. Recurring Mistakes Retrospective -->
-        <div class="mentor-card learning-mistakes-card">
-          <div class="mentor-card-head">
-            <div class="mentor-card-title-wrap">
-              <span class="mentor-card-kicker">MISTAKE RETROSPECTIVES</span>
-              <h3 class="mentor-card-title">Recurring Mistake Patterns</h3>
-            </div>
-          </div>
-          <div id="learningMistakesList" class="learning-mistakes-list">
-            <!-- Populated dynamically -->
-          </div>
-        </div>
-
-        <!-- 6. Structured Learning Path Roadmap -->
-        <div class="mentor-card learning-path-card">
-          <div class="mentor-card-head">
-            <div class="mentor-card-title-wrap">
-              <span class="mentor-card-kicker">CURRICULUM ROADMAP</span>
-              <h3 class="mentor-card-title">Adaptive Learning Path Progression</h3>
-            </div>
-          </div>
-          <div id="learningPathSteps" class="learning-path-steps">
-            <!-- Populated dynamically -->
-          </div>
-        </div>
-
-        <!-- 7. Interactive AI Tutor Lesson Drawer / Modal -->
-        <div id="learningTutorDrawer" class="mentor-card learning-tutor-drawer" hidden>
-          <div class="mentor-card-head">
-            <div class="mentor-card-title-wrap">
-              <span class="mentor-card-kicker">AI PERSONALIZED TUTOR</span>
-              <h3 class="mentor-card-title" id="tutorLessonTitle">Concept Lesson</h3>
-            </div>
-            <button id="closeTutorDrawerBtn" class="btn btn-sm btn-light" type="button">&times; Close</button>
-          </div>
-          <div class="tutor-drawer-body">
-            <div class="tutor-progressive-controls" id="tutorProgressiveControls">
-              <span class="tutor-step-label">Progressive Hint Stepper:</span>
-              <div class="tutor-hint-pills" role="group">
-                <button class="tutor-hint-pill active" data-hint="1" type="button">Hint 1: Direction</button>
-                <button class="tutor-hint-pill" data-hint="2" type="button">Hint 2: Key Observation</button>
-                <button class="tutor-hint-pill" data-hint="3" type="button">Hint 3: Blueprint</button>
-                <button class="tutor-hint-pill" data-hint="4" type="button">Full Walkthrough</button>
-              </div>
-            </div>
-            <div id="tutorLessonContent" class="tutor-lesson-content">
-              <!-- Rendered markdown / lesson text -->
             </div>
           </div>
         </div>
@@ -3255,20 +3193,29 @@
     </div>
   </main>
 
-  <dialog id="loginDialog" class="security-dialog">
+  <dialog id="loginDialog" class="security-dialog auth-modal-dialog">
     <form id="loginForm" autocomplete="off">
-      <h2>Admin login</h2><p>Sign in to manage shared dashboard data.</p>
-      <label>Admin email<input name="email" type="email" autocomplete="off" maxlength="254" required></label>
+      <div class="auth-dialog-head">
+        <span class="auth-dialog-kicker">DSAVERSE ADMIN ACCESS</span>
+        <h2>Admin workspace sign-in</h2>
+        <p>Sign in with workspace administrator credentials to manage members, daily verification, and backups.</p>
+      </div>
+      <label>Admin email<input name="email" type="email" autocomplete="off" maxlength="254" placeholder="admin@dsaverse.local" required></label>
       <label>Password
-        <span class="password-field"><input id="adminPassword" name="password" type="password" maxlength="72" autocomplete="new-password" required><button id="togglePassword" class="btn btn-light" type="button" aria-label="Show password" aria-pressed="false">Show</button></span>
+        <span class="password-field"><input id="adminPassword" name="password" type="password" maxlength="72" autocomplete="new-password" placeholder="Enter admin password" required><button id="togglePassword" class="btn btn-light" type="button" aria-label="Show password" aria-pressed="false">Show</button></span>
       </label>
+      <p class="auth-dialog-note">Administrator credentials are managed via your environment configuration. Members should use Google sign-in.</p>
       <div class="dialog-actions"><button class="btn btn-light" id="cancelLogin" type="button">Cancel</button><button class="btn btn-primary" id="loginSubmit" type="submit">Login &amp; Continue</button></div>
       <div id="loginError" class="security-error" role="alert" aria-live="polite"></div>
     </form>
   </dialog>
-  <dialog id="memberLoginDialog" class="security-dialog">
+  <dialog id="memberLoginDialog" class="security-dialog auth-modal-dialog">
     <section>
-      <h2>Member login</h2><p>Sign in with your verified Google account to open the shared group dashboard.</p>
+      <div class="auth-dialog-head">
+        <span class="auth-dialog-kicker">MEMBER SIGN-IN &amp; ONBOARDING</span>
+        <h2>Continue as DSAverse Member</h2>
+        <p>Sign in with your verified Google account to join or access your cohort workspace. First-time members are onboarded automatically when registration is enabled.</p>
+      </div>
       <div class="dialog-actions"><button class="btn btn-light" id="cancelMemberLogin" type="button">Cancel</button><button class="btn btn-primary" id="memberGoogleLogin" type="button">Continue with Google</button></div>
       <div id="memberLoginError" class="security-error" role="alert" aria-live="polite"></div>
     </section>
@@ -3283,12 +3230,256 @@
       <div id="memberEmailError" class="security-error" role="alert" aria-live="polite"></div>
     </form>
   </dialog>
-  <div id="securityGate" class="security-gate"><strong>Checking your secure session…</strong><div class="gate-actions"><button class="btn btn-primary" id="gateAdminLogin" type="button">Admin Login</button><button class="btn btn-light" id="gateMemberLogin" type="button">Member Login</button></div></div>
+  <div id="securityGate" class="security-gate">
+    <div class="auth-page-wrapper">
+      <section class="auth-card" aria-label="Sign in to DSAverse">
+        <div class="auth-brand-header">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <polygon points="16,3 27,9.5 27,22.5 16,29 5,22.5 5,9.5" fill="#2A241E" stroke="#FF6A2A" stroke-width="1.8"/>
+            <polyline points="27,9.5 16,16 5,9.5" stroke="#FF8A50" stroke-width="1.6"/>
+            <line x1="16" y1="16" x2="16" y2="29" stroke="#FF6A2A" stroke-width="1.6"/>
+            <polygon points="22,4 28,2 26,8" fill="#FF8A50"/>
+          </svg>
+          <span class="auth-brand-name">DSAverse</span>
+        </div>
+
+        <h1 class="auth-heading" id="gateAuthHeading">Master Data Structures<br/>Through Precision</h1>
+        <p class="auth-subtitle" id="gateAuthSubtitle">
+          Structured curricula, interactive 3D algorithm traces, and disciplined daily practice.
+        </p>
+
+        <button type="button" class="auth-btn-google" id="gateGooglePrimaryBtn">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="auth-divider-row" id="gateDividerText">or sign in with email</div>
+
+        <form class="auth-email-form" id="gateEmailAuthForm" novalidate>
+          <div class="auth-field-block" id="gateNameBlock" hidden>
+            <div class="auth-field-label-row">
+              <label for="gateNameInput">Full Name</label>
+            </div>
+            <input class="auth-text-input" type="text" id="gateNameInput" autocomplete="name" maxlength="80" placeholder="enter your name" />
+          </div>
+
+          <div class="auth-field-block">
+            <div class="auth-field-label-row">
+              <label for="gateEmailInput">Email</label>
+            </div>
+            <input class="auth-text-input" type="email" id="gateEmailInput" autocomplete="email" maxlength="254" placeholder="enter your email" required />
+          </div>
+
+          <div class="auth-field-block">
+            <div class="auth-field-label-row">
+              <label for="gatePasswordInput">Password</label>
+              <a href="#forgot" class="auth-forgot-link" id="gateForgotLink">Forgot password?</a>
+            </div>
+            <div class="auth-password-wrap">
+              <input class="auth-text-input" type="password" id="gatePasswordInput" autocomplete="current-password" maxlength="128" placeholder="••••••••" required />
+              <button type="button" class="auth-eye-btn" id="gateTogglePasswordBtn" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+
+          <div class="auth-field-block" id="gateConfirmBlock" hidden>
+            <div class="auth-field-label-row">
+              <label for="gateConfirmInput">Confirm Password</label>
+            </div>
+            <input class="auth-text-input" type="password" id="gateConfirmInput" autocomplete="new-password" maxlength="128" placeholder="re-enter password" />
+          </div>
+
+          <div class="auth-inline-feedback" id="gateAuthFeedback" role="alert" aria-live="polite" hidden></div>
+
+          <button type="submit" class="auth-btn-submit" id="gateAuthSubmitBtn">Enter Workspace</button>
+        </form>
+
+        <div class="auth-footer-switch">
+          <span id="gateFooterPrompt">New to DSAverse?</span>
+          <a href="#signup" id="gateToggleModeLink">Create an account</a>
+        </div>
+
+        <div class="auth-session-foot">
+          <strong class="auth-session-status-line">Checking your secure session…</strong>
+          <div class="auth-form-actions" id="authGateActionsSlot">
+            <div class="gate-actions">
+              <button class="auth-role-link" id="gateAdminLogin" type="button">Admin Login</button>
+              <button class="auth-role-link" id="gateMemberLogin" type="button">Member Login</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="auth-visual-stage" aria-hidden="true">
+        <svg class="auth-scene-svg" viewBox="0 0 820 640" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="amberCubeTop" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#FFD269"/>
+              <stop offset="100%" stop-color="#E58926"/>
+            </linearGradient>
+            <linearGradient id="amberCubeLeft" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#8A5219"/>
+              <stop offset="100%" stop-color="#3E2610"/>
+            </linearGradient>
+            <linearGradient id="amberCubeRight" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#613912"/>
+              <stop offset="100%" stop-color="#29190B"/>
+            </linearGradient>
+            <linearGradient id="darkCubeTop" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#3D3A35"/>
+              <stop offset="100%" stop-color="#262421"/>
+            </linearGradient>
+            <linearGradient id="darkCubeSide" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#22201D"/>
+              <stop offset="100%" stop-color="#141311"/>
+            </linearGradient>
+            <linearGradient id="towerGlass" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4A453E" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#1A1816" stop-opacity="0.08"/>
+            </linearGradient>
+            <linearGradient id="fiberGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#FF5A1F" stop-opacity="0.25"/>
+              <stop offset="50%" stop-color="#FF7A2F" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#FFB000" stop-opacity="0.35"/>
+            </linearGradient>
+            <filter id="amberBlur" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="8" result="blur"/>
+              <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+
+          <ellipse cx="440" cy="315" rx="230" ry="150" fill="#FF6A2A" opacity="0.07" filter="url(#amberBlur)"/>
+
+          <g fill="#FFB000" opacity="0.55">
+            <circle cx="140" cy="180" r="1.4"/><circle cx="210" cy="115" r="1.1"/><circle cx="330" cy="95" r="1.6"/>
+            <circle cx="515" cy="130" r="1.3"/><circle cx="620" cy="185" r="1.5"/><circle cx="175" cy="360" r="1.2"/>
+            <circle cx="265" cy="435" r="1.5"/><circle cx="385" cy="495" r="1.2"/><circle cx="585" cy="445" r="1.6"/>
+            <circle cx="685" cy="350" r="1.3"/><circle cx="460" cy="215" r="1.4"/><circle cx="315" cy="275" r="1.1"/>
+            <circle cx="545" cy="295" r="1.2"/><circle cx="415" cy="385" r="1.5"/><circle cx="245" cy="235" r="1.2"/>
+          </g>
+
+          <g transform="translate(82, 55)">
+            <polygon points="0,122 215,0 265,28 50,150" fill="rgba(45,42,38,0.18)" stroke="#4A453E" stroke-width="1.1"/>
+            <polygon points="0,122 50,150 50,202 0,174" fill="rgba(30,28,25,0.28)" stroke="#4A453E" stroke-width="1.1"/>
+            <polygon points="50,150 265,28 265,80 50,202" fill="rgba(38,35,31,0.22)" stroke="#4A453E" stroke-width="1.1"/>
+            <line x1="215" y1="0" x2="215" y2="52" stroke="#4A453E" stroke-width="1" stroke-dasharray="3 3"/>
+            <g transform="translate(22, 128)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+            <g transform="translate(56, 109)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+            <g transform="translate(90, 90)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+            <g transform="translate(124, 71)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+            <g transform="translate(158, 52)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+            <g transform="translate(192, 33)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+          </g>
+
+          <g transform="translate(625, 25)">
+            <polygon points="0,36 62,0 124,36 62,72" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="0,36 62,72 62,215 0,179" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="62,72 124,36 124,179 62,215" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="14,158 62,130 110,158 62,186" fill="#2A2824" stroke="#524D46" stroke-width="0.9"/>
+            <polygon points="14,132 62,104 110,132 62,160" fill="#2F2C28" stroke="#5A544C" stroke-width="0.9"/>
+            <polygon points="14,106 62,78 110,106 62,134" fill="#35322D" stroke="#635C53" stroke-width="0.9"/>
+            <polygon points="14,80 62,52 110,80 62,108" fill="#3D3933" stroke="#6E665C" stroke-width="0.9"/>
+          </g>
+
+          <g transform="translate(65, 345)">
+            <polygon points="0,42 74,0 148,42 74,84" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="0,42 74,84 74,238 0,196" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="74,84 148,42 148,196 74,238" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="16,176 74,143 132,176 74,209" fill="#2A2824" stroke="#524D46" stroke-width="0.9"/>
+            <polygon points="16,144 74,111 132,144 74,177" fill="#302D29" stroke="#5C564E" stroke-width="0.9"/>
+            <polygon points="16,112 74,79 132,112 74,145" fill="#38342F" stroke="#686057" stroke-width="0.9"/>
+          </g>
+
+          <g transform="translate(632, 412)">
+            <polygon points="0,34 58,0 116,34 58,68" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="0,34 58,68 58,175 0,141" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="58,68 116,34 116,141 58,175" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="14,122 58,96 102,122 58,148" fill="#2B2824" stroke="#524D46" stroke-width="0.9"/>
+            <polygon points="14,96 58,70 102,96 58,122" fill="#33302B" stroke="#5E584F" stroke-width="0.9"/>
+          </g>
+
+          <g fill="none" stroke="url(#fiberGrad)" stroke-linecap="round">
+            <path d="M 195 505 C 285 460, 395 385, 435 235" stroke-width="2.4"/>
+            <path d="M 205 512 C 300 465, 405 390, 442 238" stroke-width="1.6" class="fiber-stream"/>
+            <path d="M 213 519 C 312 470, 415 395, 448 242" stroke-width="1.2"/>
+            <path d="M 455 222 C 525 182, 575 215, 648 182" stroke-width="2.4"/>
+            <path d="M 460 229 C 530 190, 582 222, 655 188" stroke-width="1.6" class="fiber-stream"/>
+            <path d="M 464 236 C 535 198, 588 228, 662 194" stroke-width="1.1"/>
+            <path d="M 442 242 C 448 360, 520 455, 642 505" stroke-width="2.2"/>
+            <path d="M 448 246 C 456 365, 528 462, 648 512" stroke-width="1.4" class="fiber-stream"/>
+            <path d="M 355 268 C 395 220, 425 215, 445 225" stroke-width="1.8"/>
+          </g>
+
+          <g stroke="#FFB000" stroke-width="1.6" opacity="0.85">
+            <line x1="445" y1="226" x2="355" y2="268"/>
+            <line x1="445" y1="226" x2="535" y2="268"/>
+            <line x1="355" y1="270" x2="290" y2="308"/>
+            <line x1="355" y1="270" x2="385" y2="328"/>
+            <line x1="290" y1="310" x2="235" y2="348" stroke="#6E655A"/>
+            <line x1="290" y1="310" x2="320" y2="370"/>
+            <line x1="535" y1="270" x2="505" y2="340"/>
+            <line x1="535" y1="270" x2="595" y2="320"/>
+            <line x1="505" y1="342" x2="478" y2="414"/>
+            <line x1="595" y1="322" x2="570" y2="388" stroke="#6E655A"/>
+            <line x1="595" y1="322" x2="650" y2="368" stroke="#6E655A"/>
+          </g>
+
+          <g class="node-glow" transform="translate(423, 200)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow-delay" transform="translate(333, 242)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow" transform="translate(513, 242)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow" transform="translate(268, 282)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow-delay" transform="translate(363, 304)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow-delay" transform="translate(483, 316)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow" transform="translate(573, 296)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow" transform="translate(298, 348)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow" transform="translate(456, 392)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+
+          <g transform="translate(212, 326)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#darkCubeTop)" stroke="#49433C" stroke-width="0.9"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#darkCubeSide)" stroke="#38342F" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="#171614" stroke="#38342F" stroke-width="0.9"/></g>
+          <g transform="translate(548, 366)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#darkCubeTop)" stroke="#49433C" stroke-width="0.9"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#darkCubeSide)" stroke="#38342F" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="#171614" stroke="#38342F" stroke-width="0.9"/></g>
+          <g transform="translate(628, 346)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#darkCubeTop)" stroke="#49433C" stroke-width="0.9"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#darkCubeSide)" stroke="#38342F" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="#171614" stroke="#38342F" stroke-width="0.9"/></g>
+
+          <text transform="translate(76, 152) rotate(-29)" fill="#C9C0B3" font-family="JetBrains Mono, Consolas, ui-monospace, monospace" font-size="11.5">
+            int mid = low + (high - low) / 2;
+          </text>
+          <g transform="translate(455, 62) rotate(28)" fill="#C9C0B3" font-family="JetBrains Mono, Consolas, ui-monospace, monospace" font-size="11">
+            <text x="0" y="0">int mid = low + (high - low) / 2;</text>
+            <text x="0" y="16">if (node.key) {</text>
+            <text x="14" y="32">node.left = insert(node.left, key);</text>
+            <text x="0" y="48">}</text>
+          </g>
+          <g transform="translate(95, 315) rotate(-29)" fill="#C9C0B3" font-family="JetBrains Mono, Consolas, ui-monospace, monospace" font-size="11">
+            <text x="0" y="0">int node = node.key;</text>
+            <text x="0" y="16">node.left = insert(node.left, key);</text>
+            <text x="0" y="32">}</text>
+          </g>
+          <text transform="translate(682, 304) rotate(28)" fill="#F4EFE7" font-family="JetBrains Mono, Consolas, ui-monospace, monospace" font-size="16" font-weight="500">
+            O(log N)
+          </text>
+          <g transform="translate(425, 495) rotate(28)" fill="#C9C0B3" font-family="JetBrains Mono, Consolas, ui-monospace, monospace" font-size="11">
+            <text x="0" y="0">int mid = low + (high - low) / 2;</text>
+            <text x="0" y="16">node.left =</text>
+            <text x="14" y="32">insert(node.left, key);</text>
+            <text x="0" y="48">insert(node, key);</text>
+          </g>
+        </svg>
+      </aside>
+    </div>
+  </div>
   <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/activity-date.js"></script>
   <script src="/firebase-client.js"></script>
+  <script src="/learning-coach-roadmap-data.js"></script>
+  <script src="/learning-coach-fundamentals-data.js"></script>
+  <script src="/learning-coach-arrays-data.js"></script>
+  <script src="/learning-coach-strings-data.js"></script>
   <script src="/characterverse-embed/characterverse-embed.js"></script>
   <script src="/script.js"></script>
 

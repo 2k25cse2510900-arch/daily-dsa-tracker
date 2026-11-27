@@ -22,8 +22,23 @@ const PAGE_INFO = {
   leaderboard: { title: "Leaderboard", id: "leaderboardPage" },
   report: { title: "Weekly Report", id: "reportPage" },
   aimentor: { title: "AI Code Mentor", id: "aiMentorPage" },
-  visualizer: { title: "Algorithm Visualizer", id: "visualizerPage" },
-  library: { title: "Community DSA Library", id: "libraryPage" }
+  visualizer: { title: "Virtual Playground", id: "visualizerPage" },
+  library: { title: "Community DSA Library", id: "libraryPage" },
+  coach: { title: "Learning Coach", id: "learningCoachPage" }
+};
+
+const PAGE_META = {
+  overview: { crumb: "Overview", subtitle: "Weekly consistency, member progress, and active schedule status" },
+  daily: { crumb: "Daily Submissions", subtitle: "Track weekday coding submissions and LeetCode verification across your group" },
+  concepts: { crumb: "Weekly Concepts", subtitle: "Review and verify conceptual proofs for the selected week" },
+  members: { crumb: "Members", subtitle: "Manage group roster, member profiles, and invitation requests" },
+  arena: { crumb: "Race Arena", subtitle: "Live group progress visualization and weekly performance arena" },
+  leaderboard: { crumb: "Leaderboard", subtitle: "Weekly rankings across daily consistency and concept mastery" },
+  report: { crumb: "Weekly Report", subtitle: "Printable summary of submissions, concepts, and overall completion" },
+  aimentor: { crumb: "AI Code Mentor", subtitle: "Interactive code workspace for algorithmic diagnosis and complexity analysis" },
+  visualizer: { crumb: "Virtual Playground", subtitle: "Algorithm Video Library" },
+  library: { crumb: "DSA Library", subtitle: "Curated problem sheets, patterns, and community learning resources" },
+  coach: { crumb: "Learning Coach", subtitle: "Your structured Java DSA curriculum, real LeetCode progress, mock tests, and revision" }
 };
 
 let state = { members: [], weeks: {}, currentWeek: 1 };
@@ -515,7 +530,48 @@ function observePodiumVisibility() {
   podiumVisibilityObserver.observe(podium);
 }
 
+function setMobileSidebarOpen(open) {
+  const sidebar = $("appSidebar");
+  const backdrop = $("sidebarBackdrop");
+  const toggleBtn = $("sidebarMenuBtn");
+  if (!sidebar) return;
+  sidebar.classList.toggle("is-mobile-open", Boolean(open));
+  if (backdrop) backdrop.hidden = !open;
+  if (toggleBtn) toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+function initMobileSidebarDrawer() {
+  const toggleBtn = $("sidebarMenuBtn");
+  const closeBtn = $("sidebarCloseBtn");
+  const backdrop = $("sidebarBackdrop");
+  if (toggleBtn && !toggleBtn.dataset.drawerBound) {
+    toggleBtn.dataset.drawerBound = "true";
+    toggleBtn.addEventListener("click", () => {
+      const isOpen = $("appSidebar")?.classList.contains("is-mobile-open");
+      setMobileSidebarOpen(!isOpen);
+    });
+  }
+  if (closeBtn && !closeBtn.dataset.drawerBound) {
+    closeBtn.dataset.drawerBound = "true";
+    closeBtn.addEventListener("click", () => setMobileSidebarOpen(false));
+  }
+  if (backdrop && !backdrop.dataset.drawerBound) {
+    backdrop.dataset.drawerBound = "true";
+    backdrop.addEventListener("click", () => setMobileSidebarOpen(false));
+  }
+  if (!document.body.dataset.sidebarEscBound) {
+    document.body.dataset.sidebarEscBound = "true";
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") setMobileSidebarOpen(false);
+    });
+  }
+}
+
 function showPage(pageName) {
+  setMobileSidebarOpen(false);
+  if (typeof pauseAllLearningVideos === "function") {
+    pauseAllLearningVideos();
+  }
   if (pageName === "aimentor") {
     openAiCodeMentorWorkspace({ isStandalone: true });
     return;
@@ -524,12 +580,24 @@ function showPage(pageName) {
   if (!info) return;
   activePage = pageName;
 
+  const appShell = document.querySelector(".app-shell");
+  if (appShell) appShell.hidden = false;
+  if ($("aiMentorPage")) $("aiMentorPage").hidden = true;
+  if ($("memberHome")) $("memberHome").hidden = true;
+  if ($("profileRoutePage")) $("profileRoutePage").hidden = true;
+
   document.querySelectorAll(".page").forEach(page => {
     page.classList.remove("active-page");
   });
 
   $(info.id).classList.add("active-page");
+  document.body?.classList?.toggle("is-overview-active", pageName === "overview");
+  document.body?.classList?.toggle("is-visualizer-active", pageName === "visualizer");
+  document.body?.classList?.toggle("is-coach-active", pageName === "coach");
   $("pageTitle").textContent = info.title;
+  const meta = PAGE_META[pageName];
+  if ($("topbarSectionCrumb")) $("topbarSectionCrumb").textContent = meta?.crumb || info.title;
+  if ($("pageSubtitle")) $("pageSubtitle").textContent = meta?.subtitle || "";
 
   document.querySelectorAll(".nav-link").forEach(button => {
     button.classList.toggle(
@@ -538,6 +606,14 @@ function showPage(pageName) {
     );
   });
 
+  if (pageName === "overview") {
+    initOverviewHero3D();
+  } else {
+    pauseOverviewHero3D();
+  }
+  if (pageName !== "visualizer" && typeof visPause === "function") {
+    visPause();
+  }
   if (pageName === "report") {
     renderReport();
   }
@@ -546,6 +622,9 @@ function showPage(pageName) {
   }
   if (pageName === "library") {
     initLibraryPage();
+  }
+  if (pageName === "coach" && typeof initLearningCoachPage === "function") {
+    initLearningCoachPage();
   }
   if (pageName === "daily" && isAdmin) loadDailyActivityStatus();
   if (pageName === "arena") {
@@ -568,6 +647,129 @@ function showPage(pageName) {
   // position is being animated away.
   window.scrollTo(0, 0);
 }
+
+initMobileSidebarDrawer();
+
+function initGlobalThemeControls() {
+  if (typeof window !== "undefined" && window.dsaTheme?.syncButtons) {
+    window.dsaTheme.syncButtons();
+  }
+  if (!document.body.dataset.themeDelegated) {
+    document.body.dataset.themeDelegated = "true";
+    document.addEventListener("click", event => {
+      const toggleBtn = event.target?.closest?.("[data-theme-toggle]");
+      if (!toggleBtn) return;
+      if (typeof window !== "undefined" && window.dsaTheme?.toggle) {
+        window.dsaTheme.toggle();
+      }
+    });
+  }
+}
+initGlobalThemeControls();
+
+function initLiveDsaBackground() {
+  const canvas = document.getElementById("dsaLiveBg");
+  if (!canvas || !canvas.getContext || canvas.dataset.bound === "true") return;
+  canvas.dataset.bound = "true";
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const glyphs = ["0", "1", "O(log n)", "->", "[]", "{ }", "Σ"];
+  let width = 0;
+  let height = 0;
+  let nodes = [];
+  let rafId = 0;
+
+  const seedNodes = () => {
+    const count = width < 768 ? 10 : 18;
+    nodes = Array.from({ length: count }, (_, idx) => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * 0.22,
+      vy: (Math.random() - 0.5) * 0.22,
+      r: idx % 3 === 0 ? 2.6 : 1.8,
+      glyph: idx % 2 === 0 ? glyphs[idx % glyphs.length] : ""
+    }));
+  };
+
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!nodes.length) seedNodes();
+  };
+
+  const drawFrame = (advance) => {
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const emberRgb = isLight ? "200, 78, 18" : "255, 106, 42";
+    const goldRgb = isLight ? "183, 121, 31" : "217, 155, 67";
+    ctx.clearRect(0, 0, width, height);
+
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (advance) {
+        n.x += n.vx;
+        n.y += n.vy;
+        if (n.x < 0 || n.x > width) n.vx *= -1;
+        if (n.y < 0 || n.y > height) n.vy *= -1;
+      }
+      for (let j = i + 1; j < nodes.length; j++) {
+        const m = nodes[j];
+        const dx = n.x - m.x;
+        const dy = n.y - m.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 170) {
+          const alpha = (1 - dist / 170) * (isLight ? 0.08 : 0.12);
+          ctx.strokeStyle = `rgba(${goldRgb}, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(n.x, n.y);
+          ctx.lineTo(m.x, m.y);
+          ctx.stroke();
+        }
+      }
+      ctx.fillStyle = `rgba(${emberRgb}, ${isLight ? 0.14 : 0.20})`;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (n.glyph) {
+        ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = `rgba(${goldRgb}, ${isLight ? 0.12 : 0.16})`;
+        ctx.fillText(n.glyph, n.x + 8, n.y - 6);
+      }
+    }
+  };
+
+  resize();
+  window.addEventListener("resize", () => {
+    resize();
+    if (reducedMotion) drawFrame(false);
+  });
+
+  if (reducedMotion) {
+    drawFrame(false);
+    return;
+  }
+
+  let lastTs = 0;
+  const loop = (ts) => {
+    if (!document.hidden && ts - lastTs > 32) {
+      lastTs = ts;
+      drawFrame(true);
+    }
+    rafId = window.requestAnimationFrame(loop);
+  };
+  rafId = window.requestAnimationFrame(loop);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !rafId) rafId = window.requestAnimationFrame(loop);
+  });
+}
+initLiveDsaBackground();
 
 document.querySelectorAll(".nav-link").forEach(button => {
   button.addEventListener("click", () => {
@@ -1149,6 +1351,249 @@ function renderConceptTable() {
 
 /* -------------------- OVERVIEW STATS -------------------- */
 
+function renderOverviewActivityAndContext({
+  week,
+  totalMembers,
+  dailyDone,
+  dailyPossible,
+  conceptsDone,
+  conceptsPossible,
+  overallDone,
+  overallPossible,
+  summaryRows,
+  dailyMatrixAvailable
+}) {
+  const schedule = currentScheduleSummary(selectedCalendarDate);
+  const phase = phaseForDate(selectedCalendarDate);
+  const workingDays = workingDayIndexes(week);
+  const weekText = weekRangeLabel(week);
+
+  if ($("overviewGreeting")) {
+    const rawName = memberProfile?.name ? memberProfile.name.replace(/\s*\(ADMIN\)\s*$/i, "").trim() : "";
+    $("overviewGreeting").textContent = rawName ? `Welcome back, ${rawName}.` : "Your consistency, at a glance.";
+  }
+  if ($("overviewPhasePill")) {
+    const isBreak = !workingDays.length;
+    $("overviewPhasePill").textContent = isBreak ? "EXAM BREAK · NO SCHEDULED WORK" : (phase ? phase.name.toUpperCase() : `WEEK ${week}`);
+    $("overviewPhasePill").classList.toggle("is-break", isBreak);
+  }
+  if ($("overviewScheduleMeta")) {
+    $("overviewScheduleMeta").textContent = `${weekText} · ${schedule.title}`;
+  }
+  if ($("overviewHeroDoneValue")) {
+    $("overviewHeroDoneValue").textContent = overallPossible ? `${overallDone}/${overallPossible}` : "0/0";
+  }
+  if ($("overviewHeroPctValue")) {
+    $("overviewHeroPctValue").textContent = overallPossible ? `${Math.round((overallDone / overallPossible) * 100)}%` : "Break";
+  }
+  if (activePage === "overview") {
+    document.body?.classList?.add("is-overview-active");
+    initOverviewHero3D();
+  }
+  if ($("overviewWeekRangeTag")) {
+    $("overviewWeekRangeTag").textContent = `WEEK ${week}`;
+  }
+  if ($("previewMemberCount")) {
+    $("previewMemberCount").textContent = `${totalMembers} ${totalMembers === 1 ? "MEMBER" : "MEMBERS"}`;
+  }
+
+  // Render Contrast Focus Card (real selected-day readiness & top cohort highlight)
+  const focusEl = $("overviewFocusBody");
+  if (focusEl) {
+    const isWorkingSelected = weekForDate(selectedCalendarDate) === week && workingDays.includes(Math.max(0, Math.min(5, Math.floor((new Date(`${selectedCalendarDate}T12:00:00`) - FIRST_WEEK_MONDAY) / 86400000) % 7)));
+    const selectedDayIdx = (() => {
+      if (weekForDate(selectedCalendarDate) !== week) return null;
+      const d = Math.floor((new Date(`${selectedCalendarDate}T12:00:00`) - FIRST_WEEK_MONDAY) / 86400000) % 7;
+      return d >= 0 && d < 6 ? d : null;
+    })();
+    const dayCompleted = dailyMatrixAvailable && selectedDayIdx !== null && workingDays.includes(selectedDayIdx)
+      ? state.members.filter(m => getDaily(m.id)[selectedDayIdx] === "done").length
+      : null;
+    const rankedLeaders = dailyMatrixAvailable
+      ? state.members.map(m => ({ name: m.name, ...memberStats(m.id) })).sort((a, b) => b.overallDone - a.overallDone || a.name.localeCompare(b.name))
+      : [...summaryRows].map(r => ({ name: r.name, overallDone: r.overallDone, percent: r.percent })).sort((a, b) => b.overallDone - a.overallDone || String(a.name).localeCompare(String(b.name)));
+    const leader = rankedLeaders[0];
+    const todayHeadline = !workingDays.length
+      ? "Exam break — 0 scheduled tasks"
+      : dayCompleted !== null
+        ? `${dayCompleted}/${totalMembers} completed on ${dateLabel(selectedCalendarDate)}`
+        : `${dailyDone}/${dailyPossible} daily submissions logged`;
+    const leaderLine = leader && overallPossible
+      ? `${escapeHTML(leader.name)} (${leader.percent ?? 0}%)`
+      : "No active scores yet";
+
+    focusEl.innerHTML = `
+      <div class="focus-metric-callout">
+        <span class="focus-kicker">${isWorkingSelected ? "ACTIVE WORKDAY" : workingDays.length ? "WEEK SUMMARY" : "SCHEDULE PAUSE"}</span>
+        <strong class="focus-headline">${todayHeadline}</strong>
+        <p class="focus-meta">Top pace this week: <b>${leaderLine}</b></p>
+      </div>`;
+  }
+
+  // Render Weekly Submission Activity Matrix (#overviewHeatmapBody) from real week statuses
+  const heatmapEl = $("overviewHeatmapBody");
+  if (heatmapEl) {
+    if (!totalMembers) {
+      heatmapEl.innerHTML = '<div class="empty-state"><strong>No member activity yet</strong>Add or join members to inspect weekly submission matrices.</div>';
+    } else if (dailyMatrixAvailable) {
+      const workingSet = new Set(workingDays);
+      const colHeaders = [...DAYS.map(d => d.slice(0, 2)), "C1", "C2"];
+      const rowsHtml = state.members.map(member => {
+        const daily = getDaily(member.id);
+        const concepts = getConcepts(member.id);
+        const cells = [
+          ...DAYS.map((dayName, idx) => {
+            if (!workingSet.has(idx)) return `<span class="hm-cell is-break" title="${escapeHTML(member.name)} · ${dayName}: Break"></span>`;
+            const st = daily[idx] || "blank";
+            return `<span class="hm-cell is-${st}" title="${escapeHTML(member.name)} · ${dayName}: ${st}"></span>`;
+          }),
+          ...[0, 1].map(cIdx => {
+            if (!workingDays.length) return `<span class="hm-cell is-break" title="${escapeHTML(member.name)} · Concept ${cIdx + 1}: Break"></span>`;
+            const st = concepts[cIdx] || "blank";
+            return `<span class="hm-cell is-${st}" title="${escapeHTML(member.name)} · Concept ${cIdx + 1}: ${st}"></span>`;
+          })
+        ].join("");
+        return `<div class="hm-row"><span class="hm-name" title="${escapeHTML(member.name)}">${escapeHTML(member.name)}</span><div class="hm-cells">${cells}</div></div>`;
+      }).join("");
+      heatmapEl.innerHTML = `
+        <div class="hm-header"><span>Member</span><div class="hm-cols">${colHeaders.map(c => `<span>${c}</span>`).join("")}</div></div>
+        <div class="hm-grid">${rowsHtml}</div>
+        <div class="hm-legend">
+          <span><i class="hm-cell is-done"></i> Done</span>
+          <span><i class="hm-cell is-absent"></i> Missed</span>
+          <span><i class="hm-cell is-blank"></i> Unmarked</span>
+          <span><i class="hm-cell is-break"></i> Break</span>
+        </div>`;
+    } else {
+      const dailyPerMember = workingDays.length;
+      const conceptsPerMember = dailyPerMember ? 2 : 0;
+      heatmapEl.innerHTML = `
+        <div class="viewer-split-matrix">
+          ${summaryRows.map(m => {
+            const dPct = dailyPerMember ? Math.round((m.dailyDone / dailyPerMember) * 100) : 0;
+            const cPct = conceptsPerMember ? Math.round((m.conceptsDone / conceptsPerMember) * 100) : 0;
+            return `
+              <div class="vm-row">
+                <span class="vm-name" title="${escapeHTML(m.name)}">${escapeHTML(m.name)}</span>
+                <div class="vm-bars">
+                  <div class="vm-bar-item"><span>Daily ${m.dailyDone}/${dailyPerMember}</span><div class="vm-track"><i class="is-daily" style="width:${dPct}%"></i></div></div>
+                  <div class="vm-bar-item"><span>Concepts ${m.conceptsDone}/${conceptsPerMember}</span><div class="vm-track"><i class="is-concepts" style="width:${cPct}%"></i></div></div>
+                </div>
+              </div>`;
+          }).join("")}
+        </div>`;
+    }
+  }
+
+  const container = $("overviewActivityBody");
+  if (!container) return;
+
+  const overallPct = overallPossible ? percentage(overallDone, overallPossible) : null;
+  const dailyPct = dailyPossible ? percentage(dailyDone, dailyPossible) : 0;
+  const conceptsPct = conceptsPossible ? percentage(conceptsDone, conceptsPossible) : 0;
+  const ringRadius = 38;
+  const circumference = 2 * Math.PI * ringRadius;
+  const strokeOffset = overallPct === null ? circumference : circumference * (1 - Math.max(0, Math.min(100, overallPct)) / 100);
+
+  let rightPanelMarkup = "";
+  if (dailyMatrixAvailable) {
+    const workingSet = new Set(workingDays);
+    const dayBars = DAYS.map((dayName, dayIndex) => {
+      const scheduled = workingSet.has(dayIndex);
+      const count = scheduled ? state.members.filter(member => getDaily(member.id)[dayIndex] === "done").length : 0;
+      const pct = scheduled && totalMembers ? Math.round((count / totalMembers) * 100) : 0;
+      return `
+        <div class="cadence-bar-col ${scheduled ? "" : "is-off"}" title="${dayName}: ${scheduled ? `${count}/${totalMembers} completed` : "Unscheduled / break"}">
+          <span class="cadence-bar-count">${scheduled ? `${count}/${totalMembers}` : "Off"}</span>
+          <div class="cadence-bar-track">
+            <div class="cadence-bar-fill" style="height:${scheduled ? Math.max(count ? 10 : 0, pct) : 0}%"></div>
+          </div>
+          <span class="cadence-bar-day">${dayName.slice(0, 3)}</span>
+        </div>`;
+    }).join("");
+
+    rightPanelMarkup = `
+      <div class="activity-subcard cadence-card">
+        <div class="activity-subcard-head">
+          <strong>Mon–Sat daily cadence</strong>
+          <span>${workingDays.length} scheduled day${workingDays.length === 1 ? "" : "s"}</span>
+        </div>
+        <div class="cadence-bars" role="img" aria-label="Monday to Saturday daily submission completion breakdown">${dayBars}</div>
+      </div>`;
+  } else {
+    const overallPerMember = possibleForWeek(week);
+    const completeCount = overallPerMember ? summaryRows.filter(item => item.overallDone === overallPerMember).length : 0;
+    const partialCount = overallPerMember ? summaryRows.filter(item => item.overallDone > 0 && item.overallDone < overallPerMember).length : 0;
+    const pendingCount = Math.max(0, summaryRows.length - completeCount - partialCount);
+    const tiers = [
+      { label: "Complete (100%)", count: completeCount, tone: "done" },
+      { label: "In progress", count: partialCount, tone: "progress" },
+      { label: "Not yet marked", count: pendingCount, tone: "pending" }
+    ];
+    rightPanelMarkup = `
+      <div class="activity-subcard tier-card">
+        <div class="activity-subcard-head">
+          <strong>Group completion tiers</strong>
+          <span>${summaryRows.length} tracked member${summaryRows.length === 1 ? "" : "s"}</span>
+        </div>
+        <div class="tier-list">
+          ${tiers.map(tier => {
+            const width = summaryRows.length ? Math.round((tier.count / summaryRows.length) * 100) : 0;
+            return `
+              <div class="tier-row">
+                <div class="tier-row-meta"><span>${tier.label}</span><strong>${tier.count}/${summaryRows.length}</strong></div>
+                <div class="tier-track"><span class="tier-fill is-${tier.tone}" style="width:${width}%"></span></div>
+              </div>`;
+          }).join("")}
+        </div>
+      </div>`;
+  }
+
+  container.innerHTML = `
+    <div class="activity-overview-layout">
+      <div class="activity-subcard completion-summary-card">
+        <div class="completion-ring-wrap">
+          <svg class="completion-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="completion-ring-track" cx="50" cy="50" r="${ringRadius}" />
+            <circle class="completion-ring-fill" cx="50" cy="50" r="${ringRadius}" stroke-dasharray="${circumference.toFixed(2)}" stroke-dashoffset="${strokeOffset.toFixed(2)}" />
+          </svg>
+          <div class="completion-ring-center">
+            <strong>${overallPct !== null ? `${overallPct}%` : "Break"}</strong>
+            <span>${overallPossible ? `${overallDone}/${overallPossible} done` : "No tasks"}</span>
+          </div>
+        </div>
+        <div class="completion-split-bars">
+          <div class="split-metric-row">
+            <div class="split-metric-head"><span>Daily submissions</span><strong>${dailyDone}/${dailyPossible}</strong></div>
+            <div class="split-metric-track"><span class="split-metric-fill is-daily" style="width:${dailyPct}%"></span></div>
+          </div>
+          <div class="split-metric-row">
+            <div class="split-metric-head"><span>Concept proofs</span><strong>${conceptsDone}/${conceptsPossible}</strong></div>
+            <div class="split-metric-track"><span class="split-metric-fill is-concepts" style="width:${conceptsPct}%"></span></div>
+          </div>
+        </div>
+      </div>
+      ${rightPanelMarkup}
+    </div>`;
+}
+
+function statCardMarkup(card) {
+  const pct = card.progressPct;
+  const meterHtml = pct === null
+    ? ""
+    : `<div class="stat-meter" aria-hidden="true"><span class="stat-meter-fill" style="width:${Math.max(0, Math.min(100, pct))}%"></span></div>`;
+  return `
+    <article class="stat-card ${card.color}">
+      <div class="stat-card-top">
+        <span class="stat-label">${card.label}</span>
+        <span class="stat-icon">${iconMarkup(card.icon)}</span>
+      </div>
+      <div class="stat-value">${card.value}</div>
+      <div class="stat-description">${card.description}</div>
+      ${meterHtml}
+    </article>`;
+}
+
 function renderStats() {
   const totalMembers = state.members.length;
   const done = countAllDone();
@@ -1159,50 +1604,63 @@ function renderStats() {
   const conceptStatuses = state.members.flatMap(member => conceptsForScoring(member.id));
 
   const dailyDone = countDone(dailyStatuses);
+  const dailyPossible = totalMembers * workingDayIndexes(currentWeek).length;
   const conceptsDone = countDone(conceptStatuses);
+  const conceptsPossible = totalMembers * (workingDayIndexes(currentWeek).length ? 2 : 0);
   const marked = countMarked(allStatuses);
+  const overallPct = possible ? percentage(done, possible) : null;
 
   const cards = [
     {
       label: "Group members",
       value: totalMembers,
-      description: "Registered members",
+      description: totalMembers ? "Active roster this week" : "No registered members",
       icon: "members",
-      color: "blue"
+      color: "blue",
+      progressPct: totalMembers ? 100 : 0
     },
     {
       label: "Daily submissions",
-      value: `${dailyDone}/${totalMembers * workingDayIndexes(currentWeek).length}`,
-      description: "Completed this week",
+      value: `${dailyDone}/${dailyPossible}`,
+      description: dailyPossible ? `${percentage(dailyDone, dailyPossible)}% completed this week` : "No scheduled days this week",
       icon: "daily",
-      color: "green"
+      color: "green",
+      progressPct: dailyPossible ? percentage(dailyDone, dailyPossible) : 0
     },
     {
       label: "Concept proofs",
-      value: `${conceptsDone}/${totalMembers * (workingDayIndexes(currentWeek).length ? 2 : 0)}`,
-      description: "Completed this week",
+      value: `${conceptsDone}/${conceptsPossible}`,
+      description: conceptsPossible ? `${percentage(conceptsDone, conceptsPossible)}% completed this week` : "No scheduled concepts this week",
       icon: "concepts",
-      color: "purple"
+      color: "purple",
+      progressPct: conceptsPossible ? percentage(conceptsDone, conceptsPossible) : 0
     },
     {
       label: "Overall completion",
-      value: possible ? `${percentage(done, possible)}%` : "N/A",
-      description: `${marked} statuses marked`,
+      value: overallPct !== null ? `${overallPct}%` : "N/A",
+      description: possible ? `${marked} of ${possible} statuses marked` : "Scheduled break · 0 tasks due",
       icon: "progress",
-      color: "orange"
+      color: "orange",
+      progressPct: overallPct !== null ? overallPct : 0
     }
   ];
 
-  $("statsGrid").innerHTML = cards.map(card => `
-    <article class="stat-card ${card.color}">
-      <div class="stat-label">${card.label}</div>
-      <div class="stat-icon">${iconMarkup(card.icon)}</div>
-      <div class="stat-value">${card.value}</div>
-      <div class="stat-description">${card.description}</div>
-    </article>
-  `).join("");
+  $("statsGrid").innerHTML = cards.map(statCardMarkup).join("");
 
   $("weekChip").textContent = weekForDate(selectedCalendarDate) === currentWeek ? `SELECTED · ${dateLabel(selectedCalendarDate)}` : `NO DATED RECORD · ${dateLabel(selectedCalendarDate)}`;
+
+  renderOverviewActivityAndContext({
+    week: currentWeek,
+    totalMembers,
+    dailyDone,
+    dailyPossible,
+    conceptsDone,
+    conceptsPossible,
+    overallDone: done,
+    overallPossible: possible,
+    summaryRows: state.members.map(member => memberStats(member.id)),
+    dailyMatrixAvailable: true
+  });
 }
 
 /* -------------------- MEMBER CONSISTENCY -------------------- */
@@ -1220,13 +1678,27 @@ function renderMemberSummary() {
     return;
   }
 
-  container.innerHTML = state.members.map(member => {
-    const stats = memberStats(member.id);
+  const dailyPerMember = workingDayIndexes(currentWeek).length;
+  const conceptsPerMember = dailyPerMember ? 2 : 0;
+  const currentUserName = memberProfile?.name ? memberProfile.name.replace(/\s*\(ADMIN\)\s*$/i, "").trim().toLowerCase() : "";
+  const ranked = state.members
+    .map(member => ({ member, stats: memberStats(member.id) }))
+    .sort((a, b) => b.stats.overallDone - a.stats.overallDone || a.member.name.localeCompare(b.member.name));
+
+  container.innerHTML = ranked.map(({ member, stats }, index) => {
     const value = consistencyPresentation(stats.percent);
+    const isSelf = Boolean((memberProfile?.id && member.id === memberProfile.id) || (currentUserName && member.name.trim().toLowerCase() === currentUserName));
 
     return `
-      <div class="member-summary-row ${value.tone}">
-        <span class="member-summary-name" title="${escapeHTML(member.name)}">${escapeHTML(member.name)}</span>
+      <div class="member-summary-row ${value.tone} ${isSelf ? "is-current-user" : ""}">
+        <span class="member-summary-person">
+          <span class="member-rank-badge">#${index + 1}</span>
+          <span class="member-summary-avatar" aria-hidden="true">${escapeHTML(getInitials(member.name))}</span>
+          <span class="member-summary-name-wrap">
+            <span class="member-summary-name" title="${escapeHTML(member.name)}">${escapeHTML(member.name)}${isSelf ? ' <em class="self-pill">You</em>' : ""}</span>
+            <small class="member-summary-sub">${stats.dailyDone}/${dailyPerMember} daily · ${stats.conceptsDone}/${conceptsPerMember} concepts</small>
+          </span>
+        </span>
         <div class="member-summary-track">${consistencyMeterMarkup(stats.percent, `${member.name} weekly consistency`)}</div>
         <span class="member-summary-percent ${value.tone}">${value.text}${perfectBadgeMarkup(value)}</span>
       </div>
@@ -2287,6 +2759,7 @@ function setRoleUI() {
   $("adminModeIndicator").hidden = !isAdmin;
   $("memberModeIndicator").hidden = !isMember;
   $("dashboardModeHeading").textContent = `DSA COMMUNITY / ${isAdmin ? "ADMIN" : isMember ? "MEMBER" : "DASHBOARD"}`;
+  if ($("sidebarWorkspaceRole")) $("sidebarWorkspaceRole").textContent = isAdmin ? "ADMIN WORKSPACE" : isMember ? "MEMBER WORKSPACE" : "DSA WORKSPACE";
   $("adminSwitchMemberBtn").hidden = !isAdmin;
   $("memberSwitchAdminBtn").hidden = !isMember;
   $("adminPersonalProfileBtn").hidden = !(authenticated && memberProfile?.id);
@@ -2350,17 +2823,486 @@ function bindGateMemberLoginButton(button) {
   button.onclick = openMemberLoginDialog;
 }
 
+let lastSessionCheckFailed = false;
+
+let gateAuthMode = "signin"; // "signin" | "signup"
+
+function showGateAuthFeedback(message, tone = "error") {
+  const box = $("gateAuthFeedback");
+  if (!box) return;
+  if (!message) {
+    box.hidden = true;
+    box.textContent = "";
+    box.className = "auth-inline-feedback";
+    return;
+  }
+  box.hidden = false;
+  box.textContent = message;
+  box.className = `auth-inline-feedback is-${tone}`;
+}
+
+function setGateAuthMode(mode = "signin") {
+  gateAuthMode = mode === "signup" ? "signup" : "signin";
+  const isSignUp = gateAuthMode === "signup";
+  const heading = $("gateAuthHeading");
+  const subtitle = $("gateAuthSubtitle");
+  const divider = $("gateDividerText");
+  const nameBlock = $("gateNameBlock");
+  const nameInput = $("gateNameInput");
+  const confirmBlock = $("gateConfirmBlock");
+  const confirmInput = $("gateConfirmInput");
+  const forgotLink = $("gateForgotLink");
+  const submitBtn = $("gateAuthSubmitBtn");
+  const footerPrompt = $("gateFooterPrompt");
+  const toggleLink = $("gateToggleModeLink");
+  const passwordInput = $("gatePasswordInput");
+
+  if (heading) {
+    heading.innerHTML = isSignUp
+      ? "Create Your<br/>DSAverse Account"
+      : "Master Data Structures<br/>Through Precision";
+  }
+  if (subtitle) {
+    subtitle.textContent = isSignUp
+      ? "Join structured curricula, interactive 3D algorithm traces, and daily coding discipline."
+      : "Structured curricula, interactive 3D algorithm traces, and disciplined daily practice.";
+  }
+  if (divider) divider.textContent = isSignUp ? "or sign up with email" : "or sign in with email";
+  if (nameBlock) nameBlock.hidden = !isSignUp;
+  if (nameInput) nameInput.required = isSignUp;
+  if (confirmBlock) confirmBlock.hidden = !isSignUp;
+  if (confirmInput) confirmInput.required = isSignUp;
+  if (forgotLink) forgotLink.hidden = isSignUp;
+  if (passwordInput) passwordInput.setAttribute("autocomplete", isSignUp ? "new-password" : "current-password");
+  if (submitBtn) submitBtn.textContent = isSignUp ? "Create Account" : "Enter Workspace";
+  if (footerPrompt) footerPrompt.textContent = isSignUp ? "Already have an account?" : "New to DSAverse?";
+  if (toggleLink) {
+    toggleLink.textContent = isSignUp ? "Sign in" : "Create an account";
+    toggleLink.setAttribute("href", isSignUp ? "#signin" : "#signup");
+  }
+  showGateAuthFeedback("", "error");
+}
+
+function bindGatePrimaryFormControls() {
+  const googleBtn = $("gateGooglePrimaryBtn");
+  if (googleBtn && !googleBtn.dataset.bound) {
+    googleBtn.dataset.bound = "true";
+    googleBtn.addEventListener("click", async () => {
+      const origHtml = googleBtn.innerHTML;
+      googleBtn.disabled = true;
+      showGateAuthFeedback("", "error");
+      try {
+        await executeMemberGoogleLoginFlow({
+          button: googleBtn,
+          onError: msg => showGateAuthFeedback(msg, "error")
+        });
+      } finally {
+        googleBtn.disabled = false;
+        googleBtn.innerHTML = origHtml;
+      }
+    });
+  }
+
+  const togglePwdBtn = $("gateTogglePasswordBtn");
+  if (togglePwdBtn && !togglePwdBtn.dataset.bound) {
+    togglePwdBtn.dataset.bound = "true";
+    togglePwdBtn.addEventListener("click", () => {
+      const input = $("gatePasswordInput");
+      if (!input) return;
+      const showing = input.type === "password";
+      input.type = showing ? "text" : "password";
+      togglePwdBtn.textContent = showing ? "Hide" : "Show";
+      togglePwdBtn.setAttribute("aria-label", showing ? "Hide password" : "Show password");
+      togglePwdBtn.setAttribute("aria-pressed", String(showing));
+      input.focus();
+    });
+  }
+
+  const modeLink = $("gateToggleModeLink");
+  if (modeLink && !modeLink.dataset.bound) {
+    modeLink.dataset.bound = "true";
+    modeLink.addEventListener("click", event => {
+      event.preventDefault();
+      setGateAuthMode(gateAuthMode === "signin" ? "signup" : "signin");
+    });
+  }
+
+  const forgotLink = $("gateForgotLink");
+  if (forgotLink && !forgotLink.dataset.bound) {
+    forgotLink.dataset.bound = "true";
+    forgotLink.addEventListener("click", async event => {
+      event.preventDefault();
+      const email = $("gateEmailInput")?.value.trim() || "";
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showGateAuthFeedback("Enter your valid account email above to receive a password reset link.", "error");
+        $("gateEmailInput")?.focus();
+        return;
+      }
+      if (!window.memberFirebaseAuth || typeof window.memberFirebaseAuth.resetPassword !== "function") {
+        showGateAuthFeedback("Password reset is unavailable right now. Use Continue with Google or contact your workspace admin.", "error");
+        return;
+      }
+      try {
+        await window.memberFirebaseAuth.resetPassword(email);
+        showGateAuthFeedback(`Password reset email sent to ${email} if registered with email sign-in.`, "success");
+      } catch (err) {
+        const msg = err?.code === "auth/operation-not-allowed"
+          ? "Email/Password sign-in is disabled for this project. Use Continue with Google."
+          : (err?.message || "Could not send password reset email.");
+        showGateAuthFeedback(msg, "error");
+      }
+    });
+  }
+
+  const form = $("gateEmailAuthForm");
+  if (form && !form.dataset.bound) {
+    form.dataset.bound = "true";
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      showGateAuthFeedback("", "error");
+      const name = $("gateNameInput")?.value.trim() || "";
+      const email = $("gateEmailInput")?.value.trim() || "";
+      const password = $("gatePasswordInput")?.value || "";
+      const confirmPwd = $("gateConfirmInput")?.value || "";
+
+      if (gateAuthMode === "signup" && name.length < 2) {
+        showGateAuthFeedback("Please enter your full name (at least 2 characters).", "error");
+        $("gateNameInput")?.focus();
+        return;
+      }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showGateAuthFeedback("Please enter a valid email address.", "error");
+        $("gateEmailInput")?.focus();
+        return;
+      }
+      if (!password) {
+        showGateAuthFeedback("Please enter your password.", "error");
+        $("gatePasswordInput")?.focus();
+        return;
+      }
+      if (gateAuthMode === "signup" && password.length < 6) {
+        showGateAuthFeedback("Password must be at least 6 characters long.", "error");
+        $("gatePasswordInput")?.focus();
+        return;
+      }
+      if (gateAuthMode === "signup" && password !== confirmPwd) {
+        showGateAuthFeedback("Passwords do not match.", "error");
+        $("gateConfirmInput")?.focus();
+        return;
+      }
+
+      const submitBtn = $("gateAuthSubmitBtn");
+      const origLabel = submitBtn?.textContent || "Enter Workspace";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = gateAuthMode === "signup" ? "Creating account…" : "Authenticating…";
+      }
+
+      try {
+        if (gateAuthMode === "signup") {
+          if (!window.memberFirebaseAuth || typeof window.memberFirebaseAuth.signUpWithEmail !== "function") {
+            throw new Error("Email registration is unavailable. Please use Continue with Google.");
+          }
+          const created = await window.memberFirebaseAuth.signUpWithEmail(email, password, name);
+          await completeMemberSessionWithIdToken(created.idToken);
+          return;
+        }
+
+        // Sign In mode: try Firebase Email/Password member auth if available, otherwise fall back to admin credential sign-in
+        let memberAuthErr = null;
+        if (window.memberFirebaseAuth && typeof window.memberFirebaseAuth.signInWithEmail === "function") {
+          try {
+            const cred = await window.memberFirebaseAuth.signInWithEmail(email, password);
+            await completeMemberSessionWithIdToken(cred.idToken);
+            return;
+          } catch (fbErr) {
+            memberAuthErr = fbErr;
+          }
+        }
+
+        // Try workspace admin credential login
+        try {
+          await completeAdminCredentialLogin(email, password);
+          return;
+        } catch (adminErr) {
+          const code = memberAuthErr?.code || "";
+          if (code === "auth/operation-not-allowed") {
+            throw new Error(adminErr.message || "Email/Password member sign-in is disabled; use Continue with Google or valid administrator credentials.");
+          }
+          throw new Error(adminErr.message || memberAuthErr?.message || "Invalid email or password.");
+        }
+      } catch (err) {
+        showGateAuthFeedback(err?.message || "Authentication failed.", "error");
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origLabel;
+        }
+      }
+    });
+  }
+}
+
 function setSecurityGate(message, canImport = false, canSignIn = false) {
   const gate = $("securityGate");
   gate.hidden = false;
-  gate.innerHTML = `<strong>${escapeHTML(message)}</strong>${canImport ? '<button class="btn btn-primary" id="importLocalDataBtn" type="button">Import this browser’s existing data</button>' : ""}`;
+  const isQuietReady = message === "Choose an account type to sign in." && !canImport;
+  gate.innerHTML = `
+    <div class="auth-page-wrapper">
+      <section class="auth-card" aria-label="Sign in to DSAverse">
+        <div class="auth-brand-header">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <polygon points="16,3 27,9.5 27,22.5 16,29 5,22.5 5,9.5" fill="#2A241E" stroke="#FF6A2A" stroke-width="1.8"/>
+            <polyline points="27,9.5 16,16 5,9.5" stroke="#FF8A50" stroke-width="1.6"/>
+            <line x1="16" y1="16" x2="16" y2="29" stroke="#FF6A2A" stroke-width="1.6"/>
+            <polygon points="22,4 28,2 26,8" fill="#FF8A50"/>
+          </svg>
+          <span class="auth-brand-name">DSAverse</span>
+        </div>
+
+        <h1 class="auth-heading" id="gateAuthHeading">Master Data Structures<br/>Through Precision</h1>
+        <p class="auth-subtitle" id="gateAuthSubtitle">
+          Structured curricula, interactive 3D algorithm traces, and disciplined daily practice.
+        </p>
+
+        <button type="button" class="auth-btn-google" id="gateGooglePrimaryBtn">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="auth-divider-row" id="gateDividerText">or sign in with email</div>
+
+        <form class="auth-email-form" id="gateEmailAuthForm" novalidate>
+          <div class="auth-field-block" id="gateNameBlock" hidden>
+            <div class="auth-field-label-row">
+              <label for="gateNameInput">Full Name</label>
+            </div>
+            <input class="auth-text-input" type="text" id="gateNameInput" autocomplete="name" maxlength="80" placeholder="enter your name" />
+          </div>
+
+          <div class="auth-field-block">
+            <div class="auth-field-label-row">
+              <label for="gateEmailInput">Email</label>
+            </div>
+            <input class="auth-text-input" type="email" id="gateEmailInput" autocomplete="email" maxlength="254" placeholder="enter your email" required />
+          </div>
+
+          <div class="auth-field-block">
+            <div class="auth-field-label-row">
+              <label for="gatePasswordInput">Password</label>
+              <a href="#forgot" class="auth-forgot-link" id="gateForgotLink">Forgot password?</a>
+            </div>
+            <div class="auth-password-wrap">
+              <input class="auth-text-input" type="password" id="gatePasswordInput" autocomplete="current-password" maxlength="128" placeholder="••••••••" required />
+              <button type="button" class="auth-eye-btn" id="gateTogglePasswordBtn" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+
+          <div class="auth-field-block" id="gateConfirmBlock" hidden>
+            <div class="auth-field-label-row">
+              <label for="gateConfirmInput">Confirm Password</label>
+            </div>
+            <input class="auth-text-input" type="password" id="gateConfirmInput" autocomplete="new-password" maxlength="128" placeholder="re-enter password" />
+          </div>
+
+          <div class="auth-inline-feedback" id="gateAuthFeedback" role="alert" aria-live="polite" hidden></div>
+
+          <button type="submit" class="auth-btn-submit" id="gateAuthSubmitBtn">Enter Workspace</button>
+        </form>
+
+        <div class="auth-footer-switch">
+          <span id="gateFooterPrompt">New to DSAverse?</span>
+          <a href="#signup" id="gateToggleModeLink">Create an account</a>
+        </div>
+
+        <div class="auth-session-foot">
+          <strong class="auth-session-status-line ${isQuietReady ? "is-quiet" : "is-notice"}">${escapeHTML(message)}</strong>
+          ${canImport ? '<button class="auth-btn-import" id="importLocalDataBtn" type="button">Import this browser’s existing data</button>' : ""}
+          <div class="auth-form-actions" id="authGateActionsSlot"></div>
+        </div>
+      </section>
+
+      <aside class="auth-visual-stage" aria-hidden="true">
+        <svg class="auth-scene-svg" viewBox="0 0 820 640" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="amberCubeTop" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#FFD269"/>
+              <stop offset="100%" stop-color="#E58926"/>
+            </linearGradient>
+            <linearGradient id="amberCubeLeft" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#8A5219"/>
+              <stop offset="100%" stop-color="#3E2610"/>
+            </linearGradient>
+            <linearGradient id="amberCubeRight" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#613912"/>
+              <stop offset="100%" stop-color="#29190B"/>
+            </linearGradient>
+            <linearGradient id="darkCubeTop" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#3D3A35"/>
+              <stop offset="100%" stop-color="#262421"/>
+            </linearGradient>
+            <linearGradient id="darkCubeSide" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#22201D"/>
+              <stop offset="100%" stop-color="#141311"/>
+            </linearGradient>
+            <linearGradient id="towerGlass" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4A453E" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#1A1816" stop-opacity="0.08"/>
+            </linearGradient>
+            <linearGradient id="fiberGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#FF5A1F" stop-opacity="0.25"/>
+              <stop offset="50%" stop-color="#FF7A2F" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#FFB000" stop-opacity="0.35"/>
+            </linearGradient>
+            <filter id="amberBlur" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="8" result="blur"/>
+              <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+
+          <ellipse cx="440" cy="315" rx="230" ry="150" fill="#FF6A2A" opacity="0.07" filter="url(#amberBlur)"/>
+
+          <g fill="#FFB000" opacity="0.55">
+            <circle cx="140" cy="180" r="1.4"/><circle cx="210" cy="115" r="1.1"/><circle cx="330" cy="95" r="1.6"/>
+            <circle cx="515" cy="130" r="1.3"/><circle cx="620" cy="185" r="1.5"/><circle cx="175" cy="360" r="1.2"/>
+            <circle cx="265" cy="435" r="1.5"/><circle cx="385" cy="495" r="1.2"/><circle cx="585" cy="445" r="1.6"/>
+            <circle cx="685" cy="350" r="1.3"/><circle cx="460" cy="215" r="1.4"/><circle cx="315" cy="275" r="1.1"/>
+            <circle cx="545" cy="295" r="1.2"/><circle cx="415" cy="385" r="1.5"/><circle cx="245" cy="235" r="1.2"/>
+          </g>
+
+          <g transform="translate(82, 55)">
+            <polygon points="0,122 215,0 265,28 50,150" fill="rgba(45,42,38,0.18)" stroke="#4A453E" stroke-width="1.1"/>
+            <polygon points="0,122 50,150 50,202 0,174" fill="rgba(30,28,25,0.28)" stroke="#4A453E" stroke-width="1.1"/>
+            <polygon points="50,150 265,28 265,80 50,202" fill="rgba(38,35,31,0.22)" stroke="#4A453E" stroke-width="1.1"/>
+            <line x1="215" y1="0" x2="215" y2="52" stroke="#4A453E" stroke-width="1" stroke-dasharray="3 3"/>
+            <g transform="translate(22, 128)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+            <g transform="translate(56, 109)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+            <g transform="translate(90, 90)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+            <g transform="translate(124, 71)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+            <g transform="translate(158, 52)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+            <g transform="translate(192, 33)"><polygon points="0,12 22,0 44,12 22,24" fill="url(#darkCubeTop)" stroke="#555049" stroke-width="0.9"/><polygon points="0,12 22,24 22,50 0,38" fill="url(#darkCubeSide)" stroke="#45413B" stroke-width="0.9"/><polygon points="22,24 44,12 44,38 22,50" fill="#191816" stroke="#45413B" stroke-width="0.9"/></g>
+          </g>
+
+          <g transform="translate(625, 25)">
+            <polygon points="0,36 62,0 124,36 62,72" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="0,36 62,72 62,215 0,179" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="62,72 124,36 124,179 62,215" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="14,158 62,130 110,158 62,186" fill="#2A2824" stroke="#524D46" stroke-width="0.9"/>
+            <polygon points="14,132 62,104 110,132 62,160" fill="#2F2C28" stroke="#5A544C" stroke-width="0.9"/>
+            <polygon points="14,106 62,78 110,106 62,134" fill="#35322D" stroke="#635C53" stroke-width="0.9"/>
+            <polygon points="14,80 62,52 110,80 62,108" fill="#3D3933" stroke="#6E665C" stroke-width="0.9"/>
+          </g>
+
+          <g transform="translate(65, 345)">
+            <polygon points="0,42 74,0 148,42 74,84" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="0,42 74,84 74,238 0,196" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="74,84 148,42 148,196 74,238" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="16,176 74,143 132,176 74,209" fill="#2A2824" stroke="#524D46" stroke-width="0.9"/>
+            <polygon points="16,144 74,111 132,144 74,177" fill="#302D29" stroke="#5C564E" stroke-width="0.9"/>
+            <polygon points="16,112 74,79 132,112 74,145" fill="#38342F" stroke="#686057" stroke-width="0.9"/>
+          </g>
+
+          <g transform="translate(632, 412)">
+            <polygon points="0,34 58,0 116,34 58,68" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="0,34 58,68 58,175 0,141" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="58,68 116,34 116,141 58,175" fill="url(#towerGlass)" stroke="#4C4740" stroke-width="1"/>
+            <polygon points="14,122 58,96 102,122 58,148" fill="#2B2824" stroke="#524D46" stroke-width="0.9"/>
+            <polygon points="14,96 58,70 102,96 58,122" fill="#33302B" stroke="#5E584F" stroke-width="0.9"/>
+          </g>
+
+          <g fill="none" stroke="url(#fiberGrad)" stroke-linecap="round">
+            <path d="M 195 505 C 285 460, 395 385, 435 235" stroke-width="2.4"/>
+            <path d="M 205 512 C 300 465, 405 390, 442 238" stroke-width="1.6" class="fiber-stream"/>
+            <path d="M 213 519 C 312 470, 415 395, 448 242" stroke-width="1.2"/>
+            <path d="M 455 222 C 525 182, 575 215, 648 182" stroke-width="2.4"/>
+            <path d="M 460 229 C 530 190, 582 222, 655 188" stroke-width="1.6" class="fiber-stream"/>
+            <path d="M 464 236 C 535 198, 588 228, 662 194" stroke-width="1.1"/>
+            <path d="M 442 242 C 448 360, 520 455, 642 505" stroke-width="2.2"/>
+            <path d="M 448 246 C 456 365, 528 462, 648 512" stroke-width="1.4" class="fiber-stream"/>
+            <path d="M 355 268 C 395 220, 425 215, 445 225" stroke-width="1.8"/>
+          </g>
+
+          <g stroke="#FFB000" stroke-width="1.6" opacity="0.85">
+            <line x1="445" y1="226" x2="355" y2="268"/>
+            <line x1="445" y1="226" x2="535" y2="268"/>
+            <line x1="355" y1="270" x2="290" y2="308"/>
+            <line x1="355" y1="270" x2="385" y2="328"/>
+            <line x1="290" y1="310" x2="235" y2="348" stroke="#6E655A"/>
+            <line x1="290" y1="310" x2="320" y2="370"/>
+            <line x1="535" y1="270" x2="505" y2="340"/>
+            <line x1="535" y1="270" x2="595" y2="320"/>
+            <line x1="505" y1="342" x2="478" y2="414"/>
+            <line x1="595" y1="322" x2="570" y2="388" stroke="#6E655A"/>
+            <line x1="595" y1="322" x2="650" y2="368" stroke="#6E655A"/>
+          </g>
+
+          <g class="node-glow" transform="translate(423, 200)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow-delay" transform="translate(333, 242)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow" transform="translate(513, 242)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow" transform="translate(268, 282)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow-delay" transform="translate(363, 304)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow-delay" transform="translate(483, 316)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow" transform="translate(573, 296)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow" transform="translate(298, 348)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+          <g class="node-glow" transform="translate(456, 392)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#amberCubeTop)" stroke="#FFE08A" stroke-width="1"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#amberCubeLeft)" stroke="#FFB000" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="url(#amberCubeRight)" stroke="#D97B1E" stroke-width="0.9"/></g>
+
+          <g transform="translate(212, 326)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#darkCubeTop)" stroke="#49433C" stroke-width="0.9"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#darkCubeSide)" stroke="#38342F" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="#171614" stroke="#38342F" stroke-width="0.9"/></g>
+          <g transform="translate(548, 366)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#darkCubeTop)" stroke="#49433C" stroke-width="0.9"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#darkCubeSide)" stroke="#38342F" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="#171614" stroke="#38342F" stroke-width="0.9"/></g>
+          <g transform="translate(628, 346)"><polygon points="22,0 44,12 22,24 0,12" fill="url(#darkCubeTop)" stroke="#49433C" stroke-width="0.9"/><polygon points="0,12 22,24 22,48 0,36" fill="url(#darkCubeSide)" stroke="#38342F" stroke-width="0.9"/><polygon points="22,24 44,12 44,36 22,48" fill="#171614" stroke="#38342F" stroke-width="0.9"/></g>
+
+          <text transform="translate(76, 152) rotate(-29)" fill="#C9C0B3" font-family="JetBrains Mono, Consolas, ui-monospace, monospace" font-size="11.5">
+            int mid = low + (high - low) / 2;
+          </text>
+          <g transform="translate(455, 62) rotate(28)" fill="#C9C0B3" font-family="JetBrains Mono, Consolas, ui-monospace, monospace" font-size="11">
+            <text x="0" y="0">int mid = low + (high - low) / 2;</text>
+            <text x="0" y="16">if (node.key) {</text>
+            <text x="14" y="32">node.left = insert(node.left, key);</text>
+            <text x="0" y="48">}</text>
+          </g>
+          <g transform="translate(95, 315) rotate(-29)" fill="#C9C0B3" font-family="JetBrains Mono, Consolas, ui-monospace, monospace" font-size="11">
+            <text x="0" y="0">int node = node.key;</text>
+            <text x="0" y="16">node.left = insert(node.left, key);</text>
+            <text x="0" y="32">}</text>
+          </g>
+          <text transform="translate(682, 304) rotate(28)" fill="#F4EFE7" font-family="JetBrains Mono, Consolas, ui-monospace, monospace" font-size="16" font-weight="500">
+            O(log N)
+          </text>
+          <g transform="translate(425, 495) rotate(28)" fill="#C9C0B3" font-family="JetBrains Mono, Consolas, ui-monospace, monospace" font-size="11">
+            <text x="0" y="0">int mid = low + (high - low) / 2;</text>
+            <text x="0" y="16">node.left =</text>
+            <text x="14" y="32">insert(node.left, key);</text>
+            <text x="0" y="48">insert(node, key);</text>
+          </g>
+        </svg>
+      </aside>
+    </div>`;
+  setGateAuthMode(gateAuthMode);
+  bindGatePrimaryFormControls();
+  if (typeof window !== "undefined" && window.dsaTheme?.syncButtons) {
+    window.dsaTheme.syncButtons();
+  }
   if (canSignIn) {
     const actions = document.createElement("div");
     actions.className = "gate-actions";
-      actions.innerHTML = '<button class="btn btn-primary" id="gateAdminLogin" type="button">Admin Login</button><button class="btn btn-light" id="gateMemberLogin" type="button">Member Login</button>';
-    gate.append(actions);
+    actions.innerHTML = '<button class="auth-role-link" id="gateAdminLogin" type="button">Admin Login</button><button class="auth-role-link" id="gateMemberLogin" type="button">Member Login</button>' + (lastSessionCheckFailed ? '<button class="auth-role-link" id="gateRetrySession" type="button">Retry Session Check</button>' : "");
+    const slot = gate.querySelector("#authGateActionsSlot");
+    if (slot && typeof slot.append === "function") slot.append(actions);
+    else gate.append(actions);
     bindGateLoginButton($("gateAdminLogin"));
-      bindGateMemberLoginButton($("gateMemberLogin"));
+    bindGateMemberLoginButton($("gateMemberLogin"));
+    const retryBtn = $("gateRetrySession");
+    if (retryBtn && !retryBtn.dataset.bound) {
+      retryBtn.dataset.bound = "true";
+      retryBtn.addEventListener("click", () => verifySecureSession());
+    }
   }
   if (canImport) $("importLocalDataBtn").addEventListener("click", async () => {
     try {
@@ -2549,6 +3491,12 @@ function initializeMemberDashboardNavigation() {
   if (memberMentorNav) {
     memberMentorNav.addEventListener("click", () => {
       openAiCodeMentorWorkspace({ isStandalone: true });
+    });
+  }
+  const memberCoachNav = $("memberCoachNav");
+  if (memberCoachNav) {
+    memberCoachNav.addEventListener("click", () => {
+      navigatePage("coach");
     });
   }
   const memberVisualizerNav = $("memberVisualizerNav");
@@ -2924,7 +3872,7 @@ async function updateMemberProgress(button) {
 function clearViewerData() {
   state = { members: [], weeks: {}, currentWeek };
   viewerPageData = null;
-  ["statsGrid", "memberSummary", "previewRows", "dailyTable", "conceptTable", "dailyAchievements", "conceptAchievements", "memberManager", "leaderboardRows", "leaderboardPodium", "leaderboardSummary", "printReport"].forEach(id => { if ($(id)) $(id).innerHTML = ""; });
+  ["statsGrid", "overviewActivityBody", "overviewFocusBody", "overviewHeatmapBody", "memberSummary", "previewRows", "dailyTable", "conceptTable", "dailyAchievements", "conceptAchievements", "memberManager", "leaderboardRows", "leaderboardPodium", "leaderboardSummary", "printReport"].forEach(id => { if ($(id)) $(id).innerHTML = ""; });
   ["memberCountTag", "dailyCount", "conceptCount"].forEach(id => { if ($(id)) $(id).textContent = ""; });
   leetcodeActivityRecord = null;
   leetcodeTrackingSummary = null;
@@ -2938,17 +3886,63 @@ function renderViewerOverview(data) {
   const conceptsPossible = members * (workingDayIndexes(data.week).length ? 2 : 0);
   const overallPossible = members * possibleForWeek(data.week);
   const completed = data.dailyDone + data.conceptsDone;
-  const stats = [
-    ["Group members", members, "Registered members", "blue"],
-    ["Daily submissions", `${data.dailyDone}/${dailyPossible}`, "Completed this week", "green"],
-    ["Concept proofs", `${data.conceptsDone}/${conceptsPossible}`, "Completed this week", "purple"],
-    ["Overall completion", `${overallPossible ? Math.round(completed / overallPossible * 100) : "N/A"}${overallPossible ? "%" : ""}`, "This week's progress", "orange"]
+  const overallPct = overallPossible ? Math.round(completed / overallPossible * 100) : null;
+  const cards = [
+    {
+      label: "Group members",
+      value: members,
+      description: members ? "Registered group members" : "No members yet",
+      icon: "members",
+      color: "blue",
+      progressPct: members ? 100 : 0
+    },
+    {
+      label: "Daily submissions",
+      value: `${data.dailyDone}/${dailyPossible}`,
+      description: dailyPossible ? `${percentage(data.dailyDone, dailyPossible)}% completed this week` : "No scheduled days this week",
+      icon: "daily",
+      color: "green",
+      progressPct: dailyPossible ? percentage(data.dailyDone, dailyPossible) : 0
+    },
+    {
+      label: "Concept proofs",
+      value: `${data.conceptsDone}/${conceptsPossible}`,
+      description: conceptsPossible ? `${percentage(data.conceptsDone, conceptsPossible)}% completed this week` : "No scheduled concepts this week",
+      icon: "concepts",
+      color: "purple",
+      progressPct: conceptsPossible ? percentage(data.conceptsDone, conceptsPossible) : 0
+    },
+    {
+      label: "Overall completion",
+      value: overallPct !== null ? `${overallPct}%` : "N/A",
+      description: overallPossible ? `${completed} of ${overallPossible} tasks completed` : "Scheduled break · 0 tasks due",
+      icon: "progress",
+      color: "orange",
+      progressPct: overallPct !== null ? overallPct : 0
+    }
   ];
-  $("statsGrid").innerHTML = stats.map(([label, value, description, color]) => `<article class="stat-card ${color}"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-description">${description}</div></article>`).join("");
+  $("statsGrid").innerHTML = cards.map(statCardMarkup).join("");
   $("weekChip").textContent = weekForDate(selectedCalendarDate) === data.week ? `SELECTED · ${dateLabel(selectedCalendarDate)}` : `NO DATED RECORD · ${dateLabel(selectedCalendarDate)}`;
-  $("memberSummary").innerHTML = data.summary.map(member => {
+  renderOverviewActivityAndContext({
+    week: data.week,
+    totalMembers: members,
+    dailyDone: data.dailyDone,
+    dailyPossible,
+    conceptsDone: data.conceptsDone,
+    conceptsPossible,
+    overallDone: completed,
+    overallPossible,
+    summaryRows: data.summary || [],
+    dailyMatrixAvailable: false
+  });
+  const currentUserName = memberProfile?.name ? memberProfile.name.replace(/\s*\(ADMIN\)\s*$/i, "").trim().toLowerCase() : "";
+  const dailyPerMemberView = workingDayIndexes(data.week).length;
+  const conceptsPerMemberView = dailyPerMemberView ? 2 : 0;
+  const rankedSummary = [...(data.summary || [])].sort((a, b) => b.overallDone - a.overallDone || String(a.name).localeCompare(String(b.name)));
+  $("memberSummary").innerHTML = rankedSummary.map((member, index) => {
     const value = consistencyPresentation(overallPossible ? member.percent : null);
-    return `<div class="member-summary-row ${value.tone}"><span class="member-summary-name">${escapeHTML(member.name)}</span><div class="member-summary-track">${consistencyMeterMarkup(overallPossible ? member.percent : null, `${member.name} weekly consistency`)}</div><span class="member-summary-percent ${value.tone}">${overallPossible ? value.text : "No scheduled work"} ${overallPossible ? perfectBadgeMarkup(value) : ""}</span></div>`;
+    const isSelf = Boolean(currentUserName && String(member.name).trim().toLowerCase() === currentUserName);
+    return `<div class="member-summary-row ${value.tone} ${isSelf ? "is-current-user" : ""}"><span class="member-summary-person"><span class="member-rank-badge">#${index + 1}</span><span class="member-summary-avatar" aria-hidden="true">${escapeHTML(getInitials(member.name))}</span><span class="member-summary-name-wrap"><span class="member-summary-name" title="${escapeHTML(member.name)}">${escapeHTML(member.name)}${isSelf ? ' <em class="self-pill">You</em>' : ""}</span><small class="member-summary-sub">${member.dailyDone}/${dailyPerMemberView} daily · ${member.conceptsDone}/${conceptsPerMemberView} concepts</small></span></span><div class="member-summary-track">${consistencyMeterMarkup(overallPossible ? member.percent : null, `${member.name} weekly consistency`)}</div><span class="member-summary-percent ${value.tone}">${overallPossible ? value.text : "No scheduled work"} ${overallPossible ? perfectBadgeMarkup(value) : ""}</span></div>`;
   }).join("") || `<div class="empty-state">No members yet.</div>`;
   const dailyPerMember = workingDayIndexes(data.week).length;
   const conceptsPerMember = dailyPerMember ? 2 : 0;
@@ -3254,6 +4248,10 @@ async function navigatePage(page) {
     showPage("library");
     return true;
   }
+  if (page === "coach") {
+    showPage("coach");
+    return true;
+  }
   if (isAdmin) { showPage(page); return true; }
   if (!PAGE_INFO[page]) return;
   clearViewerData();
@@ -3287,12 +4285,102 @@ async function navigatePage(page) {
   }
 }
 
+async function completeMemberSessionWithIdToken(idToken) {
+  let authStage = "backend-verification-and-profile-registration";
+  try {
+    console.info("[member-auth]", { stage: authStage, outcome: "started" });
+    await apiRequest("/api/member/login", { method: "POST", body: JSON.stringify({ idToken }) });
+    console.info("[member-auth]", { stage: authStage, outcome: "passed" });
+    authStage = "session-confirmation";
+    const sessionData = await apiRequest("/api/session");
+    if (sessionData.role !== "member") throw new Error("Member Login did not start a member-only session.");
+    console.info("[member-auth]", { stage: authStage, outcome: "passed" });
+    isAdmin = false;
+    isMember = sessionData.role === "member";
+    memberProfile = sessionData.member || null;
+    memberWeek = weekForDate(selectedCalendarDate) || 1;
+    resetSessionExpiry();
+    setRoleUI();
+    $("memberLoginDialog")?.close();
+    $("securityGate").hidden = true;
+    if (isMember && memberProfile) {
+      await loadGroupManagement();
+      const activeGroupId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || null;
+      if (activeGroupId) {
+        await loadGroupMembers(activeGroupId);
+        await loadSharedData();
+      } else {
+        state.members = [];
+        renderAll();
+      }
+      const requestedProfile = location.pathname.match(/^\/profile\/([\w-]{1,100})\/?$/);
+      if (requestedProfile) await openProfileRoute(requestedProfile[1]);
+      else showPage("overview");
+      if (!requestedProfile && /^\/learning-coach(?:\/.*)?\/?$/i.test(location.pathname)) showPage("coach");
+      $("securityGate").hidden = true;
+    }
+  } catch (error) {
+    console.warn("[member-auth]", { stage: authStage, outcome: "failed", code: error?.code || "request-error", status: Number.isInteger(error?.status) ? error.status : undefined });
+    if (window.memberFirebaseAuth) await window.memberFirebaseAuth.signOut().catch(() => {});
+    throw error;
+  }
+}
+
+async function executeMemberGoogleLoginFlow({ button = null, onError = null } = {}) {
+  let authStage = "firebase-popup-and-id-token";
+  if (button) button.textContent = "Connecting…";
+  try {
+    if (!window.memberFirebaseAuth || typeof window.memberFirebaseAuth.signIn !== "function") {
+      throw new Error("Google sign-in client is not initialized yet.");
+    }
+    const google = await window.memberFirebaseAuth.signIn();
+    await completeMemberSessionWithIdToken(google.idToken);
+  } catch (error) {
+    console.warn("[member-auth]", { stage: authStage, outcome: "failed", code: error?.code || "request-error", status: Number.isInteger(error?.status) ? error.status : undefined });
+    if (window.memberFirebaseAuth) await window.memberFirebaseAuth.signOut().catch(() => {});
+    if (typeof onError === "function") onError(error.message);
+  }
+}
+
+async function completeAdminCredentialLogin(email, password) {
+  const login = await apiRequest("/api/admin/login", { method: "POST", body: JSON.stringify({ email, password }) });
+  isAdmin = true;
+  isMember = false;
+  memberProfile = login.member || null;
+  resetSessionExpiry();
+  setRoleUI();
+  $("loginDialog")?.close();
+  try {
+    await loadSharedData();
+    $("securityGate").hidden = true;
+    if (/^\/learning-coach(?:\/.*)?\/?$/i.test(location.pathname)) showPage("coach");
+    showToast("Admin Mode is active.");
+  } catch (error) {
+    if (error.status === 404) {
+      localSnapshot = loadState();
+      state = localSnapshot;
+      currentWeek = weekForDate(selectedCalendarDate) || state.currentWeek || 1;
+      state.currentWeek = currentWeek;
+      ensureAllData();
+      renderAll();
+      setSecurityGate("Shared data is not initialized. Import this browser's existing data to preserve it.", true);
+    } else if (!isAdmin) {
+      lastSessionCheckFailed = false;
+      setSecurityGate("Your admin session expired. Sign in again to continue.", false, true);
+    } else {
+      lastSessionCheckFailed = true;
+      setSecurityGate(error.message, false, true);
+    }
+  }
+}
+
 function initializeSecurityControls() {
   const dialog = $("loginDialog");
   const formElement = $("loginForm");
   $("loginBtn").addEventListener("click", openAdminLoginDialog);
   bindGateLoginButton($("gateAdminLogin"));
   bindGateMemberLoginButton($("gateMemberLogin"));
+  bindGatePrimaryFormControls();
   $("cancelMemberLogin").addEventListener("click", () => $("memberLoginDialog").close());
   $("cancelMemberEmail").addEventListener("click", () => { memberEmailTarget = null; $("memberEmailDialog").close(); });
   $("memberEmailForm").addEventListener("submit", async event => {
@@ -3307,50 +4395,17 @@ function initializeSecurityControls() {
   });
   $("memberGoogleLogin").addEventListener("click", async () => {
     const submit = $("memberGoogleLogin");
-    let google;
-    let authStage = "firebase-popup-and-id-token";
     submit.disabled = true;
-    submit.textContent = "Connecting…";
     $("memberLoginError").textContent = "";
     try {
-      google = await window.memberFirebaseAuth.signIn();
-      authStage = "backend-verification-and-profile-registration";
-      console.info("[member-auth]", { stage: authStage, outcome: "started" });
-      await apiRequest("/api/member/login", { method: "POST", body: JSON.stringify({ idToken: google.idToken }) });
-      console.info("[member-auth]", { stage: authStage, outcome: "passed" });
-      authStage = "session-confirmation";
-      const sessionData = await apiRequest("/api/session");
-      if (sessionData.role !== "member") throw new Error("Member Login did not start a member-only session.");
-      console.info("[member-auth]", { stage: authStage, outcome: "passed" });
-      isAdmin = false;
-      isMember = sessionData.role === "member";
-      memberProfile = sessionData.member || null;
-      memberWeek = weekForDate(selectedCalendarDate) || 1;
-      resetSessionExpiry();
-      setRoleUI();
-      $("memberLoginDialog").close();
-      $("securityGate").hidden = true;
-      if (isMember && memberProfile) {
-        await loadGroupManagement();
-        const activeGroupId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || null;
-        if (activeGroupId) {
-          await loadGroupMembers(activeGroupId);
-          await loadSharedData();
-        } else {
-          state.members = [];
-          renderAll();
-        }
-        const requestedProfile = location.pathname.match(/^\/profile\/([\w-]{1,100})\/?$/);
-        if (requestedProfile) await openProfileRoute(requestedProfile[1]);
-        else showPage("overview");
-        $("securityGate").hidden = true;
-      }
-    } catch (error) {
-      console.warn("[member-auth]", { stage: authStage, outcome: "failed", code: error?.code || "request-error", status: Number.isInteger(error?.status) ? error.status : undefined });
-      if (window.memberFirebaseAuth) await window.memberFirebaseAuth.signOut().catch(() => {});
-      $("memberLoginError").textContent = error.message;
+      await executeMemberGoogleLoginFlow({
+        button: submit,
+        onError: msg => { $("memberLoginError").textContent = msg; }
+      });
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Continue with Google";
     }
-    finally { submit.disabled = false; submit.textContent = "Continue with Google"; }
   });
   $("memberLoginDialog").addEventListener("close", () => { $("memberLoginError").textContent = ""; });
   $("memberPreviousWeek").addEventListener("click", () => { if (memberWeek > 1) loadMemberProgress(memberWeek - 1).catch(error => showToast(error.message, "error")); });
@@ -3402,8 +4457,13 @@ $("adminPersonalProfileBtn").addEventListener("click", () => {
   });
   window.addEventListener("popstate", () => {
     const match = location.pathname.match(/^\/profile\/([\w-]{1,100})\/?$/);
-    if (match) openProfileRoute(match[1]);
-    else restoreDashboardRoute();
+    if (match) {
+      openProfileRoute(match[1]);
+    } else if (/^\/learning-coach(?:\/.*)?\/?$/i.test(location.pathname)) {
+      showPage("coach");
+    } else {
+      restoreDashboardRoute();
+    }
   });
   bindGateLoginButton($("gateAdminLogin"));
   $("cancelLogin").addEventListener("click", () => dialog.close());
@@ -3425,32 +4485,7 @@ $("adminPersonalProfileBtn").addEventListener("click", () => {
     submit.textContent = "Verifying…";
     $("loginError").textContent = "";
     try {
-      const login = await apiRequest("/api/admin/login", { method: "POST", body: JSON.stringify({ email: form.get("email"), password: form.get("password") }) });
-      isAdmin = true;
-      isMember = false;
-      memberProfile = login.member || null;
-      resetSessionExpiry();
-      setRoleUI();
-      $("loginDialog").close();
-      try {
-        await loadSharedData();
-        $("securityGate").hidden = true;
-        showToast("Admin Mode is active.");
-      } catch (error) {
-        if (error.status === 404) {
-          localSnapshot = loadState();
-          state = localSnapshot;
-          currentWeek = weekForDate(selectedCalendarDate) || state.currentWeek || 1;
-          state.currentWeek = currentWeek;
-          ensureAllData();
-          renderAll();
-          setSecurityGate("Shared data is not initialized. Import this browser's existing data to preserve it.", true);
-        } else if (!isAdmin) {
-          setSecurityGate("Your admin session expired. Sign in again to continue.", false, true);
-        } else {
-          setSecurityGate(error.message);
-        }
-      }
+      await completeAdminCredentialLogin(form.get("email"), form.get("password"));
     } catch (error) { $("loginError").textContent = error.message; }
     finally { submit.disabled = false; submit.textContent = "Login & Continue"; }
   });
@@ -3479,28 +4514,19 @@ async function logoutCurrentSession() {
   } catch (error) { showToast(error.message, "error"); }
 }
 
-async function initializeApp() {
-  // Bind this view independently of the broader security-control setup so a
-  // member's navigation does not depend on unrelated login controls binding.
-  initializeMemberDashboardNavigation();
-  initializeDailyWorkspace();
-  initializeGroupManagement();
-  // Do not inherit a restored scroll offset when the dashboard first opens.
-  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-  $("securityGate").hidden = false;
-  window.scrollTo(0, 0);
-  const initialWeek = weekForDate(selectedCalendarDate);
-  if (initialWeek) { currentWeek = initialWeek; state.currentWeek = initialWeek; }
-  initializePhaseTracker();
-  initializeLeetCodeActivityControls();
-  initializeSecurityControls();
-  initArenaControls();
+async function verifySecureSession() {
+  const gate = $("securityGate");
+  if (gate && !isAdmin && !isMember) {
+    const gateStrong = gate.querySelector("strong");
+    if (gateStrong) gateStrong.textContent = "Checking your secure session…";
+  }
   const profileRoute = location.pathname.match(/^\/profile\/([\w-]{1,100})\/?$/);
+  const coachRoute = /^\/learning-coach(?:\/.*)?\/?$/i.test(location.pathname);
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 6000) : null;
   try {
-    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 6000) : null;
     const session = await apiRequest("/api/session", controller ? { signal: controller.signal } : {});
-    if (timeoutId) clearTimeout(timeoutId);
+    lastSessionCheckFailed = false;
     isAdmin = session.role === "admin";
     isMember = session.role === "member";
     memberProfile = session.member || null;
@@ -3510,6 +4536,7 @@ async function initializeApp() {
       await loadSharedData();
       $("securityGate").hidden = true;
       if (profileRoute) await openProfileRoute(profileRoute[1]);
+      else if (coachRoute) showPage("coach");
     } catch (error) {
       if (error.status === 404) {
         localSnapshot = loadState();
@@ -3520,6 +4547,7 @@ async function initializeApp() {
         renderAll();
         setSecurityGate("Shared data is not initialized. Import this browser’s existing data to preserve it, or use the admin import endpoint.", true, true);
       } else {
+        lastSessionCheckFailed = true;
         setSecurityGate(error.message, false, true);
       }
     } else if (isMember) {
@@ -3534,15 +4562,47 @@ async function initializeApp() {
         renderAll();
       }
       if (profileRoute) await openProfileRoute(profileRoute[1]);
+      else if (coachRoute) showPage("coach");
       else showPage("overview");
     } else {
       state = { members: [], weeks: {}, currentWeek };
       setSecurityGate("Choose an account type to sign in.", false, true);
     }
   } catch (error) {
-    setSecurityGate("Session verification timed out or secure server is unavailable. You can sign in below.", false, true);
+    lastSessionCheckFailed = true;
+    if (error?.status === 401) {
+      setSecurityGate("Your secure session expired. Sign in again to continue.", false, true);
+    } else {
+      setSecurityGate("Session verification timed out or secure server is unavailable. You can sign in below.", false, true);
+    }
     console.error("Dashboard security initialization failed:", error.message);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
+}
+
+async function initializeApp() {
+  // Bind gate buttons immediately so Admin/Member login remain responsive even while setup or /api/session is running.
+  bindGateLoginButton($("gateAdminLogin"));
+  bindGateMemberLoginButton($("gateMemberLogin"));
+  // Bind this view independently of the broader security-control setup so a
+  // member's navigation does not depend on unrelated login controls binding.
+  initializeMemberDashboardNavigation();
+  initializeDailyWorkspace();
+  initializeGroupManagement();
+  document.body?.classList?.toggle("is-overview-active", activePage === "overview");
+  initOverviewHero3D();
+  // Do not inherit a restored scroll offset when the dashboard first opens.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  $("securityGate").hidden = false;
+  window.scrollTo(0, 0);
+  const initialWeek = weekForDate(selectedCalendarDate);
+  if (initialWeek) { currentWeek = initialWeek; state.currentWeek = initialWeek; }
+  initializePhaseTracker();
+  initializeLeetCodeActivityControls();
+  initializeSecurityControls();
+  initArenaControls();
+  await verifySecureSession();
 }
 
 /* ==========================================================================
@@ -5754,6 +6814,211 @@ let currentMentorMode = "explain";
 let currentMentorBuggyState = false;
 let currentMentorPreviousView = "profile";
 let currentMentorHintIndex = 0;
+let currentMentorHintRevealed = 1;
+let mentorAnalysisState = "not_analysed";
+let mentorLastAnalyzedSignature = null;
+let lastMentorExecutionResult = null;
+let currentMentorAnalysisResult = null;
+let mentorSearchTimer = null;
+
+function normalizeMentorLanguage(lang) {
+  const lk = String(lang || "").toLowerCase().trim();
+  if (lk === "java") return "java";
+  if (lk === "cpp" || lk === "c++" || lk === "cc") return "cpp";
+  if (lk === "python" || lk === "python3" || lk === "py") return "python3";
+  return "python3";
+}
+
+function computeMentorWorkspaceHash() {
+  const code = $("mentorCodeInput")?.value || "";
+  const lang = $("mentorLangSelect")?.value || "python3";
+  const title = $("mentorProblemTitleInput")?.value?.trim() || currentMentorProblem?.title || "";
+  const slug = currentMentorProblem?.slug || "";
+  const url = $("mentorProblemUrlInput")?.value?.trim() || currentMentorProblem?.url || "";
+  const desc = $("mentorProblemDescInput")?.value?.trim() || currentMentorProblem?.description || "";
+  const verdict = $("mentorVerdictSelect")?.value || "";
+  const customInput = $("mentorCustomInput")?.value || "";
+  const customExpected = $("mentorCustomExpected")?.value || "";
+  const payload = JSON.stringify([code, lang, title, slug, url, desc, verdict, customInput, customExpected]);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < payload.length; i++) {
+    const ch = payload.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193);
+    h2 = Math.imul(h2 ^ ch, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}_${payload.length}`;
+}
+
+function setMentorAnalysisState(nextState) {
+  mentorAnalysisState = nextState;
+  const badge = $("mentorAnalysisStateBadge");
+  const outdatedBanner = $("mentorOutdatedBanner");
+  const labels = {
+    not_analysed: "Not Analysed",
+    analysing: "Analysing…",
+    analysed: "Analysed",
+    failed: "Analysis Failed",
+    outdated: "Outdated"
+  };
+  const clsMap = {
+    not_analysed: "state-not-analysed",
+    analysing: "state-analysing",
+    analysed: "state-analysed",
+    failed: "state-failed",
+    outdated: "state-outdated"
+  };
+  if (badge) {
+    badge.textContent = labels[nextState] || "Not Analysed";
+    badge.className = `badge-analysis-state ${clsMap[nextState] || "state-not-analysed"}`;
+  }
+  if (outdatedBanner) {
+    outdatedBanner.hidden = nextState !== "outdated";
+  }
+}
+
+function resetMentorExecutionUI() {
+  lastMentorExecutionResult = null;
+  const studentResult = $("mentorStudentExecResult");
+  if (studentResult) {
+    studentResult.hidden = true;
+    studentResult.innerHTML = "";
+  }
+  const statusBadge = $("mentorStatusBadge");
+  if (statusBadge && !currentMentorProblem?.verdictImported) {
+    const verdictSel = $("mentorVerdictSelect")?.value;
+    if (verdictSel) {
+      statusBadge.textContent = verdictSel;
+      statusBadge.className = `badge-status ${verdictSel === "Accepted" ? "status-accepted" : "status-attempted"}`;
+    } else {
+      statusBadge.textContent = "Not Run";
+      statusBadge.className = "badge-status status-unverified";
+    }
+  }
+  const compStudentTests = $("mentorCompTestsStudent");
+  const compStudentTime = $("mentorCompRuntimeStudent");
+  const compStudentStatus = $("mentorCompStatusStudent");
+  if (compStudentTests) compStudentTests.innerHTML = '<span class="badge-tag badge-exec-grey">Not Run</span>';
+  if (compStudentTime) compStudentTime.textContent = "—";
+  if (compStudentStatus) compStudentStatus.textContent = "—";
+}
+
+function handleMentorWorkspaceMutation(options = {}) {
+  const code = $("mentorCodeInput")?.value?.trim() || "";
+  if (options.clearExecution !== false) {
+    resetMentorExecutionUI();
+  }
+  if (!code) {
+    mentorLastAnalyzedSignature = null;
+    currentMentorAnalysisResult = null;
+    setMentorAnalysisState("not_analysed");
+    const data = getEducationalDataFor(currentMentorProblem?.slug, currentMentorProblem?.title);
+    renderNormalModeAnalysis(data, false, null);
+    return;
+  }
+  if (mentorLastAnalyzedSignature && computeMentorWorkspaceHash() !== mentorLastAnalyzedSignature) {
+    setMentorAnalysisState("outdated");
+  }
+}
+
+async function loadMentorReviewHistory() {
+  const container = $("mentorHistoryList");
+  const countBadge = $("mentorHistoryCountBadge");
+  if (!container) return;
+  try {
+    const res = await apiRequest("/api/ai-code-mentor/reviews?limit=8");
+    const reviews = Array.isArray(res?.reviews) ? res.reviews : [];
+    if (countBadge) {
+      countBadge.textContent = String(reviews.length);
+      countBadge.hidden = reviews.length === 0;
+    }
+    if (!reviews.length) {
+      container.innerHTML = '<p class="mentor-history-empty">No saved AI Mentor reviews yet. Run a review above to save it here.</p>';
+      return;
+    }
+    container.innerHTML = reviews.map((rev, idx) => {
+      const title = rev.problemTitle || "General Code Review";
+      const lang = formatLang(rev.language || "python3");
+      const verdict = rev.verdict || "Unspecified";
+      const time = rev.analysis?.studentComplexity?.timeComplexity || rev.analysis?.optimalComplexity?.timeComplexity || "—";
+      const dateStr = rev.createdAt ? new Date(rev.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+      return `
+        <div class="mentor-history-item" data-review-idx="${idx}">
+          <div class="mentor-history-item-main">
+            <strong>${escapeHTML(title)}</strong>
+            <span class="mentor-history-meta">${escapeHTML(lang)} &middot; ${escapeHTML(verdict)} &middot; Time ${escapeHTML(time)} ${dateStr ? `&middot; ${escapeHTML(dateStr)}` : ""}</span>
+          </div>
+          <button type="button" class="btn btn-light btn-sm mentor-history-load-btn" data-review-id="${escapeHTML(rev.id || rev._id || "")}">Load</button>
+        </div>
+      `;
+    }).join("");
+
+    window._mentorLoadedHistory = reviews;
+    container.querySelectorAll(".mentor-history-load-btn").forEach((btn, idx) => {
+      btn.addEventListener("click", async () => {
+        const summaryItem = reviews[idx];
+        const revId = btn.dataset.reviewId || summaryItem?.id || summaryItem?._id;
+        let fullRev = summaryItem;
+        if (revId) {
+          try {
+            const detail = await apiRequest(`/api/ai-code-mentor/reviews/${encodeURIComponent(revId)}`);
+            if (detail?.review) fullRev = detail.review;
+          } catch {}
+        }
+        if (!fullRev) return;
+
+        currentMentorProblem = {
+          ...(currentMentorProblem || {}),
+          isStandalone: !fullRev.problemSlug,
+          slug: fullRev.problemSlug || null,
+          title: fullRev.problemTitle || "General Code Review",
+          number: fullRev.problemNumber || null,
+          url: fullRev.problemUrl || null,
+          language: normalizeMentorLanguage(fullRev.language),
+          status: fullRev.verdict || ""
+        };
+        if ($("mentorProblemTitleInput")) $("mentorProblemTitleInput").value = fullRev.problemTitle || "";
+        if ($("mentorProblemUrlInput")) $("mentorProblemUrlInput").value = fullRev.problemUrl || "";
+        if ($("mentorVerdictSelect")) $("mentorVerdictSelect").value = fullRev.verdict || "";
+        if ($("mentorLangSelect")) $("mentorLangSelect").value = normalizeMentorLanguage(fullRev.language);
+        if ($("mentorLangBadge")) $("mentorLangBadge").textContent = formatLang(normalizeMentorLanguage(fullRev.language));
+        if ($("mentorProblemTitle")) $("mentorProblemTitle").textContent = fullRev.problemTitle || "AI Code Mentor";
+        if ($("mentorBreadcrumbTitle")) $("mentorBreadcrumbTitle").textContent = fullRev.problemTitle || "Saved Review";
+        if (fullRev.retainedSource && fullRev.sourceCode && $("mentorCodeInput")) {
+          $("mentorCodeInput").value = fullRev.sourceCode;
+          updateMentorLineNumbers();
+        }
+        resetMentorExecutionUI();
+        currentMentorAnalysisResult = fullRev.analysis || null;
+        const data = getEducationalDataFor(fullRev.problemSlug, fullRev.problemTitle);
+        updateMentorContextStatusUI(data);
+        renderNormalModeAnalysis(data, fullRev.verdict !== "Accepted" && Boolean(fullRev.analysis?.mistakeDiagnosis?.hasMistake), {
+          ...(fullRev.analysis || {}),
+          provider: fullRev.provider || fullRev.analysis?.provider,
+          model: fullRev.model || fullRev.analysis?.model,
+          fallbackNotice: fullRev.fallbackNotice
+        });
+        if (fullRev.retainedSource && fullRev.sourceCode) {
+          mentorLastAnalyzedSignature = computeMentorWorkspaceHash();
+          setMentorAnalysisState("analysed");
+        } else {
+          mentorLastAnalyzedSignature = null;
+          setMentorAnalysisState($("mentorCodeInput")?.value?.trim() ? "outdated" : "analysed");
+        }
+        const historyPanel = $("mentorHistoryPanel");
+        const toggleHistoryBtn = $("mentorToggleHistoryBtn");
+        if (historyPanel) historyPanel.hidden = true;
+        if (toggleHistoryBtn) {
+          toggleHistoryBtn.setAttribute("aria-expanded", "false");
+          toggleHistoryBtn.classList.remove("active");
+        }
+        showToast(`Loaded saved review for ${fullRev.problemTitle || "your code"}.`, "success");
+      });
+    });
+  } catch (err) {
+    container.innerHTML = '<p class="mentor-history-empty">Review history will appear here once signed in.</p>';
+  }
+}
 
 let animaticState = {
   currentStep: 0,
@@ -5779,7 +7044,15 @@ function updateMentorLineNumbers() {
 }
 
 function renderNormalModeAnalysis(data, isBuggy, analysisResult = null) {
-  const status = currentMentorProblem?.status || (isBuggy ? "Wrong Answer" : "Accepted");
+  const emptyReviewEl = $("mentorEmptyReviewState");
+  const reviewContentEl = $("mentorReviewContent");
+  const overallGridEl = $("mentorOverallGrid");
+  const mistakesBodyEl = $("mentorMistakesBody");
+  const tleBodyEl = $("mentorTleBody");
+  const tleSourceTagEl = $("mentorTleSourceTag");
+  const improvementsBodyEl = $("mentorImprovementsBody");
+
+  const codeVal = $("mentorCodeInput")?.value?.trim() || "";
   const timeComplexityEl = $("mentorTimeComplexity");
   const spaceComplexityEl = $("mentorSpaceComplexity");
   const timeExplainEl = $("mentorTimeExplain");
@@ -5787,6 +7060,7 @@ function renderNormalModeAnalysis(data, isBuggy, analysisResult = null) {
   const optimalCodeEl = $("mentorOptimalCode");
   const optimalTitleEl = $("mentorOptimalTitle");
   const takeawaysListEl = $("mentorTakeawaysList");
+  const takeawaysCardEl = $("mentorTakeawaysCard");
   const mistakeAlertEl = $("mentorMistakeAlert");
   const mistakeTitleEl = $("mentorMistakeTitle");
   const mistakeDetailEl = $("mentorMistakeDetail");
@@ -5802,32 +7076,38 @@ function renderNormalModeAnalysis(data, isBuggy, analysisResult = null) {
   const configNoticeEl = $("mentorAiConfigNotice");
   const configTextEl = $("mentorAiConfigText");
 
-  const selectedLang = $("mentorLangSelect")?.value || "python3";
+  const selectedLang = normalizeMentorLanguage($("mentorLangSelect")?.value || "python3");
   const langName = formatLang(selectedLang);
+  const customTitle = $("mentorProblemTitleInput")?.value?.trim() || "";
+  const customDesc = $("mentorProblemDescInput")?.value?.trim() || "";
+  const hasProblemContext = Boolean(
+    data?.hasLocalSolution ||
+    currentMentorProblem?.isCanonical ||
+    (!currentMentorProblem?.isStandalone && currentMentorProblem?.slug) ||
+    (customDesc && customDesc.length > 15) ||
+    (customTitle && customTitle !== "Custom Code Review" && customTitle !== "AI Code Mentor")
+  );
 
-  // Update Provider Badge
+  // Update Provider Badge honestly
   if (providerBadgeEl) {
     if (analysisResult) {
       const p = String(analysisResult.provider || "gemini").toLowerCase();
       if (p === "gemini") {
-        providerBadgeEl.textContent = "Provider: Gemini AI Mentor";
+        providerBadgeEl.textContent = "Gemini AI Teacher";
         providerBadgeEl.className = "badge-provider provider-gemini";
       } else if (p === "openai") {
-        providerBadgeEl.textContent = "Provider: OpenAI Live AI Mentor";
+        providerBadgeEl.textContent = "OpenAI Mentor";
         providerBadgeEl.className = "badge-provider provider-openai";
       } else {
-        providerBadgeEl.textContent = "Provider: Local Educational Knowledge Engine";
+        providerBadgeEl.textContent = "Local Knowledge Engine";
         providerBadgeEl.className = "badge-provider provider-local";
       }
     } else if (window._aiMentorConfigured || window._aiMentorProvider === "gemini") {
-      providerBadgeEl.textContent = "Provider: Gemini AI Mentor (Configured)";
+      providerBadgeEl.textContent = "Gemini AI Teacher";
       providerBadgeEl.className = "badge-provider provider-gemini";
-    } else if (data.hasLocalSolution !== false) {
-      providerBadgeEl.textContent = "Provider: Local Educational Knowledge Engine";
-      providerBadgeEl.className = "badge-provider provider-local";
     } else {
-      providerBadgeEl.textContent = "Provider: Local Engine (Unverified Problem)";
-      providerBadgeEl.className = "badge-provider provider-unverified";
+      providerBadgeEl.textContent = "Local Knowledge Engine";
+      providerBadgeEl.className = "badge-provider provider-local";
     }
   }
 
@@ -5841,107 +7121,75 @@ function renderNormalModeAnalysis(data, isBuggy, analysisResult = null) {
           ? `<strong>Local Fallback Active:</strong> ${escapeHTML(analysisResult.fallbackNotice)}`
           : "Primary AI provider is temporarily unavailable. Running in Local Educational Knowledge Engine mode.";
       }
-    } else if (analysisResult && (analysisResult.provider === "gemini" || analysisResult.provider === "openai")) {
-      configNoticeEl.hidden = true;
-    } else if (window._aiMentorConfigured) {
-      configNoticeEl.hidden = true;
-    } else if (!analysisResult) {
+    } else {
       configNoticeEl.hidden = true;
     }
   }
 
-  // Complexity Values (Module 4 - Grounded, never blank dashes)
-  const studentTime = analysisResult?.studentComplexity?.timeComplexity || analysisResult?.optimalComplexity?.timeComplexity;
-  const derivedTime = studentTime || (data.hasLocalSolution !== false ? (data.timeComplexity || data.optimalTime || "O(n)") : "O(n)");
-  const studentSpace = analysisResult?.studentComplexity?.spaceComplexity || analysisResult?.optimalComplexity?.spaceComplexity;
-  const derivedSpace = studentSpace || (data.hasLocalSolution !== false ? (data.spaceComplexity || data.optimalSpace || "O(1)") : "O(1)");
-  const derivedAux = analysisResult?.optimalComplexity?.auxiliarySpace || (data.hasLocalSolution !== false ? (data.auxiliarySpace || "O(1)") : "O(1)");
-  const derivedTotal = analysisResult?.optimalComplexity?.totalSpace || (data.hasLocalSolution !== false ? (data.totalSpace || derivedTime) : derivedTime);
-
-  if (timeComplexityEl) timeComplexityEl.textContent = derivedTime;
-  if (spaceComplexityEl) spaceComplexityEl.textContent = derivedSpace;
-  const auxEl = $("mentorAuxiliarySpace");
-  const totalEl = $("mentorTotalSpace");
-  if (auxEl) auxEl.textContent = derivedAux;
-  if (totalEl) totalEl.textContent = derivedTotal;
-
-  if (timeExplainEl) timeExplainEl.textContent = analysisResult?.complexityAnalysis?.timeDerivation || analysisResult?.studentComplexity?.explanation || analysisResult?.optimalComplexity?.timeExplanation || analysisResult?.optimalComplexity?.explanation || data.timeExplain || "Optimal algorithmic traversal";
-  if (spaceExplainEl) spaceExplainEl.textContent = analysisResult?.complexityAnalysis?.spaceDerivation || analysisResult?.studentComplexity?.spaceExplanation || analysisResult?.optimalComplexity?.spaceExplanation || data.spaceExplain || "Auxiliary memory footprint";
-  const auxExplainEl = $("mentorAuxiliaryExplain");
-  const totalExplainEl = $("mentorTotalExplain");
-  if (auxExplainEl) auxExplainEl.textContent = analysisResult?.optimalComplexity?.auxiliaryExplanation || "Memory allocated beyond input parameters";
-  if (totalExplainEl) totalExplainEl.textContent = analysisResult?.optimalComplexity?.totalExplanation || "Combined memory footprint of input array and auxiliary tables";
-
-  // Problem Understanding Card (Module 4)
+  // Problem Understanding Card (Problem Specs Tab - honest, zero invented constraints)
   const whatItAsksEl = $("mentorProblemWhatItAsks");
   const inputOutputEl = $("mentorProblemInputOutput");
   const constraintsEl = $("mentorProblemConstraints");
   const keyObsEl = $("mentorProblemKeyObservation");
 
   if (whatItAsksEl) {
-    whatItAsksEl.textContent = analysisResult?.problemUnderstanding?.whatItAsks || data.whatItAsks || data.description || "Determine optimal algorithmic transformation.";
+    whatItAsksEl.textContent = analysisResult?.problemUnderstanding?.whatItAsks
+      || (data?.hasLocalSolution ? (data.whatItAsks || data.description) : "")
+      || customDesc
+      || currentMentorProblem?.description
+      || (hasProblemContext ? `Reviewing ${customTitle || currentMentorProblem?.title || "selected problem"}.` : "General Code Review mode — no specific problem selected.");
   }
   if (inputOutputEl) {
-    inputOutputEl.textContent = analysisResult?.problemUnderstanding?.inputOutput || data.inputOutput || "Standard LeetCode input array and target constraints.";
+    inputOutputEl.textContent = analysisResult?.problemUnderstanding?.inputOutput
+      || (data?.hasLocalSolution ? data.inputOutput : "")
+      || "Provide problem examples or use Custom Input below to test stdin/arguments.";
   }
   if (constraintsEl) {
-    constraintsEl.textContent = analysisResult?.problemUnderstanding?.constraints || data.constraints || "1 <= N <= 10^5, fits in standard 32/64-bit integer limits.";
+    constraintsEl.textContent = analysisResult?.problemUnderstanding?.constraints
+      || (data?.hasLocalSolution ? data.constraints : "")
+      || currentMentorProblem?.constraints
+      || "No problem constraints specified yet.";
   }
   if (keyObsEl) {
-    keyObsEl.textContent = analysisResult?.problemUnderstanding?.keyObservation || (Array.isArray(analysisResult?.coreObservations) && analysisResult.coreObservations[0]) || data.keyObservation || (Array.isArray(data.coreObservations) && data.coreObservations[0]) || "Invariants allow reducing search space or trading memory for linear speed.";
+    keyObsEl.textContent = analysisResult?.problemUnderstanding?.keyObservation
+      || (Array.isArray(analysisResult?.coreObservations) && analysisResult.coreObservations[0])
+      || (data?.hasLocalSolution ? (data.keyObservation || (Array.isArray(data.coreObservations) && data.coreObservations[0])) : "")
+      || "Run Review with AI Mentor after writing your solution to uncover key algorithmic observations.";
   }
 
-  // Problem Description Context
   const contextDescEl = $("mentorProblemDescription");
   if (contextDescEl) {
-    if (analysisResult?.problemDescription) {
-      contextDescEl.textContent = analysisResult.problemDescription;
-    } else if (data.description) {
-      contextDescEl.textContent = data.description;
+    contextDescEl.textContent = analysisResult?.problemDescription || customDesc || currentMentorProblem?.description || (data?.hasLocalSolution ? data.description : "");
+  }
+
+  // Edge Cases Table
+  const edgeCasesTbody = $("mentorEdgeCasesTableBody");
+  if (edgeCasesTbody) {
+    const cases = (Array.isArray(analysisResult?.edgeCases) && analysisResult.edgeCases.length)
+      ? analysisResult.edgeCases
+      : (data?.hasLocalSolution && Array.isArray(data.edgeCases) && data.edgeCases.length ? data.edgeCases : null);
+    if (cases) {
+      edgeCasesTbody.innerHTML = cases.map(c => `
+        <tr>
+          <td><strong>${escapeHTML(c.caseName || c.title || "Edge Case")}</strong></td>
+          <td><code>${escapeHTML(c.input || "—")}</code></td>
+          <td><code>${escapeHTML(c.expected || "Valid")}</code></td>
+          <td>${escapeHTML(c.explanation || c.handledBy || "Maintains algorithmic invariants.")}</td>
+        </tr>
+      `).join("");
+    } else {
+      edgeCasesTbody.innerHTML = '<tr><td colspan="4">Select a problem or click Review with AI Mentor to inspect boundary cases.</td></tr>';
     }
   }
 
-  // Multi-Tier Solutions (Module 4) - Optimal Solution Rendering
+  // Solutions Tab (Only show Brute Force + Optimal when problem context / analysis exists — never fabricate)
   const solOpt = analysisResult?.solutions?.optimal;
   const solBf = analysisResult?.solutions?.bruteForce;
   const solImp = analysisResult?.solutions?.improved;
-
-  if (optimalCodeEl) {
-    if (solOpt?.code) {
-      optimalCodeEl.textContent = solOpt.code;
-    } else if (analysisResult?.optimalCode) {
-      optimalCodeEl.textContent = analysisResult.optimalCode;
-    } else if (data.hasLocalSolution === false) {
-      optimalCodeEl.textContent = data.unavailableReason || "Generating optimal solution with Gemini AI Mentor...";
-    } else {
-      const code = data.acceptedCodeByLang?.[selectedLang] || data.optimalCode || data.acceptedCode;
-      optimalCodeEl.textContent = code;
-    }
-  }
-  if (optimalTitleEl) {
-    if (solOpt?.title) {
-      optimalTitleEl.textContent = `${solOpt.title} (${langName})`;
-    } else if (analysisResult?.optimalApproach?.title) {
-      optimalTitleEl.textContent = `${analysisResult.optimalApproach.title} (${langName})`;
-    } else if (data.hasLocalSolution === false && !analysisResult?.optimalCode) {
-      optimalTitleEl.textContent = `Optimal Solution (Generating via Gemini...)`;
-    } else {
-      optimalTitleEl.textContent = `${data.optimalTitle || "Optimal Solution"} (${langName})`;
-    }
-  }
   const optTechBadge = $("mentorOptimalTechniqueBadge");
   const optTimeBadge = $("mentorOptimalTimeBadge");
   const optSpaceBadge = $("mentorOptimalSpaceBadge");
   const optInvariantsEl = $("mentorOptimalInvariants");
-  if (optTechBadge) optTechBadge.textContent = solOpt?.approach || solOpt?.technique || "Two Pointers";
-  if (optTimeBadge) optTimeBadge.textContent = `${solOpt?.timeComplexity || analysisResult?.optimalComplexity?.timeComplexity || data.optimalTime || "O(n)"} Time`;
-  if (optSpaceBadge) optSpaceBadge.textContent = `${solOpt?.auxiliarySpace || solOpt?.spaceComplexity || analysisResult?.optimalComplexity?.auxiliarySpace || data.optimalSpace || "O(1)"} Aux Space`;
-  if (optInvariantsEl) {
-    const invText = solOpt?.correctnessProof || solOpt?.whyItWorks || solOpt?.keyInvariants || analysisResult?.optimalApproach?.whyItWorks || "Loop invariant guarantees problem properties are preserved across iterations.";
-    optInvariantsEl.textContent = `Correctness Invariant: ${invText}`;
-  }
-
-  // Brute Force Baseline Card (Module 4)
   const bfTitleEl = $("mentorBruteForceTitle");
   const bfAlgoEl = $("mentorBruteForceAlgorithm");
   const bfCodeEl = $("mentorBruteForceCode");
@@ -5949,28 +7197,6 @@ function renderNormalModeAnalysis(data, isBuggy, analysisResult = null) {
   const bfSpaceBadge = $("mentorBruteForceSpaceBadge");
   const bfTechBadge = $("mentorBruteForceTechniqueBadge");
   const bfLimitationsEl = $("mentorBruteForceLimitations");
-
-  if (bfTitleEl) {
-    bfTitleEl.textContent = solBf?.title || analysisResult?.bruteForce?.title
-      ? `Brute Force Baseline (${solBf?.title || analysisResult.bruteForce.title})`
-      : (data.bruteForceTitle ? `Brute Force Baseline (${data.bruteForceTitle})` : "Brute Force Baseline (Exhaustive Search)");
-  }
-  if (bfTechBadge) bfTechBadge.textContent = solBf?.approach || solBf?.technique || "Exhaustive";
-  if (bfAlgoEl) {
-    bfAlgoEl.textContent = solBf?.algorithm || solBf?.intuition || analysisResult?.bruteForce?.algorithm || analysisResult?.bruteForce?.explanation || data.bruteForceExplain || "Exhaustively checks every possibility with nested iterations, leading to high computational overhead.";
-  }
-  if (bfCodeEl) {
-    const bfCode = solBf?.code || analysisResult?.bruteForce?.code || data.bruteForceCodeByLang?.[selectedLang] || data.bruteForceCode || data.buggyCodeByLang?.[selectedLang] || data.buggyCode || "// Brute force baseline simulation";
-    bfCodeEl.textContent = bfCode;
-  }
-  if (bfTimeBadge) bfTimeBadge.textContent = `${solBf?.timeComplexity || analysisResult?.bruteForce?.timeComplexity || data.bruteForceTime || "O(n²)"} Time`;
-  if (bfSpaceBadge) bfSpaceBadge.textContent = `${solBf?.spaceComplexity || solBf?.auxiliarySpace || analysisResult?.bruteForce?.spaceComplexity || data.bruteForceSpace || "O(1)"} Space`;
-  if (bfLimitationsEl) {
-    const limText = solBf?.limitations || solBf?.constraintBreakdown || solBf?.tradeOffs || "Exceeds runtime budget on large constraint boundaries (N >= 10^5).";
-    bfLimitationsEl.textContent = `Limitations & Bottlenecks: ${limText}`;
-  }
-
-  // Improved / Intermediate Approach Card (Module 4)
   const impTitleEl = $("mentorImprovedTitle");
   const impAlgoEl = $("mentorImprovedAlgorithm");
   const impCodeEl = $("mentorImprovedCode");
@@ -5982,463 +7208,474 @@ function renderNormalModeAnalysis(data, isBuggy, analysisResult = null) {
   const impTimeBadge = $("mentorImprovedTimeBadge");
   const impSpaceBadge = $("mentorImprovedSpaceBadge");
 
-  if (impTitleEl) {
-    impTitleEl.textContent = solImp?.title || (data.improvedTitle ? `Improved Approach (${data.improvedTitle})` : "Improved / Intermediate Approach");
+  const hasOptCode = Boolean(solOpt?.code || analysisResult?.optimalCode || (data?.hasLocalSolution && (data.acceptedCodeByLang?.[selectedLang] || data.optimalCode || data.acceptedCode)));
+  const hasBfCode = Boolean(solBf?.code || analysisResult?.bruteForce?.code || (data?.hasLocalSolution && (data.bruteForceCodeByLang?.[selectedLang] || data.bruteForceCode)));
+
+  if (optimalTitleEl) {
+    if (solOpt?.title) optimalTitleEl.textContent = `${solOpt.title} (${langName})`;
+    else if (analysisResult?.optimalApproach?.title) optimalTitleEl.textContent = `${analysisResult.optimalApproach.title} (${langName})`;
+    else if (data?.hasLocalSolution) optimalTitleEl.textContent = `${data.optimalTitle || "Optimal Solution"} (${langName})`;
+    else optimalTitleEl.textContent = `Optimal Solution (${langName})`;
   }
-  if (impTechBadge) impTechBadge.textContent = solImp?.approach || solImp?.technique || "Intermediate";
-  if (impTimeBadge) impTimeBadge.textContent = `${solImp?.timeComplexity || "O(n log n)"} Time`;
-  if (impSpaceBadge) impSpaceBadge.textContent = `${solImp?.spaceComplexity || solImp?.auxiliarySpace || "O(n)"} Space`;
-  if (impAlgoEl) {
-    impAlgoEl.textContent = solImp?.algorithm || solImp?.intuition || "Intermediate algorithmic enhancement addressing brute force bottlenecks.";
+  if (optimalCodeEl) {
+    if (solOpt?.code) optimalCodeEl.textContent = solOpt.code;
+    else if (analysisResult?.optimalCode) optimalCodeEl.textContent = analysisResult.optimalCode;
+    else if (data?.hasLocalSolution) optimalCodeEl.textContent = data.acceptedCodeByLang?.[selectedLang] || data.optimalCode || data.acceptedCode || "// Reference solution unavailable in this language.";
+    else optimalCodeEl.textContent = hasProblemContext
+      ? "// Click 'Review with AI Mentor' to generate a tailored Optimal Solution for this problem."
+      : "// General Code Review mode: attach a LeetCode problem or paste problem specifications to generate Brute Force & Optimal problem solutions.";
+  }
+  if (optTechBadge) optTechBadge.textContent = solOpt?.approach || solOpt?.technique || analysisResult?.technique || (data?.hasLocalSolution ? data.algorithmPattern?.pattern : null) || "Approach";
+  if (optTimeBadge) optTimeBadge.textContent = `${solOpt?.timeComplexity || analysisResult?.optimalComplexity?.timeComplexity || (data?.hasLocalSolution ? data.optimalTime : "—")} Time`;
+  if (optSpaceBadge) optSpaceBadge.textContent = `${solOpt?.auxiliarySpace || solOpt?.spaceComplexity || analysisResult?.optimalComplexity?.auxiliarySpace || (data?.hasLocalSolution ? data.optimalSpace : "—")} Aux Space`;
+  if (optInvariantsEl) {
+    const invText = solOpt?.correctnessProof || solOpt?.whyItWorks || solOpt?.keyInvariants || analysisResult?.optimalApproach?.whyItWorks || (hasOptCode ? "Preserves core problem invariants efficiently." : "");
+    optInvariantsEl.textContent = invText ? `Key Insight: ${invText}` : "";
   }
 
-  const isImpUnavailable = Boolean(solImp?.unavailableReason || (!solImp?.code && solImp?.available === false));
-  if (isImpUnavailable) {
-    if (impUnavailableEl) impUnavailableEl.hidden = false;
-    if (impUnavailableReasonEl) {
-      impUnavailableReasonEl.textContent = solImp?.unavailableReason || "No intermediate approach between brute force baseline and optimal exists for this problem structure.";
-    }
-    if (impCodeWrapEl) impCodeWrapEl.hidden = true;
-  } else {
-    if (impUnavailableEl) impUnavailableEl.hidden = true;
-    if (impCodeWrapEl) impCodeWrapEl.hidden = false;
-    if (impCodeEl) {
-      impCodeEl.textContent = solImp?.code || "// Intermediate solution code unavailable in selected language";
-    }
+  if (bfTitleEl) {
+    bfTitleEl.textContent = (solBf?.title || analysisResult?.bruteForce?.title)
+      ? `Brute Force (${solBf?.title || analysisResult.bruteForce.title})`
+      : (data?.hasLocalSolution && data.bruteForceTitle ? `Brute Force (${data.bruteForceTitle})` : "Brute Force Approach");
   }
-  if (impTradeoffEl) {
-    const tradeoffText = solImp?.bottleneckRemoved
-      ? `Bottleneck Removed: ${solImp.bottleneckRemoved}. ${solImp.tradeOffs || ""}`
-      : (solImp?.tradeOffs || "");
-    impTradeoffEl.textContent = tradeoffText;
+  if (bfTechBadge) bfTechBadge.textContent = solBf?.approach || solBf?.technique || "Baseline";
+  if (bfAlgoEl) {
+    bfAlgoEl.textContent = solBf?.algorithm || solBf?.intuition || analysisResult?.bruteForce?.algorithm || analysisResult?.bruteForce?.explanation
+      || (data?.hasLocalSolution ? data.bruteForceExplain : "")
+      || (hasProblemContext ? "Click Review with AI Mentor to generate the brute-force baseline and complexity breakdown." : "Requires problem context to construct a problem-specific brute-force approach.");
+  }
+  if (bfCodeEl) {
+    bfCodeEl.textContent = solBf?.code || analysisResult?.bruteForce?.code
+      || (data?.hasLocalSolution ? (data.bruteForceCodeByLang?.[selectedLang] || data.bruteForceCode || data.buggyCodeByLang?.[selectedLang]) : "")
+      || "// No brute-force implementation generated yet.";
+  }
+  if (bfTimeBadge) bfTimeBadge.textContent = `${solBf?.timeComplexity || analysisResult?.bruteForce?.timeComplexity || (data?.hasLocalSolution ? data.bruteForceTime : "—")} Time`;
+  if (bfSpaceBadge) bfSpaceBadge.textContent = `${solBf?.spaceComplexity || solBf?.auxiliarySpace || analysisResult?.bruteForce?.spaceComplexity || (data?.hasLocalSolution ? data.bruteForceSpace : "—")} Space`;
+  if (bfLimitationsEl) {
+    const limText = solBf?.limitations || solBf?.constraintBreakdown || solBf?.tradeOffs || (hasBfCode ? "May exceed time budget for larger constraint sizes." : "");
+    bfLimitationsEl.textContent = limText ? `Trade-off & Limits: ${limText}` : "";
   }
 
-  // Approach Comparison Table (Module 4 - 4-Way Multi-Tier Matrix)
+  const improvedCardEl = $("mentorImprovedCard");
+  if (improvedCardEl) {
+    const showImp = Boolean(solImp?.code || analysisResult?.improvedApproach);
+    improvedCardEl.hidden = !showImp;
+    if (showImp) {
+      if (impTitleEl) impTitleEl.textContent = solImp?.title || analysisResult?.improvedApproach?.title || "Intermediate Approach";
+      if (impTechBadge) impTechBadge.textContent = solImp?.approach || solImp?.technique || "Intermediate";
+      if (impTimeBadge) impTimeBadge.textContent = `${solImp?.timeComplexity || analysisResult?.improvedApproach?.timeComplexity || "—"} Time`;
+      if (impSpaceBadge) impSpaceBadge.textContent = `${solImp?.spaceComplexity || solImp?.auxiliarySpace || analysisResult?.improvedApproach?.spaceComplexity || "—"} Space`;
+      if (impAlgoEl) impAlgoEl.textContent = solImp?.algorithm || solImp?.intuition || analysisResult?.improvedApproach?.algorithm || "";
+      if (solImp?.code) {
+        if (impUnavailableEl) impUnavailableEl.hidden = true;
+        if (impCodeWrapEl) impCodeWrapEl.hidden = false;
+        if (impCodeEl) impCodeEl.textContent = solImp.code;
+      } else {
+        if (impUnavailableEl) impUnavailableEl.hidden = false;
+        if (impUnavailableReasonEl) impUnavailableReasonEl.textContent = solImp?.unavailableReason || analysisResult?.improvedApproach?.tradeOff || "Conceptual intermediate step between brute force and optimal.";
+        if (impCodeWrapEl) impCodeWrapEl.hidden = true;
+      }
+      if (impTradeoffEl) impTradeoffEl.textContent = solImp?.tradeOffs || "";
+    }
+  }
+
   if (comparisonBodyEl) {
     if (Array.isArray(analysisResult?.solutionComparison) && analysisResult.solutionComparison.length) {
-      comparisonBodyEl.innerHTML = analysisResult.solutionComparison.map(row => {
-        const prop = row.property || row.dimension || "Metric";
-        const isOptRow = row.student === row.optimal;
-        return `
-          <tr>
-            <td><strong>${escapeHTML(prop)}</strong></td>
-            <td>${escapeHTML(row.bruteForce || "—")}</td>
-            <td>${escapeHTML(row.improved || "N/A")}</td>
-            <td class="highlight-cell">${escapeHTML(row.optimal || "—")}</td>
-            <td class="${isOptRow ? "highlight-cell" : ""}">${escapeHTML(row.student || "—")}</td>
-          </tr>
-        `;
-      }).join("");
-    } else {
-      const intuitionBf = solBf?.intuition || analysisResult?.bruteForce?.algorithm || data.bruteForceExplain || "Exhaustively check all combinations with nested loops.";
-      const intuitionImp = solImp?.intuition || "Binary Search / Dynamic Buffer optimization.";
-      const intuitionOpt = solOpt?.intuition || analysisResult?.optimalApproach?.whyItWorks || data.optimalExplain || "Eliminate redundant computations with optimal invariants.";
-      const intuitionStudent = analysisResult?.studentComparison?.matchesApproach || "Submitted Implementation";
-
-      const timeBf = solBf?.timeComplexity || analysisResult?.bruteForce?.timeComplexity || data.bruteForceTime || "O(n²)";
-      const timeImp = solImp?.timeComplexity || "O(n log n)";
-      const timeOpt = solOpt?.timeComplexity || analysisResult?.optimalComplexity?.timeComplexity || data.optimalTime || "O(n)";
-      const timeStudent = analysisResult?.studentComparison?.studentTime || derivedTime || "O(n)";
-
-      const spaceBf = solBf?.auxiliarySpace || solBf?.spaceComplexity || analysisResult?.bruteForce?.spaceComplexity || data.bruteForceSpace || "O(1)";
-      const spaceImp = solImp?.auxiliarySpace || solImp?.spaceComplexity || "O(n)";
-      const spaceOpt = solOpt?.auxiliarySpace || solOpt?.spaceComplexity || analysisResult?.optimalComplexity?.auxiliarySpace || "O(1)";
-      const spaceStudent = analysisResult?.studentComparison?.studentSpace || derivedSpace || "O(1)";
-
+      comparisonBodyEl.innerHTML = analysisResult.solutionComparison.map(row => `
+        <tr>
+          <td><strong>${escapeHTML(row.property || row.dimension || "Metric")}</strong></td>
+          <td>${escapeHTML(row.bruteForce || "—")}</td>
+          <td>${escapeHTML(row.improved || "—")}</td>
+          <td class="highlight-cell">${escapeHTML(row.optimal || "—")}</td>
+          <td>${escapeHTML(row.student || "—")}</td>
+        </tr>
+      `).join("");
+    } else if (analysisResult || data?.hasLocalSolution) {
+      const bfT = solBf?.timeComplexity || analysisResult?.bruteForce?.timeComplexity || (data?.hasLocalSolution ? data.bruteForceTime : "—") || "—";
+      const optT = solOpt?.timeComplexity || analysisResult?.optimalComplexity?.timeComplexity || (data?.hasLocalSolution ? data.optimalTime : "—") || "—";
+      const stuT = analysisResult?.studentComplexity?.timeComplexity || "—";
+      const bfS = solBf?.auxiliarySpace || solBf?.spaceComplexity || (data?.hasLocalSolution ? data.bruteForceSpace : "—") || "—";
+      const optS = solOpt?.auxiliarySpace || solOpt?.spaceComplexity || analysisResult?.optimalComplexity?.auxiliarySpace || (data?.hasLocalSolution ? data.optimalSpace : "—") || "—";
+      const stuS = analysisResult?.studentComplexity?.spaceComplexity || "—";
       comparisonBodyEl.innerHTML = `
         <tr>
-          <td><strong>Intuition &amp; Invariant</strong></td>
-          <td>${escapeHTML(intuitionBf)}</td>
-          <td>${escapeHTML(intuitionImp)}</td>
-          <td class="highlight-cell">${escapeHTML(intuitionOpt)}</td>
-          <td>${escapeHTML(intuitionStudent)}</td>
-        </tr>
-        <tr>
           <td><strong>Time Complexity</strong></td>
-          <td><code>${escapeHTML(timeBf)}</code></td>
-          <td><code>${escapeHTML(timeImp)}</code></td>
-          <td class="highlight-cell"><code>${escapeHTML(timeOpt)}</code></td>
-          <td class="${timeStudent === timeOpt ? "highlight-cell" : ""}"><code>${escapeHTML(timeStudent)}</code></td>
+          <td><code>${escapeHTML(bfT)}</code></td>
+          <td><code>${escapeHTML(solImp?.timeComplexity || "—")}</code></td>
+          <td class="highlight-cell"><code>${escapeHTML(optT)}</code></td>
+          <td><code>${escapeHTML(stuT)}</code></td>
         </tr>
         <tr>
           <td><strong>Auxiliary Space</strong></td>
-          <td><code>${escapeHTML(spaceBf)}</code></td>
-          <td><code>${escapeHTML(spaceImp)}</code></td>
-          <td class="highlight-cell"><code>${escapeHTML(spaceOpt)}</code></td>
-          <td class="${spaceStudent === spaceOpt ? "highlight-cell" : ""}"><code>${escapeHTML(spaceStudent)}</code></td>
+          <td><code>${escapeHTML(bfS)}</code></td>
+          <td><code>${escapeHTML(solImp?.spaceComplexity || "—")}</code></td>
+          <td class="highlight-cell"><code>${escapeHTML(optS)}</code></td>
+          <td><code>${escapeHTML(stuS)}</code></td>
         </tr>
       `;
+    } else {
+      comparisonBodyEl.innerHTML = '<tr><td colspan="5">Run AI Mentor review to compare Brute Force, Optimal, and your submission side by side.</td></tr>';
     }
   }
 
-  // Edge Cases Table (Module 4 & 5)
-  const edgeCasesTbody = $("mentorEdgeCasesTableBody");
-  if (edgeCasesTbody) {
-    let cases = (Array.isArray(analysisResult?.edgeCases) && analysisResult.edgeCases.length)
-      ? analysisResult.edgeCases
-      : (Array.isArray(data.edgeCases) && data.edgeCases.length ? data.edgeCases : null);
+  // Section containers for conditional visibility
+  const sectionMistakesEl = $("mentorSectionMistakes");
+  const sectionTleEl = $("mentorSectionTle");
+  const sectionImpEl = $("mentorSectionImprovements");
+  const extraSpaceEl = $("mentorExtraSpaceMeta");
 
-    if (!cases) {
-      const isStringProblem = Boolean(
-        (data.topics && data.topics.includes("String")) ||
-        (data.slug && (data.slug.includes("subsequence") || data.slug.includes("string") || data.slug.includes("parentheses")))
-      );
-      if (isStringProblem) {
-        cases = [
-          { caseName: "Empty s (Empty Subsequence)", input: 's = "", t = "abc"', expected: "true", explanation: "An empty string is trivially a valid subsequence of any target string.", handledBy: "Loop condition / count comparison" },
-          { caseName: "Empty t with Non-Empty s", input: 's = "abc", t = ""', expected: "false", explanation: "A non-empty string cannot be formed from an empty target string.", handledBy: "Loop boundary check" },
-          { caseName: "Order-Preserved Subsequence", input: 's = "abc", t = "ahbgdc"', expected: "true", explanation: "Characters 'a', 'b', 'c' appear in matching relative order.", handledBy: "Two-pointer forward traversal" },
-          { caseName: "Missing / Mismatched Character", input: 's = "axc", t = "ahbgdc"', expected: "false", explanation: "Character 'x' is not present in t.", handledBy: "Pointer exhaust" },
-          { caseName: "Repeated Characters with Order Constraint", input: 's = "aaaa", t = "bbaaa"', expected: "false", explanation: "Only three 'a' characters exist in t, so four cannot be matched.", handledBy: "Match count verification" }
-        ];
-      } else {
-        cases = [
-          { caseName: "Minimal Scale Input", input: "Minimal constraints", expected: "Base case result", explanation: "Boundary checks", handledBy: "Guard clause" },
-          { caseName: "Large Scale Limits", input: "10^5 elements", expected: "Under execution budget", explanation: "Linear or sublinear runtime", handledBy: "Optimal algorithm" }
-        ];
-      }
-    }
-    edgeCasesTbody.innerHTML = cases.map(c => `
-      <tr>
-        <td><strong>${escapeHTML(c.caseName || c.title || "Edge Case")}</strong></td>
-        <td><code>${escapeHTML(c.input || "—")}</code></td>
-        <td><code>${escapeHTML(c.expected || "Valid")}</code></td>
-        <td>${escapeHTML(c.explanation || c.handledBy || "Maintains algorithmic invariants.")}</td>
-      </tr>
-    `).join("");
+  if (!analysisResult) {
+    if (emptyReviewEl) emptyReviewEl.hidden = false;
+    if (reviewContentEl) reviewContentEl.hidden = true;
+    if (timeComplexityEl) timeComplexityEl.textContent = "—";
+    if (spaceComplexityEl) spaceComplexityEl.textContent = "—";
+    const auxEl = $("mentorAuxiliarySpace");
+    const totalEl = $("mentorTotalSpace");
+    if (auxEl) auxEl.textContent = "—";
+    if (totalEl) totalEl.textContent = "—";
+    if (extraSpaceEl) extraSpaceEl.hidden = true;
+    if (timeExplainEl) timeExplainEl.textContent = "Awaiting code review";
+    if (spaceExplainEl) spaceExplainEl.textContent = "Awaiting code review";
+    if (acceptedAlertEl) acceptedAlertEl.hidden = true;
+    if (mistakeAlertEl) mistakeAlertEl.hidden = true;
+    if (sectionMistakesEl) sectionMistakesEl.hidden = true;
+    if (sectionTleEl) sectionTleEl.hidden = true;
+    if (sectionImpEl) sectionImpEl.hidden = true;
+    if ($("mentorHintCard")) $("mentorHintCard").hidden = true;
+    if (takeawaysCardEl) takeawaysCardEl.hidden = true;
+    if ($("mentorDryRunCard")) $("mentorDryRunCard").hidden = true;
+    if ($("mentorTrackVariablesCard")) $("mentorTrackVariablesCard").hidden = true;
+    if (!codeVal && reviewContentEl) reviewContentEl.hidden = true;
+    return;
   }
 
-  // Live Variable Watch Table (Module 3 & 5)
+  // Review present: show simplified A-F sections cleanly
+  if (emptyReviewEl) emptyReviewEl.hidden = true;
+  if (reviewContentEl) reviewContentEl.hidden = false;
+
+  const derivedTime = analysisResult?.studentComplexity?.timeComplexity || analysisResult?.optimalComplexity?.timeComplexity || "—";
+  const derivedSpace = analysisResult?.studentComplexity?.spaceComplexity || analysisResult?.optimalComplexity?.spaceComplexity || "—";
+  const derivedAux = analysisResult?.studentComplexity?.auxiliarySpace || analysisResult?.optimalComplexity?.auxiliarySpace || derivedSpace;
+  const derivedTotal = analysisResult?.optimalComplexity?.totalSpace || derivedSpace;
+
+  if (timeComplexityEl) timeComplexityEl.textContent = derivedTime;
+  if (spaceComplexityEl) spaceComplexityEl.textContent = derivedSpace;
+  const auxEl = $("mentorAuxiliarySpace");
+  const totalEl = $("mentorTotalSpace");
+  if (auxEl) auxEl.textContent = derivedAux;
+  if (totalEl) totalEl.textContent = derivedTotal;
+  if (timeExplainEl) timeExplainEl.textContent = analysisResult?.complexityAnalysis?.timeDerivation || analysisResult?.studentComplexity?.explanation || analysisResult?.optimalComplexity?.explanation || "Time complexity based on loop and recursion depth.";
+  if (spaceExplainEl) spaceExplainEl.textContent = analysisResult?.complexityAnalysis?.spaceDerivation || analysisResult?.studentComplexity?.spaceExplanation || analysisResult?.optimalComplexity?.spaceExplanation || "Extra memory allocated beyond the input.";
+  if ($("mentorAuxiliaryExplain")) $("mentorAuxiliaryExplain").textContent = analysisResult?.optimalComplexity?.auxiliaryExplanation || "Beyond input";
+  if ($("mentorTotalExplain")) $("mentorTotalExplain").textContent = analysisResult?.optimalComplexity?.totalExplanation || "With input";
+  if (extraSpaceEl) {
+    extraSpaceEl.hidden = !(derivedAux !== derivedSpace || derivedTotal !== derivedSpace);
+  }
+
+  // Keep variable watch updated for Visualizer tab, keep takeaways hidden from AI Review to prevent clutter
   const trackVarsTbody = $("mentorTrackVarsTbody");
   const trackVarsCard = $("mentorTrackVariablesCard");
   if (trackVarsTbody) {
-    if (trackVarsCard) trackVarsCard.hidden = false;
+    const varList = analysisResult?.variableAnalysis || analysisResult?.codeIntel?.variables;
     let varSteps = [];
-    if (Array.isArray(analysisResult?.variableAnalysis) && analysisResult.variableAnalysis.length) {
-      varSteps = analysisResult.variableAnalysis.map(v => ({
-        step: v.name,
-        vars: `${v.type || "var"} (Init: ${v.initialValue || "0"})`,
+    if (Array.isArray(varList) && varList.length) {
+      varSteps = varList.map(v => ({
+        step: v.name || v.variableName || "var",
+        vars: `${v.type || "var"} (Init: ${v.initialValue !== undefined ? v.initialValue : "—"})`,
         evaluation: v.purpose || v.role || "Tracks state",
-        memory: v.role === "pointer" ? "O(1) scalar pointer" : v.role === "counter" ? "O(1) stack counter" : "Stack variable"
+        memory: "O(1) stack/ref"
       }));
     } else if (Array.isArray(analysisResult?.variableTracking?.steps) && analysisResult.variableTracking.steps.length) {
       varSteps = analysisResult.variableTracking.steps;
-    } else if (Array.isArray(data.variableTracking?.steps)) {
-      varSteps = data.variableTracking.steps;
-    } else {
-      varSteps = [
-        { step: "Init", vars: "pointers = 0, state = ready", evaluation: "Pre-loop invariant verified", memory: "Stack variables initialized" },
-        { step: "Iteration 1", vars: "curr = element[0], memo = updated", evaluation: "Condition evaluated true", memory: "Heap state mutated" },
-        { step: "Final", vars: "return = target_result", evaluation: "Algorithm converged", memory: "Garbage collection ready" }
-      ];
     }
-    trackVarsTbody.innerHTML = varSteps.map(s => `
-      <tr>
-        <td><strong>${escapeHTML(String(s.step || s.stepNumber || "Step"))}</strong></td>
-        <td><code>${escapeHTML(s.vars || s.variableState || "—")}</code></td>
-        <td>${escapeHTML(s.evaluation || s.action || "Evaluated")}</td>
-        <td>${escapeHTML(s.memory || s.memoryImpact || "O(1) stack allocation")}</td>
-      </tr>
-    `).join("");
+    if (trackVarsCard) trackVarsCard.hidden = varSteps.length === 0;
+    trackVarsTbody.innerHTML = varSteps.length
+      ? varSteps.map(s => `
+        <tr>
+          <td><strong>${escapeHTML(String(s.step || s.stepNumber || "Var"))}</strong></td>
+          <td><code>${escapeHTML(s.vars || s.variableState || "—")}</code></td>
+          <td>${escapeHTML(s.evaluation || s.action || "Tracked")}</td>
+          <td>${escapeHTML(s.memory || s.memoryImpact || "—")}</td>
+        </tr>
+      `).join("")
+      : '<tr><td colspan="4">No variables extracted for this snippet.</td></tr>';
   }
 
-  // Takeaways
   if (takeawaysListEl) {
-    const takeaways = (Array.isArray(analysisResult?.keyTakeaways) && analysisResult.keyTakeaways.length)
-      ? analysisResult.keyTakeaways
-      : ((Array.isArray(analysisResult?.takeaways) && analysisResult.takeaways.length)
-        ? analysisResult.takeaways
-        : (Array.isArray(data.keyTakeaways) && data.keyTakeaways.length
-          ? data.keyTakeaways
-          : (Array.isArray(data.takeaways) ? data.takeaways : [])));
-    if (takeaways.length) {
-      takeawaysListEl.innerHTML = takeaways.map(t => `<li><span class="takeaway-bullet">&#10003;</span> ${escapeHTML(t)}</li>`).join("");
-    }
+    takeawaysListEl.innerHTML = "";
   }
+  if (takeawaysCardEl) takeawaysCardEl.hidden = true;
 
-  const codeVal = $("mentorCodeInput")?.value?.trim() || "";
-  const sourceBadgeText = $("mentorCodeSourceBadge")?.textContent || "";
-  const hasRealSource = Boolean(codeVal && !sourceBadgeText.includes("Unavailable"));
-
-  // Verdict Handling: Accepted vs Flawed
-  const isAccepted = status === "Accepted" && !isBuggy;
-  const isTLE = status === "Time Limit Exceeded" || status === "TLE" || currentMentorMode === "tle";
-  const isRuntimeError = status === "Runtime Error" || currentMentorMode === "runtime-error";
-  const isCompileError = status === "Compilation Error" || currentMentorMode === "compilation-error";
-
-  if (isAccepted) {
-    // DO NOT display mistake alerts for Accepted submissions!
-    if (mistakeAlertEl) mistakeAlertEl.hidden = true;
-    if (acceptedAlertEl) {
-      acceptedAlertEl.hidden = false;
-      if (acceptedTitleEl) acceptedTitleEl.textContent = "Solution Accepted on LeetCode";
-      if (acceptedDetailEl) acceptedDetailEl.textContent = "Your solution was Accepted by LeetCode and passed all test cases! No runtime errors or logic bugs detected.";
-      if (acceptedFixEl) {
-        if (data.hasLocalSolution === false && !analysisResult) {
-          acceptedFixEl.innerHTML = "<strong>Performance Analysis:</strong> Your algorithm is correct. Generating deep algorithmic trade-off analysis with Gemini AI Mentor.";
-        } else {
-          const sTime = analysisResult?.studentComplexity?.timeComplexity || data.timeComplexity || "O(n)";
-          const oTime = analysisResult?.optimalComplexity?.timeComplexity || data.optimalTime || sTime;
-          const sSpace = analysisResult?.studentComplexity?.spaceComplexity || data.spaceComplexity || "O(1)";
-          const oSpace = analysisResult?.optimalComplexity?.spaceComplexity || data.optimalSpace || sSpace;
-          const recText = analysisResult?.codeComparison?.pedagogicalRecommendation ? ` ${escapeHTML(analysisResult.codeComparison.pedagogicalRecommendation)}` : "";
-          if (sTime === oTime && sSpace === oSpace) {
-            acceptedFixEl.innerHTML = `<strong>Performance Analysis:</strong> Your solution is logically correct and achieves optimal asymptotic bounds (<strong>${escapeHTML(sTime)}</strong> time, <strong>${escapeHTML(sSpace)}</strong> auxiliary space). Compare with the canonical <strong>${escapeHTML(analysisResult?.optimalApproach?.title || data.optimalTitle || "Optimal Solution")}</strong> below for cleaner reference formatting.${recText}`;
-          } else {
-            acceptedFixEl.innerHTML = `<strong>Performance Analysis:</strong> Your solution is logically correct. Compare with the <strong>${escapeHTML(analysisResult?.optimalApproach?.title || data.optimalTitle || "Optimal Solution")}</strong> below (time: <strong>${escapeHTML(oTime)}</strong>, space: <strong>${escapeHTML(oSpace)}</strong>).${recText}`;
-          }
-        }
-      }
-    }
-  } else {
-    // Non-accepted submission: display diagnostic card
-    if (acceptedAlertEl) acceptedAlertEl.hidden = true;
-    if (mistakeAlertEl) {
-      mistakeAlertEl.hidden = false;
-      if (isTLE) {
-        if (mistakeTitleEl) mistakeTitleEl.textContent = "Time Limit Exceeded: Bottleneck Identified";
-        if (mistakeDetailEl) mistakeDetailEl.textContent = `The solution exceeded the allowable LeetCode execution time budget. Large inputs timed out.`;
-        if (mistakeFixEl) mistakeFixEl.innerHTML = `<strong>Optimization roadmap:</strong> ${escapeHTML(data.mistakeFix || "Eliminate nested loops or redundant states to lower asymptotic complexity.")}`;
-      } else if (isRuntimeError) {
-        if (hasRealSource) {
-          if (mistakeTitleEl) mistakeTitleEl.textContent = analysisResult?.mistakeDiagnosis?.title || "Runtime Error: Unhandled Exception Detected";
-          if (mistakeDetailEl) mistakeDetailEl.textContent = analysisResult?.mistakeDiagnosis?.explanation || "An unhandled exception occurred during execution. Review array indexing, null pointers, or recursion depth.";
-          if (mistakeFixEl) mistakeFixEl.innerHTML = `<strong>Defensive correction:</strong> ${escapeHTML(analysisResult?.mistakeDiagnosis?.suggestion || "Add input boundary validation guards before indexing.")}`;
-        } else {
-          if (mistakeTitleEl) mistakeTitleEl.textContent = "LeetCode Verdict: Runtime Error (Original Source Unavailable)";
-          if (mistakeDetailEl) mistakeDetailEl.textContent = "LeetCode reported a Runtime Error verdict for this submission. The exact runtime exception cannot be inspected because the original submitted code is not synchronized in the database.";
-          if (mistakeFixEl) mistakeFixEl.innerHTML = "<strong>Next step:</strong> Paste your submitted code in the editor above and click <em>Analyze Code with AI</em> for deep root-cause diagnosis.";
-        }
-      } else if (isCompileError) {
-        if (mistakeTitleEl) mistakeTitleEl.textContent = "Compilation Error: Syntax / Type Issue Detected";
-        if (mistakeDetailEl) mistakeDetailEl.textContent = "The code failed to compile. Method signature, return type, or syntax rules were not satisfied.";
-        if (mistakeFixEl) mistakeFixEl.innerHTML = "<strong>Correction:</strong> Verify method signature and imports match the required LeetCode specification.";
-      } else {
-        if (mistakeTitleEl) mistakeTitleEl.textContent = analysisResult?.mistakeDiagnosis?.title || data.mistakeTitle || "Mistake Detected: Logic / Boundary Bug";
-        if (mistakeDetailEl) mistakeDetailEl.textContent = analysisResult?.mistakeDiagnosis?.explanation || data.mistakeDetail || "The code fails on edge cases or produces incorrect outputs for certain inputs.";
-        if (mistakeFixEl) mistakeFixEl.innerHTML = `<strong>Recommended fix:</strong> ${escapeHTML(analysisResult?.mistakeDiagnosis?.suggestion || data.mistakeFix || "Correct algorithm invariants and retest.")}`;
-      }
-    }
-  }
-
-  // Progressive Hints rendering
+  // SECTION F: Progressive Hints (High-contrast, clear progressive reveal)
   const hintCard = $("mentorHintCard");
   if (hintCard) {
-    if (currentMentorMode === "hint" && Array.isArray(data.hints) && data.hints.length) {
+    const hintsList = Array.isArray(analysisResult?.hints) && analysisResult.hints.length
+      ? analysisResult.hints.filter(h => typeof h === "string" && h.trim())
+      : [];
+    if (hintsList.length) {
       hintCard.hidden = false;
       const hintTitle = $("mentorHintLevelTitle");
       const hintText = $("mentorHintText");
-      if (hintTitle) hintTitle.textContent = `Hint ${currentMentorHintIndex + 1} of ${data.hints.length}: Guidance`;
-      if (hintText) hintText.textContent = data.hints[currentMentorHintIndex];
+      const revealedCount = Math.min(currentMentorHintRevealed || 1, hintsList.length);
+      if (hintTitle) hintTitle.textContent = `Progressive Hints (${revealedCount} of ${hintsList.length} shown)`;
+      if (hintText) {
+        hintText.innerHTML = hintsList.slice(0, revealedCount).map((h, i) => `
+          <div class="mentor-hint-item">
+            <span class="mentor-hint-num">Hint ${i + 1}</span>
+            <p class="mentor-hint-copy">${escapeHTML(h)}</p>
+          </div>
+        `).join("");
+      }
+      const nextBtn = $("mentorNextHintBtn");
+      if (nextBtn) {
+        if (revealedCount >= hintsList.length) {
+          nextBtn.textContent = "All Hints Shown";
+          nextBtn.disabled = true;
+        } else {
+          nextBtn.textContent = `Reveal Hint ${revealedCount + 1}`;
+          nextBtn.disabled = false;
+        }
+      }
     } else {
       hintCard.hidden = true;
     }
   }
 
-  // Dry Run Trace rendering
-  const dryRunCard = $("mentorDryRunCard");
-  if (dryRunCard) {
-    if (currentMentorMode === "dry-run" && data.dryRun) {
-      dryRunCard.hidden = false;
-      const thead = $("mentorDryRunThead");
-      const tbody = $("mentorDryRunTbody");
-      if (thead && Array.isArray(data.dryRun.headers)) {
-        thead.innerHTML = `<tr>${data.dryRun.headers.map(h => `<th>${escapeHTML(h)}</th>`).join("")}</tr>`;
-      }
-      if (tbody && Array.isArray(data.dryRun.rows)) {
-        tbody.innerHTML = data.dryRun.rows.map(r => `<tr>${r.map(c => `<td><code>${escapeHTML(String(c))}</code></td>`).join("")}</tr>`).join("");
-      }
-    } else {
-      dryRunCard.hidden = true;
-    }
+  // SECTION A: Overall Analysis (Honest separation: AI assessment vs execution status; zero duplicate cards)
+  const execStatus = lastMentorExecutionResult?.status || null;
+  const execSummary = lastMentorExecutionResult?.testSummary;
+  const execPillText = !lastMentorExecutionResult
+    ? "Execution: Not Run"
+    : execStatus === "passed"
+      ? `Executed: Passed (${execSummary?.passed ?? 0}/${execSummary?.total ?? 0})`
+      : execStatus === "compilation_error"
+        ? "Executed: Compile Error"
+        : execStatus === "time_limit_exceeded"
+          ? "Executed: Time Limit Exceeded"
+          : execStatus === "runtime_error"
+            ? "Executed: Runtime Error"
+            : execStatus === "execution_only" || execStatus === "completed"
+              ? "Executed: Output Printed"
+              : `Executed: Failed (${execSummary?.passed ?? 0}/${execSummary?.total ?? 0})`;
+
+  const hasMistake = Boolean(
+    analysisResult?.mistakeDiagnosis?.hasMistake ||
+    (execStatus && !["passed", "completed", "execution_only"].includes(execStatus))
+  );
+  const isAccepted = !hasMistake && (execStatus === "passed" || currentMentorProblem?.status === "Accepted");
+
+  const aiVerdictLabel = analysisResult?.overallVerdict && !(!lastMentorExecutionResult && /accepted|passed/i.test(analysisResult.overallVerdict))
+    ? analysisResult.overallVerdict
+    : (hasMistake ? "Issue Found" : (execStatus === "passed" ? "Passed & Sound" : "Logic Reviewed"));
+
+  const verdictPillEl = $("mentorOverallVerdictPill");
+  const execPillEl = $("mentorOverallExecPill");
+  const overallSummaryEl = $("mentorOverallSummary");
+
+  if (verdictPillEl) {
+    verdictPillEl.textContent = aiVerdictLabel;
+    verdictPillEl.className = `badge-analysis-state ${hasMistake ? "state-failed" : "state-analysed"}`;
+  }
+  if (execPillEl) {
+    execPillEl.textContent = execPillText;
+    execPillEl.className = `badge-status ${execStatus === "passed" ? "status-accepted" : (!execStatus || execStatus === "completed" || execStatus === "execution_only" ? "status-unverified" : "status-attempted")}`;
+  }
+  if (overallSummaryEl) {
+    overallSummaryEl.textContent = analysisResult.summary || "Review completed for your submitted code.";
   }
 
-  // Structured Analysis or Mode-Specific Guidance
-  if (analysisResult && (analysisResult.summary || (Array.isArray(analysisResult.sections) && analysisResult.sections.length) || analysisResult.coreObservations || analysisResult.correctnessReasoning)) {
-    if (analysisHeadingEl) analysisHeadingEl.textContent = "AI Code Review Analysis";
-    if (analysisBodyEl) {
-      let html = "";
-      if (analysisResult.summary) {
-        html += `<p><strong>Summary:</strong> ${escapeHTML(analysisResult.summary)}</p>`;
-      }
-      if (analysisResult.sourceUnderstanding) {
-        html += `<p style="margin-top:8px;"><strong>Source Understanding:</strong> ${escapeHTML(analysisResult.sourceUnderstanding)}</p>`;
-      }
-      if (analysisResult.studentApproach) {
-        html += `<p style="margin-top:8px;"><strong>Student Approach:</strong> ${escapeHTML(analysisResult.studentApproach)}</p>`;
-      }
-      if (Array.isArray(analysisResult.coreObservations) && analysisResult.coreObservations.length) {
-        html += `<div style="margin-top:12px;"><h4>Core Algorithmic Observations</h4><ul>` +
-          analysisResult.coreObservations.map(o => `<li>${escapeHTML(o)}</li>`).join("") +
-          `</ul></div>`;
-      }
-      if (Array.isArray(analysisResult.lineByLineExplanation) && analysisResult.lineByLineExplanation.length) {
-        html += `<div style="margin-top:14px;"><h4>Line-by-Line Code Walkthrough</h4>`;
-        html += `<div class="mentor-table-wrapper"><table class="mentor-comparison-table"><thead><tr><th style="width:70px;">Line</th><th style="width:240px;">Code Statement</th><th>Pedagogical Explanation</th></tr></thead><tbody>`;
-        html += analysisResult.lineByLineExplanation.map(w => `
-          <tr>
-            <td><code>L${escapeHTML(String(w.line))}</code></td>
-            <td><code>${escapeHTML(w.code)}</code></td>
-            <td>${escapeHTML(w.explanation)}</td>
-          </tr>
-        `).join("");
-        html += `</tbody></table></div></div>`;
-      }
-      if (Array.isArray(analysisResult.evidenceBasedFindings) && analysisResult.evidenceBasedFindings.length) {
-        html += `<div style="margin-top:14px;"><h4>Evidence-Based Code Findings</h4>`;
-        html += analysisResult.evidenceBasedFindings.map(f => `
-          <div style="margin-top:8px; padding:10px; border-left:3px solid ${f.severity === 'critical' ? '#ef4444' : f.severity === 'warning' ? '#f59e0b' : '#3b82f6'}; background:rgba(255,255,255,0.03); border-radius:4px;">
-            <p><strong>[${escapeHTML((f.severity || 'info').toUpperCase())}] ${escapeHTML(f.title)}</strong> (Line ${escapeHTML(String(f.line || 'General'))})</p>
-            <p style="margin-top:4px;">${escapeHTML(f.explanation)}</p>
-            <p style="margin-top:4px; font-size:0.85em; opacity:0.85;"><strong>Evidence:</strong> ${escapeHTML(f.evidence || 'Verified in source')}</p>
-          </div>
-        `).join("");
-        html += `</div>`;
-      }
-      if (analysisResult.codeProblemConsistency) {
-        const c = analysisResult.codeProblemConsistency;
-        html += `<div style="margin-top:14px;"><h4>Code-to-Problem Consistency</h4>`;
-        html += `<p><strong>Consistency Status:</strong> ${c.isConsistent ? 'Verified Consistent &#10003;' : 'Specification Inconsistency Flagged &#9888;'}</p>`;
-        if (Array.isArray(c.issues) && c.issues.length) {
-          html += `<ul>${c.issues.map(iss => `<li><strong>${escapeHTML(iss.type)}:</strong> ${escapeHTML(iss.message)}</li>`).join("")}</ul>`;
-        }
-        html += `</div>`;
-      }
-      if (analysisResult.correctnessReasoning) {
-        const cr = analysisResult.correctnessReasoning;
-        html += `<div style="margin-top:12px;"><h4>Correctness &amp; Invariant Reasoning</h4>`;
-        if (cr.proofSketch) html += `<p>${escapeHTML(cr.proofSketch)}</p>`;
-        if (Array.isArray(cr.invariants) && cr.invariants.length) {
-          html += `<ul>${cr.invariants.map(inv => `<li><code>${escapeHTML(inv)}</code></li>`).join("")}</ul>`;
-        }
-        html += `</div>`;
-      }
-      if (analysisResult.improvedApproach) {
-        const imp = analysisResult.improvedApproach;
-        html += `<div style="margin-top:12px;"><h4>Improved / Intermediate Approach: ${escapeHTML(imp.title || "Alternative Strategy")}</h4>`;
-        if (imp.intuition) html += `<p><strong>Intuition:</strong> ${escapeHTML(imp.intuition)}</p>`;
-        if (imp.algorithm) html += `<p><strong>Algorithm:</strong> ${escapeHTML(imp.algorithm)}</p>`;
-        if (imp.timeComplexity || imp.spaceComplexity) {
-          html += `<p><strong>Complexity:</strong> <code>${escapeHTML(imp.timeComplexity || "")}</code> time, <code>${escapeHTML(imp.spaceComplexity || "")}</code> space</p>`;
-        }
-        if (imp.tradeOff) html += `<p><strong>Trade-Off:</strong> ${escapeHTML(imp.tradeOff)}</p>`;
-        html += `</div>`;
-      }
-      if (analysisResult.codeComparison) {
-        const cc = analysisResult.codeComparison;
-        html += `<div style="margin-top:12px;"><h4>Code Comparison &amp; Paradigm Analysis</h4>`;
-        if (cc.asymptoticEquivalence !== undefined) {
-          html += `<p><strong>Asymptotically Equivalent:</strong> ${cc.asymptoticEquivalence ? "Yes (Matches Canonical Class)" : "No (Asymptotic Gap Exists)"}</p>`;
-        }
-        if (Array.isArray(cc.similarities) && cc.similarities.length) {
-          html += `<p style="margin-top:4px;"><strong>Algorithmic Similarities:</strong></p><ul>${cc.similarities.map(s => `<li>${escapeHTML(s)}</li>`).join("")}</ul>`;
-        }
-        if (Array.isArray(cc.differences) && cc.differences.length) {
-          html += `<p style="margin-top:4px;"><strong>Key Differences:</strong></p><ul>${cc.differences.map(d => `<li>${escapeHTML(d)}</li>`).join("")}</ul>`;
-        }
-        if (cc.pedagogicalRecommendation) {
-          html += `<p style="margin-top:4px;"><strong>Pedagogical Advice:</strong> ${escapeHTML(cc.pedagogicalRecommendation)}</p>`;
-        }
-        html += `</div>`;
-      }
-      if (Array.isArray(analysisResult.sections) && analysisResult.sections.length) {
-        const handledIds = new Set([
-          "summary", "core-observations", "improved-approach", "correctness-reasoning",
-          "line-by-line-walkthrough", "variable-analysis", "control-flow-analysis", "code-consistency", "evidence-findings"
-        ]);
-        const remainingSections = analysisResult.sections.filter(s => !handledIds.has(s.id));
-        if (remainingSections.length) {
-          html += remainingSections.map(s => `<div style="margin-top:12px;"><h4>${escapeHTML(s.title)}</h4><p>${escapeHTML(s.content)}</p></div>`).join("");
-        }
-      }
-      analysisBodyEl.innerHTML = html;
-    }
-  } else {
-    const modeTitles = {
-      explain: "Deep Code Review & Logic Explanation",
-      mistake: "Mistake Diagnosis & Bug Resolution",
-      complexity: "Asymptotic Complexity & Memory Footprint",
-      optimize: "Optimization Roadmap & Efficiency Gains",
-      "dry-run": "Step-by-Step Execution Trace",
-      teach: "Core DSA Concept Breakdown",
-      hint: "Progressive Conceptual Hint"
-    };
-    if (analysisHeadingEl) analysisHeadingEl.textContent = modeTitles[currentMentorMode] || "Algorithm Analysis & Logic";
+  // Keep redundant alert sub-cards hidden inside Section A to avoid repeated assessment blocks
+  if (mistakeAlertEl) mistakeAlertEl.hidden = true;
+  if (acceptedAlertEl) acceptedAlertEl.hidden = true;
+  if (overallGridEl) overallGridEl.innerHTML = "";
 
-    if (analysisBodyEl) {
-      if (currentMentorMode === "mistake") {
-        if (isAccepted) {
-          analysisBodyEl.innerHTML = `
-            <p><strong>Code Quality: Valid & Accepted &#10003;</strong></p>
-            <p>Your submitted code satisfies all test cases on LeetCode without runtime errors or logical flaws.</p>
-            <p>To deepen your DSA mastery, examine the <strong>Optimize Code</strong> section to compare asymptotic tradeoffs.</p>
-          `;
-        } else if (isRuntimeError && !hasRealSource) {
-          analysisBodyEl.innerHTML = `
-            <p><strong>LeetCode Verdict: Runtime Error (Original Source Unavailable)</strong></p>
-            <p>LeetCode recorded a Runtime Error verdict on this submission. Because your original code is not available in the database, the specific failing statement cannot be pointed out.</p>
-            <p><strong>Recommendation:</strong> Paste your code into the editor above and click <em>Analyze Code with AI</em> for a line-by-line inspection.</p>
-          `;
-        } else {
-          analysisBodyEl.innerHTML = `
-            <p><strong>Identified Flaw:</strong> ${escapeHTML(analysisResult?.mistakeDiagnosis?.title || data.mistakeTitle || 'Algorithmic inconsistency')}</p>
-            <p>${escapeHTML(analysisResult?.mistakeDiagnosis?.explanation || data.mistakeDetail || 'Review edge cases and invariants.')}</p>
-            <p><strong>Correction:</strong> ${escapeHTML(analysisResult?.mistakeDiagnosis?.suggestion || data.mistakeFix || 'Apply optimal boundary checks.')}</p>
-          `;
-        }
-      } else if (currentMentorMode === "complexity") {
-        analysisBodyEl.innerHTML = `
-          <p><strong>Time Complexity: ${data.timeComplexity}</strong> &mdash; ${escapeHTML(data.timeExplain || '')}.</p>
-          <p><strong>Space Complexity: ${data.spaceComplexity}</strong> &mdash; ${escapeHTML(data.spaceExplain || '')}.</p>
-          <p>Trading memory for speed often converts quadratic O(n²) bottlenecks into linear O(n) efficiency.</p>
-        `;
-      } else if (currentMentorMode === "teach") {
-        analysisBodyEl.innerHTML = `
-          <p><strong>Core Concept:</strong> ${escapeHTML(data.optimalTitle || 'Algorithmic Invariant')}</p>
-          <p>${escapeHTML(data.optimalExplain || 'Preserve state efficiently across iterations.')}</p>
-          <p><strong>Key Principle:</strong> ${escapeHTML(data.takeaways?.[0] || 'Observe invariant guarantees.')}</p>
-        `;
-      } else if (currentMentorMode === "optimize") {
-        analysisBodyEl.innerHTML = `
-          <p><strong>Current Approach:</strong> ${escapeHTML(data.bruteForceTitle || 'Exhaustive Search')} (${escapeHTML(data.bruteForceTime || 'O(n²)')})</p>
-          <p><strong>Optimal Target:</strong> ${escapeHTML(data.optimalTitle || 'Optimal Approach')} (${escapeHTML(data.optimalTime || data.timeComplexity || 'O(n)')})</p>
-          <p>Review the full executable code in the <strong>Optimal Solution</strong> panel below.</p>
-        `;
-      } else if (currentMentorMode === "hint") {
-        analysisBodyEl.innerHTML = `
-          <p>Use the <strong>Next Hint</strong> button above to reveal progressive conceptual hints step-by-step.</p>
-        `;
-      } else if (currentMentorMode === "dry-run") {
-        analysisBodyEl.innerHTML = `
-          <p>Review the step-by-step dry run trace table above to observe variable state transitions at each iteration.</p>
-        `;
-      } else {
-        analysisBodyEl.innerHTML = `
-          <p><strong>Brute Force:</strong> ${escapeHTML(data.bruteForceExplain || 'Naive search checks all permutations.')}</p>
-          <p><strong>Optimal Solution:</strong> ${escapeHTML(data.optimalExplain || 'Optimal approach balances operations and storage.')}</p>
-          <p>This avoids redundant computations, lowering execution time to <code>${escapeHTML(data.timeComplexity)}</code>.</p>
-        `;
-      }
+  // SECTION B: Understand My Code (Clear understandable steps; avoid long line-by-line tables)
+  if (analysisHeadingEl) analysisHeadingEl.textContent = "How Your Solution Works";
+  if (analysisBodyEl) {
+    let html = "";
+    if (analysisResult.studentApproach) {
+      html += `<p class="mentor-strategy-line"><strong>Approach:</strong> ${escapeHTML(analysisResult.studentApproach)}</p>`;
     }
+
+    const lineSteps = Array.isArray(analysisResult.lineByLineExplanation)
+      ? analysisResult.lineByLineExplanation.filter(w => w && w.explanation && w.explanation.trim())
+      : [];
+    const obsSteps = Array.isArray(analysisResult.coreObservations)
+      ? analysisResult.coreObservations.filter(o => typeof o === "string" && o.trim() && o.trim() !== (analysisResult.summary || "").trim())
+      : [];
+
+    if (lineSteps.length) {
+      html += `<ol class="mentor-step-list">${lineSteps.slice(0, 8).map(w => `
+        <li>
+          ${w.code ? `<code class="mentor-step-code">${escapeHTML(w.code)}</code> &mdash; ` : ""}
+          <span>${escapeHTML(w.explanation)}</span>
+        </li>
+      `).join("")}</ol>`;
+    } else if (obsSteps.length) {
+      html += `<ol class="mentor-step-list">${obsSteps.slice(0, 6).map(o => `<li>${escapeHTML(o)}</li>`).join("")}</ol>`;
+    } else if (analysisResult.summary) {
+      html += `<p>${escapeHTML(analysisResult.summary)}</p>`;
+    }
+    analysisBodyEl.innerHTML = html || "<p>Your code logic was parsed cleanly.</p>";
+  }
+
+  // SECTION D: Mistakes & Edge Cases (Render ONLY when real mistakes, meaningful risks, or edge cases exist)
+  if (mistakesBodyEl) {
+    let mHtml = "";
+    if (!codeVal && (currentMentorProblem?.status === "Runtime Error" || currentMentorMode === "runtime-error")) {
+      mHtml += `<div class="mentor-finding-box severity-critical">
+        <strong>LeetCode Verdict: Runtime Error (Original Source Unavailable)</strong>
+        <p>The original submitted code is unavailable. Paste your code above to inspect the failing operation.</p>
+      </div>`;
+    }
+    if (analysisResult?.mistakeDiagnosis?.hasMistake) {
+      mHtml += `<div class="mentor-finding-box severity-critical">
+        <strong>${escapeHTML(analysisResult.mistakeDiagnosis.title || "Bug Identified")}</strong>
+        <p>${escapeHTML(analysisResult.mistakeDiagnosis.explanation || "")}</p>
+        ${analysisResult.mistakeDiagnosis.counterexample ? `<p><strong>Failing Input:</strong> <code>${escapeHTML(analysisResult.mistakeDiagnosis.counterexample)}</code></p>` : ""}
+        ${analysisResult.mistakeDiagnosis.suggestion ? `<p><strong>Fix:</strong> ${escapeHTML(analysisResult.mistakeDiagnosis.suggestion)}</p>` : ""}
+      </div>`;
+    }
+    const realFindings = Array.isArray(analysisResult.evidenceBasedFindings)
+      ? analysisResult.evidenceBasedFindings.filter(f => f && (f.severity === "critical" || f.severity === "warning"))
+      : [];
+    if (realFindings.length) {
+      mHtml += realFindings.map(f => `
+        <div class="mentor-finding-box severity-${escapeHTML((f.severity || "warning").toLowerCase())}">
+          <p><strong>${escapeHTML(f.title || "Risk Detected")}</strong>${f.line ? ` (Line ${escapeHTML(String(f.line))})` : ""}</p>
+          <p>${escapeHTML(f.explanation || "")}</p>
+        </div>
+      `).join("");
+    }
+    const realEdgeCases = Array.isArray(analysisResult.edgeCases)
+      ? analysisResult.edgeCases.filter(ec => ec && ec.caseName && !/minimal constraints|placeholder/i.test(ec.input || ""))
+      : [];
+    if (realEdgeCases.length) {
+      mHtml += `<h5>Edge Cases to Watch</h5><ul class="mentor-edge-list">${realEdgeCases.slice(0, 5).map(ec => `<li><strong>${escapeHTML(ec.caseName || ec.title || "Edge case")}:</strong> <code>${escapeHTML(ec.input || "")}</code> &mdash; ${escapeHTML(ec.explanation || ec.handledBy || "")}</li>`).join("")}</ul>`;
+    }
+    mistakesBodyEl.innerHTML = mHtml;
+    if (sectionMistakesEl) sectionMistakesEl.hidden = !mHtml;
+  }
+
+  // SECTION E: TLE / Performance (Render ONLY when execution timed out or suboptimal complexity/warning is genuinely relevant)
+  const measuredTle = execStatus === "time_limit_exceeded";
+  const rawTleExpl = (analysisResult?.complexityAnalysis?.tleExplanation || analysisResult?.tleAnalysis || "").trim();
+  const isRiskComplexity = /(n\^2|n²|n\^3|n³|2\^n|n!|exponential|quadratic|cubic)/i.test(derivedTime || "");
+  const isSuboptimalTime = Boolean(
+    analysisResult?.optimalComplexity?.timeComplexity &&
+    derivedTime &&
+    derivedTime !== "—" &&
+    derivedTime !== analysisResult.optimalComplexity.timeComplexity
+  );
+  const hasExplicitTleWarning = Boolean(rawTleExpl && /(exceed|timeout|tle|bottleneck|quadratic|slow|too many operations)/i.test(rawTleExpl) && !/no runtime timeout|safely below|already optimal/i.test(rawTleExpl));
+  const showTleSection = measuredTle || isRiskComplexity || (isSuboptimalTime && hasExplicitTleWarning);
+
+  if (tleSourceTagEl) {
+    tleSourceTagEl.textContent = measuredTle ? "Measured TLE" : "Theoretical Prediction";
+    tleSourceTagEl.className = `badge-tag ${measuredTle ? "badge-exec-failed" : ""}`;
+  }
+  if (tleBodyEl) {
+    if (measuredTle) {
+      tleBodyEl.innerHTML = `
+        <p><strong>Execution Timed Out:</strong> Your program exceeded the local execution time limit (${lastMentorExecutionResult?.resourceUsage?.executionTimeMs || "budget"} ms).</p>
+        ${rawTleExpl ? `<p>${escapeHTML(rawTleExpl)}</p>` : "<p>Reduce nested work or avoid unbounded loops/recursion.</p>"}
+      `;
+    } else if (showTleSection) {
+      tleBodyEl.innerHTML = rawTleExpl
+        ? `<p>${escapeHTML(rawTleExpl)}</p>`
+        : `<p>Current time complexity (<code>${escapeHTML(derivedTime)}</code>) may risk Time Limit Exceeded on larger inputs compared with the optimal <code>${escapeHTML(analysisResult?.optimalComplexity?.timeComplexity || "faster")}</code> approach.</p>`;
+    } else {
+      tleBodyEl.innerHTML = "";
+    }
+  }
+  if (sectionTleEl) sectionTleEl.hidden = !showTleSection;
+
+  // Keep optional suggested revision card hidden unless actual mistake + concrete corrected snippet exists
+  if (improvementsBodyEl && sectionImpEl) {
+    const fixedSnippet = (hasMistake && (analysisResult?.correctedCode || analysisResult?.improvedCode))
+      ? (analysisResult.correctedCode || analysisResult.improvedCode)
+      : "";
+    if (fixedSnippet && fixedSnippet.trim() !== codeVal) {
+      sectionImpEl.hidden = false;
+      improvementsBodyEl.innerHTML = `<pre class="mentor-code-block"><code>${escapeHTML(fixedSnippet)}</code></pre>`;
+    } else {
+      sectionImpEl.hidden = true;
+      improvementsBodyEl.innerHTML = "";
+    }
+  }
+  if (typeof syncMentorWorkspaceVisuals === "function") {
+    syncMentorWorkspaceVisuals(data, analysisResult);
   }
 }
 
+function switchMentorRightTab(tabKey) {
+  const tabs = [
+    { key: "specs", btn: $("mentorTabBtnSpecs"), panel: $("mentorTabSpecs") },
+    { key: "review", btn: $("mentorTabBtnReview"), panel: $("mentorTabReview") },
+    { key: "solutions", btn: $("mentorTabBtnSolutions"), panel: $("mentorTabSolutions") },
+    { key: "visualizer", btn: $("mentorTabBtnVisualizer"), panel: $("mentorTabVisualizer") }
+  ];
+
+  tabs.forEach(t => {
+    const isActive = t.key === tabKey;
+    if (t.btn) {
+      t.btn.classList.toggle("active", isActive);
+      t.btn.setAttribute("aria-selected", isActive ? "true" : "false");
+    }
+    if (t.panel) {
+      t.panel.hidden = !isActive;
+      if (isActive) t.panel.classList.add("active");
+      else t.panel.classList.remove("active");
+    }
+  });
+}
+
 function switchMentorLearningTab(tabName) {
+  const homeBtn = $("mentorOpenHomeTabBtn");
+  const teachBtn = $("mentorModeTeachBtn");
   const normalBtn = $("mentorModeNormalBtn");
   const animaticBtn = $("mentorModeAnimaticBtn");
   const learningBtn = $("mentorModeLearningBtn");
   const interviewBtn = $("mentorModeInterviewBtn");
+  const homeSection = $("mentorHomeSection");
   const normalWorkspace = $("mentorNormalWorkspace");
   const animaticWorkspace = $("mentorAnimaticWorkspace");
   const learningWorkspace = $("mentorLearningWorkspace");
   const interviewWorkspace = $("mentorInterviewWorkspace");
+  const editorCard = document.querySelector("#mentorNormalWorkspace .editor-card");
+  const learningCard = $("mentorLearningModeCard");
+  const toggleLearnBtn = $("mentorToggleLearningWorkspaceBtn");
+
+  if (typeof stopSyncedMentorPlay === "function") stopSyncedMentorPlay();
+
+  const clearAllTabs = () => {
+    [homeBtn, teachBtn, normalBtn, animaticBtn, learningBtn, interviewBtn].forEach(b => {
+      if (b) {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      }
+    });
+  };
+
+  if (tabName === "home") {
+    stopAnimaticPlayback();
+    clearAllTabs();
+    if (homeBtn) { homeBtn.classList.add("active"); homeBtn.setAttribute("aria-selected", "true"); }
+    if (homeSection) homeSection.hidden = false;
+    if (normalWorkspace) normalWorkspace.hidden = true;
+    if (animaticWorkspace) animaticWorkspace.hidden = true;
+    if (learningWorkspace) learningWorkspace.hidden = true;
+    if (interviewWorkspace) interviewWorkspace.hidden = true;
+    if (typeof loadMentorHomeData === "function") loadMentorHomeData();
+    return;
+  }
+
+  if (homeSection) homeSection.hidden = true;
 
   if (tabName === "animatic") {
     stopAnimaticPlayback();
-    if (normalBtn) { normalBtn.classList.remove("active"); normalBtn.setAttribute("aria-selected", "false"); }
+    clearAllTabs();
     if (animaticBtn) { animaticBtn.classList.add("active"); animaticBtn.setAttribute("aria-selected", "true"); }
-    if (learningBtn) { learningBtn.classList.remove("active"); learningBtn.setAttribute("aria-selected", "false"); }
-    if (interviewBtn) { interviewBtn.classList.remove("active"); interviewBtn.setAttribute("aria-selected", "false"); }
     if (normalWorkspace) normalWorkspace.hidden = true;
     if (animaticWorkspace) animaticWorkspace.hidden = false;
     if (learningWorkspace) learningWorkspace.hidden = true;
@@ -6446,467 +7683,2507 @@ function switchMentorLearningTab(tabName) {
     renderAnimaticStep(animaticState.currentStep);
   } else if (tabName === "learning") {
     stopAnimaticPlayback();
-    if (normalBtn) { normalBtn.classList.remove("active"); normalBtn.setAttribute("aria-selected", "false"); }
-    if (animaticBtn) { animaticBtn.classList.remove("active"); animaticBtn.setAttribute("aria-selected", "false"); }
-    if (learningBtn) { learningBtn.classList.add("active"); learningBtn.setAttribute("aria-selected", "true"); }
-    if (interviewBtn) { interviewBtn.classList.remove("active"); interviewBtn.setAttribute("aria-selected", "false"); }
-    if (normalWorkspace) normalWorkspace.hidden = true;
-    if (animaticWorkspace) animaticWorkspace.hidden = true;
-    if (learningWorkspace) learningWorkspace.hidden = false;
-    if (interviewWorkspace) interviewWorkspace.hidden = true;
-    loadMentorLearningJourney();
+    navigatePage("coach");
+    return;
   } else if (tabName === "interview") {
     stopAnimaticPlayback();
-    if (normalBtn) { normalBtn.classList.remove("active"); normalBtn.setAttribute("aria-selected", "false"); }
-    if (animaticBtn) { animaticBtn.classList.remove("active"); animaticBtn.setAttribute("aria-selected", "false"); }
-    if (learningBtn) { learningBtn.classList.remove("active"); learningBtn.setAttribute("aria-selected", "false"); }
+    clearAllTabs();
     if (interviewBtn) { interviewBtn.classList.add("active"); interviewBtn.setAttribute("aria-selected", "true"); }
     if (normalWorkspace) normalWorkspace.hidden = true;
     if (animaticWorkspace) animaticWorkspace.hidden = true;
     if (learningWorkspace) learningWorkspace.hidden = true;
     if (interviewWorkspace) interviewWorkspace.hidden = false;
     initInterviewWorkspace();
-  } else {
+  } else if (tabName === "teach") {
     stopAnimaticPlayback();
-    if (normalBtn) { normalBtn.classList.add("active"); normalBtn.setAttribute("aria-selected", "true"); }
-    if (animaticBtn) { animaticBtn.classList.remove("active"); animaticBtn.setAttribute("aria-selected", "false"); }
-    if (learningBtn) { learningBtn.classList.remove("active"); learningBtn.setAttribute("aria-selected", "false"); }
-    if (interviewBtn) { interviewBtn.classList.remove("active"); interviewBtn.setAttribute("aria-selected", "false"); }
+    clearAllTabs();
+    if (teachBtn) { teachBtn.classList.add("active"); teachBtn.setAttribute("aria-selected", "true"); }
     if (normalWorkspace) normalWorkspace.hidden = false;
     if (animaticWorkspace) animaticWorkspace.hidden = true;
     if (learningWorkspace) learningWorkspace.hidden = true;
     if (interviewWorkspace) interviewWorkspace.hidden = true;
+    if (editorCard) editorCard.hidden = true;
+    if (learningCard) learningCard.hidden = false;
+    if (toggleLearnBtn) toggleLearnBtn.classList.add("active");
+    if (typeof runMentorLearningAction === "function") {
+      runMentorLearningAction("overview", "understand");
+    }
+  } else {
+    stopAnimaticPlayback();
+    clearAllTabs();
+    if (normalBtn) { normalBtn.classList.add("active"); normalBtn.setAttribute("aria-selected", "true"); }
+    if (normalWorkspace) normalWorkspace.hidden = false;
+    if (animaticWorkspace) animaticWorkspace.hidden = true;
+    if (learningWorkspace) learningWorkspace.hidden = true;
+    if (interviewWorkspace) interviewWorkspace.hidden = true;
+    if (editorCard) editorCard.hidden = false;
+    if (learningCard) learningCard.hidden = true;
+    if (toggleLearnBtn) toggleLearnBtn.classList.remove("active");
   }
 }
 
-// Module 6: Personalized Learning & Adaptive DSA Coach State & Handlers
-const mentorCoachState = {
-  profile: null,
-  loading: false,
-  error: null,
-  revisionFilter: "due",
-  activeConceptId: "arrays-hashing",
-  tutorHintLevel: 1
+// Module 6: Dedicated Learning Coach Module (19-Topic Curriculum, Practice, Mock Tests, Revision & Progress)
+const TOPIC_REVISION_PROMPTS = {
+  "complexity": {
+    focus: "Time & space growth rates, tight bounds, loop nesting, and call-stack depth.",
+    checkpoints: [
+      "What makes O(N log N) dominate O(N^2) once N crosses ~10^4?",
+      "Why does recursion of depth D use O(D) auxiliary space even without extra arrays?",
+      "Identify an amortized O(1) operation such as ArrayList growth."
+    ]
+  },
+  "recursion": {
+    focus: "Base cases, recursive relation, smaller subproblems, and call-stack unwinding.",
+    checkpoints: [
+      "What terminates the recursion before hitting StackOverflowError in Java?",
+      "Contrast top-down parameter passing vs bottom-up return combination.",
+      "Trace the call tree and stack frames for N = 3."
+    ]
+  },
+  "arrays": {
+    focus: "Zero-based contiguous indexing, O(1) random access, and in-place element shifts.",
+    checkpoints: [
+      "Why is inserting or deleting at index 0 O(N) while trailing append is O(1)?",
+      "How do write-index and read-index pointers prevent overwrites during in-place swaps?",
+      "Recall safe middle/boundary checks (`i < nums.length`)."
+    ]
+  },
+  "hashmap": {
+    focus: "Key hashing, bucket collision handling, O(1) expected lookup, and complement indexing.",
+    checkpoints: [
+      "Why must keys in Java HashMap properly contract equals() and hashCode()?",
+      "In Two Sum / Subarray Sum = K, why do we query the map BEFORE inserting the current entry?",
+      "Distinguish O(1) average lookup from O(N) worst-case hash collision degradation."
+    ]
+  },
+  "hashset": {
+    focus: "Unique element membership testing, deduplication, and O(1) lookup invariants.",
+    checkpoints: [
+      "When is HashSet sufficient compared to HashMap?",
+      "How does HashSet enable O(N) sequence-start checks in Longest Consecutive Sequence?",
+      "Remember mutable objects should not be mutated after insertion into a HashSet."
+    ]
+  },
+  "prefix-sum": {
+    focus: "Cumulative totals, range sum identity pref[r + 1] - pref[l], and prefix-frequency maps.",
+    checkpoints: [
+      "Why do 1-indexed prefix arrays pref[0] = 0 eliminate index-zero edge cases?",
+      "How does pref[j] - pref[i] = k turn subarray counting into a HashMap lookup?",
+      "Remember to seed prefixCount.put(0, 1) before iterating."
+    ]
+  },
+  "two-pointers": {
+    focus: "Opposite-end convergence on sorted arrays and slow/fast filtering invariants.",
+    checkpoints: [
+      "Why does sorting unlock valid left++/right-- elimination in sorted pair sums?",
+      "How do you skip consecutive duplicates deterministically in 3Sum?",
+      "Trace loop termination condition: left < right vs left <= right."
+    ]
+  },
+  "sliding-window": {
+    focus: "Dynamic [left, right] window invariants: expand right, shrink left when invalid.",
+    checkpoints: [
+      "What monotonic property allows left to move forward without ever backtracking?",
+      "Contrast fixed-size K window updates vs variable-size while(invalid) shrink loops.",
+      "Double-check whether valid answer updates happen inside or outside the shrink loop."
+    ]
+  },
+  "binary-search": {
+    focus: "Sorted search space halving, overflow-safe midpoint, and closed vs half-open bounds.",
+    checkpoints: [
+      "Why use left + (right - left) / 2 instead of (left + right) / 2 in Java?",
+      "State the exact update rule (right = mid - 1 vs right = mid) matching your loop guard.",
+      "Verify First-True / Lower-Bound tie breaking behavior."
+    ]
+  },
+  "binary-search-on-answer": {
+    focus: "Binary searching monotonic feasibility predicates over min-max or capacity ranges.",
+    checkpoints: [
+      "Verify predicate monotonicity: if capacity X works, must all X' > X also work?",
+      "Set tight low (e.g., max element) and high (e.g., sum of elements) bounds safely with long.",
+      "Separate the feasibility helper canFinish(mid) cleanly from the binary search loop."
+    ]
+  },
+  "linked-lists": {
+    focus: "Node pointer manipulation, dummy sentinel heads, prev/curr/next swaps, and slow/fast pointers.",
+    checkpoints: [
+      "Save curr.next BEFORE reassigning curr.next = prev during in-place reversal.",
+      "How does a dummy node remove null checks when deleting or inserting at head?",
+      "Explain why Floyd slow/fast pointers detect cycles in O(1) space."
+    ]
+  },
+  "stack": {
+    focus: "LIFO state management, bracket matching, and monotonic increasing/decreasing stacks.",
+    checkpoints: [
+      "Why do monotonic stack problems pop indices rather than raw values?",
+      "When each element is pushed at most once and popped at most once, what is total time?",
+      "Prefer ArrayDeque<Integer> over legacy Stack<Integer> in Java."
+    ]
+  },
+  "queue": {
+    focus: "FIFO ordering, level-order snapshot loops, and monotonic deque window extrema.",
+    checkpoints: [
+      "Why snapshot int size = queue.size() at the start of every BFS level?",
+      "How does a double-ended Deque maintain sliding-window maximum in O(N)?",
+      "Distinguish circular array index wrap-around `(tail + 1) % capacity`."
+    ]
+  },
+  "trees": {
+    focus: "Binary tree base cases, DFS pre/in/post-order recursion, BST bounds, and BFS levels.",
+    checkpoints: [
+      "Check root == null immediately before touching root.left or root.right.",
+      "For BST validation, pass (minBound, maxBound) as long down recursive calls.",
+      "Distinguish top-down info passing vs bottom-up subtree height/LCA return values."
+    ]
+  },
+  "dfs-bfs": {
+    focus: "Adjacency lists, grid flood-fill, shortest unweighted BFS paths, and cycle/topological state.",
+    checkpoints: [
+      "Mark nodes/cells visited WHEN enqueuing (not after dequeuing) to prevent duplicates.",
+      "When does BFS guarantee shortest path weight/hops while DFS does not?",
+      "Track 3 states (unvisited, visiting, visited) for directed graph cycle detection."
+    ]
+  },
+  "heaps-priority-queues": {
+    focus: "Binary min-heap / max-heap comparator PriorityQueue in Java and fixed-K retention.",
+    checkpoints: [
+      "For K-th largest element, why keep a MIN-heap of size K rather than sorting all N?",
+      "Write safe PriorityQueue comparators using Integer.compare(a, b) instead of a - b overflow.",
+      "Confirm heap peek is O(1) while offer/poll are O(log K)."
+    ]
+  },
+  "backtracking": {
+    focus: "Decision-tree state search: choose candidate -> recurse -> unchoose/undo mutation cleanly.",
+    checkpoints: [
+      "Copy the current path `new ArrayList<>(path)` when recording results at leaves.",
+      "Skip sorted duplicate choices via `if (i > start && nums[i] == nums[i - 1]) continue`.",
+      "Restore mutable visited flags or grid cells on every exit path."
+    ]
+  },
+  "dynamic-programming": {
+    focus: "State definition, overlapping subproblems, base initialization, and recurrence direction.",
+    checkpoints: [
+      "State in words what dp[i] or dp[i][j] represents before writing any transition loop.",
+      "Check iteration order so dependencies are always computed first (1D vs 2D knapsack).",
+      "Identify when 2D dp can compress to 1D without corrupting same-row dependencies."
+    ]
+  },
+  "greedy": {
+    focus: "Locally optimal invariant proofs, interval sorting keys, and counterexample checks.",
+    checkpoints: [
+      "Sort intervals by end time (non-overlapping selection) vs start time (interval merging).",
+      "Always sanity-check with a small counterexample before assuming greedy works instead of DP.",
+      "Track running reachable maximum bound or tank balance cleanly."
+    ]
+  }
 };
 
-async function loadMentorLearningJourney(forceRefresh = false) {
-  const container = $("mentorLearningWorkspace");
+const learningCoachState = {
+  profile: null,
+  loading: false,
+  syncing: false,
+  error: null,
+  activeSubTab: "roadmap",
+  topicFilter: "all",
+  phaseFilter: "all",
+  searchQuery: "",
+  activeTopicId: null,
+  activeTopicDetail: null,
+  activeSubtopicId: null,
+  topicAssessmentAnswers: {},
+  topicAssessmentResult: null,
+  topicAssessmentPending: false,
+  practiceMode: "topic",
+  practiceTopicFilter: "all",
+  practiceDiffFilter: "all",
+  practiceStatusFilter: "all",
+  practiceSearch: "",
+  mockSetup: {
+    topicIds: [],
+    difficulty: "all",
+    questionCount: 5,
+    timeLimitMinutes: 15
+  },
+  mockPhase: "setup",
+  activeMockTest: null,
+  mockCurrentIndex: 0,
+  mockAnswers: {},
+  mockResults: null,
+  mockTimerId: null,
+  mockSecondsLeft: 0,
+  askAiPending: false,
+  initialized: false
+};
+
+function formatLearningTextHtml(raw) {
+  const escaped = escapeHtml(String(raw || ""));
+  return escaped
+    .replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_m, _lang, code) => `<pre class="coach-code-block"><code>${code.trim()}</code></pre>`)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\n\n+/g, "</p><p>")
+    .replace(/\n/g, "<br>");
+}
+
+function getTopicStatusBadgeClass(level) {
+  const slug = String(level || "Not Started").toLowerCase().replace(/\s+/g, "-");
+  return `coach-status-badge status-${slug}`;
+}
+
+function formatClockSeconds(totalSec) {
+  const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function formatVideoDurationLabel(seconds) {
+  const sec = Math.max(0, Math.round(Number(seconds) || 0));
+  if (!sec) return "";
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}m ${String(s).padStart(2, "0")}s`;
+}
+
+const APPROVED_LAB_VIDEOS = {
+  basicSorting: {
+    id: "vid-basic-sorting",
+    url: "/learning-videos/basic_sorting.mp4",
+    coverUrl: "/video-covers/basic-sorting-cover.svg",
+    title: "Basic Sorting (Bubble, Selection & Insertion)",
+    category: "Sorting",
+    durationSeconds: 110,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  mergeSort: {
+    id: "vid-merge-sort",
+    url: "/learning-videos/merge_sort.mp4",
+    coverUrl: "/video-covers/merge-sort-cover.svg",
+    title: "Merge Sort",
+    category: "Sorting",
+    durationSeconds: 97,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  quickSort: {
+    id: "vid-quick-sort",
+    url: "/learning-videos/quick_sort.mp4",
+    coverUrl: "/video-covers/quick-sort-cover.svg",
+    title: "Quick Sort",
+    category: "Sorting",
+    durationSeconds: 96,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  binarySearch: {
+    id: "vid-binary-search",
+    url: "/learning-videos/binary-search.mp4",
+    coverUrl: "/video-covers/binary-search-cover.svg",
+    title: "Binary Search",
+    category: "Searching",
+    durationSeconds: 32,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  hashmap: {
+    id: "vid-hashmap",
+    url: "/learning-videos/hashmap_exp.mp4",
+    coverUrl: "/video-covers/hashmap-cover.svg",
+    title: "Hashing & HashMap",
+    category: "Hashing",
+    durationSeconds: 78,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  linkedLists: {
+    id: "vid-linked-lists",
+    url: "/learning-videos/linked-lists-explained.mp4",
+    coverUrl: "/video-covers/linked-lists-cover.svg",
+    title: "Linked Lists",
+    category: "Linked Lists",
+    durationSeconds: 85,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  stack: {
+    id: "vid-stack",
+    url: "/learning-videos/stack-explained.mp4",
+    coverUrl: "/video-covers/stack-cover.svg",
+    title: "Stack",
+    category: "Stacks",
+    durationSeconds: 77,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  queue: {
+    id: "vid-queue",
+    url: "/learning-videos/queue-explained.mp4",
+    coverUrl: "/video-covers/queue-cover.svg",
+    title: "Queue",
+    category: "Queues",
+    durationSeconds: 86,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  treesFundamentals: {
+    id: "vid-trees-fundamentals",
+    url: "/learning-videos/trees-explained.mp4",
+    coverUrl: "/video-covers/trees-fundamentals-cover.svg",
+    title: "Trees Fundamentals",
+    category: "Trees",
+    durationSeconds: 86,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  treeTraversal: {
+    id: "vid-tree-traversal",
+    url: "/learning-videos/tree_traversal.mp4",
+    coverUrl: "/video-covers/tree-traversal-cover.svg",
+    title: "Tree Traversal",
+    category: "Trees",
+    durationSeconds: 101,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  heapPriorityQueue: {
+    id: "vid-heap-priority-queue",
+    url: "/learning-videos/heap_priority_queue.mp4",
+    coverUrl: "/video-covers/heap-priority-queue-cover.svg",
+    title: "Heap & Priority Queue",
+    category: "Heaps",
+    durationSeconds: 101,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  },
+  graphTraversal: {
+    id: "vid-graph-traversal",
+    url: "/learning-videos/graph_treversal.mp4",
+    coverUrl: "/video-covers/graph-traversal-cover.svg",
+    title: "Graph Traversal (BFS & DFS)",
+    category: "Graphs",
+    durationSeconds: 110,
+    brandLabel: "DSAverse",
+    brandSublabel: "Visual Learning"
+  }
+};
+
+const ALGORITHM_VIDEO_MAP = {
+  "bubble-sort": [APPROVED_LAB_VIDEOS.basicSorting],
+  "selection-sort": [APPROVED_LAB_VIDEOS.basicSorting],
+  "insertion-sort": [APPROVED_LAB_VIDEOS.basicSorting],
+  "merge-sort": [APPROVED_LAB_VIDEOS.mergeSort],
+  "quick-sort": [APPROVED_LAB_VIDEOS.quickSort],
+  "binary-search": [APPROVED_LAB_VIDEOS.binarySearch],
+  "two-sum": [APPROVED_LAB_VIDEOS.hashmap],
+  "stack-operations": [APPROVED_LAB_VIDEOS.stack],
+  "queue-operations": [APPROVED_LAB_VIDEOS.queue],
+  "linked-list-traversal": [APPROVED_LAB_VIDEOS.linkedLists],
+  "reverse-linked-list": [APPROVED_LAB_VIDEOS.linkedLists],
+  "tree-inorder-traversal": [APPROVED_LAB_VIDEOS.treeTraversal, APPROVED_LAB_VIDEOS.treesFundamentals],
+  "tree-level-order": [APPROVED_LAB_VIDEOS.treeTraversal, APPROVED_LAB_VIDEOS.treesFundamentals],
+  "graph-bfs": [APPROVED_LAB_VIDEOS.graphTraversal],
+  "graph-dfs": [APPROVED_LAB_VIDEOS.graphTraversal]
+};
+
+function pauseAllLearningVideos() {
+  document.querySelectorAll("video.dsaverse-video-player").forEach(v => {
+    try {
+      if (!v.paused) v.pause();
+    } catch {}
+  });
+}
+
+function mountDsaverseVideoPanel({ cardEl, headingEl, switcherEl, mountEl, videos = [], contextTitle = "" }) {
+  if (!cardEl || !mountEl) return;
+  const validVideos = Array.isArray(videos) ? videos.filter(v => v && v.url) : [];
+  if (!validVideos.length) {
+    pauseAllLearningVideos();
+    cardEl.hidden = true;
+    mountEl.innerHTML = "";
+    if (switcherEl) {
+      switcherEl.hidden = true;
+      switcherEl.innerHTML = "";
+    }
+    return;
+  }
+
+  let activeIndex = 0;
+
+  const renderVideoAt = idx => {
+    const vid = validVideos[idx] || validVideos[0];
+    if (headingEl) {
+      const cleanTitle = vid.title || contextTitle || "Visual Explanation";
+      headingEl.textContent = cleanTitle;
+    }
+
+    if (switcherEl) {
+      if (validVideos.length > 1) {
+        switcherEl.hidden = false;
+        switcherEl.innerHTML = validVideos.map((item, i) => `
+          <button type="button" class="coach-filter-pill ${i === idx ? "active" : ""}" data-vid-idx="${i}">
+            ${escapeHtml(i === 0 ? "Part 1" : `Part ${i + 1}`)}: ${escapeHtml((item.title || "").split("—")[0].trim())}
+          </button>
+        `).join("");
+        switcherEl.querySelectorAll("button[data-vid-idx]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const nextIdx = Number(btn.dataset.vidIdx) || 0;
+            if (nextIdx !== activeIndex) {
+              activeIndex = nextIdx;
+              renderVideoAt(activeIndex);
+            }
+          });
+        });
+      } else {
+        switcherEl.hidden = true;
+        switcherEl.innerHTML = "";
+      }
+    }
+
+    const durLabel = formatVideoDurationLabel(vid.durationSeconds);
+    mountEl.innerHTML = `
+      <div class="dsaverse-video-meta-row">
+        <span class="badge-tag is-ready">${escapeHtml(vid.brandLabel || "DSAverse")} &middot; ${escapeHtml(vid.brandSublabel || "Visual Learning")}</span>
+        ${durLabel ? `<span class="badge-tag">Duration: ${escapeHtml(durLabel)}</span>` : ""}
+        <span class="badge-tag">Audio included</span>
+      </div>
+      <div class="dsaverse-video-frame">
+        <video class="dsaverse-video-player" controls controlsList="nodownload" preload="none" playsinline aria-label="${escapeHtml(vid.title || contextTitle || "Algorithm explanation video")}">
+          <source src="${escapeHtml(vid.url)}" type="video/mp4">
+          Your browser does not support HTML5 video playback.
+        </video>
+      </div>
+      <div class="dsaverse-video-status" hidden></div>
+    `;
+
+    const videoEl = mountEl.querySelector("video.dsaverse-video-player");
+    const statusEl = mountEl.querySelector(".dsaverse-video-status");
+    if (videoEl) {
+      videoEl.muted = false;
+      videoEl.defaultMuted = false;
+
+      videoEl.addEventListener("waiting", () => {
+        if (statusEl && !videoEl.paused) {
+          statusEl.hidden = false;
+          statusEl.className = "dsaverse-video-status is-loading";
+          statusEl.textContent = "Buffering video stream...";
+        }
+      });
+      const clearStatus = () => {
+        if (statusEl) {
+          statusEl.hidden = true;
+          statusEl.textContent = "";
+        }
+      };
+      videoEl.addEventListener("canplay", clearStatus);
+      videoEl.addEventListener("playing", clearStatus);
+      videoEl.addEventListener("loadeddata", clearStatus);
+      videoEl.addEventListener("error", () => {
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.className = "dsaverse-video-status is-error";
+          statusEl.innerHTML = `Unable to load video stream right now. <button type="button" class="btn btn-light btn-sm btn-retry-video">Retry</button>`;
+          statusEl.querySelector(".btn-retry-video")?.addEventListener("click", () => {
+            renderVideoAt(activeIndex);
+          });
+        }
+      });
+    }
+  };
+
+  cardEl.hidden = false;
+  renderVideoAt(activeIndex);
+}
+
+async function openVisualizerForAlgorithm(algorithmId) {
+  showPage("visualizer");
+  if (typeof initVisualizerPage === "function") {
+    await initVisualizerPage();
+  }
+  const mapped = ALGORITHM_VIDEO_MAP[algorithmId];
+  const video = Array.isArray(mapped) && mapped.length ? mapped[0] : null;
+  if (video && typeof openVisualizerVideo === "function") {
+    openVisualizerVideo(video.id);
+  } else if (algorithmId && typeof openUnavailableVisualizerVideo === "function") {
+    openUnavailableVisualizerVideo(algorithmId);
+  }
+}
+
+async function openPracticeProblemInMentor(problem = {}) {
+  const slug = String(problem.slug || "").trim();
+  const title = String(problem.title || slug || "Selected Problem").trim();
+  let resolvedProblem = {
+    slug: slug || null,
+    title,
+    difficulty: problem.difficulty || "Medium",
+    url: problem.leetcodeUrl || problem.url || (slug ? `https://leetcode.com/problems/${encodeURIComponent(slug)}/` : ""),
+    isCanonical: Boolean(problem.isCanonicalSupported),
+    blankEditor: problem.blankEditor !== false
+  };
+
+  if (slug) {
+    try {
+      const searchRes = await apiRequest(`/api/ai-code-mentor/problems/search?q=${encodeURIComponent(slug)}`);
+      const hits = Array.isArray(searchRes?.results) ? searchRes.results : [];
+      const exactHit = hits.find(h => String(h.slug || "").toLowerCase() === slug.toLowerCase()) || hits[0];
+      if (exactHit) {
+        resolvedProblem = {
+          ...exactHit,
+          blankEditor: problem.blankEditor !== false
+        };
+      }
+    } catch (_err) {
+      // Fallback to direct metadata
+    }
+  }
+
+  await openAiCodeMentorWorkspace(resolvedProblem);
+}
+
+function stopCoachMockTimer() {
+  if (learningCoachState.mockTimerId) {
+    clearInterval(learningCoachState.mockTimerId);
+    learningCoachState.mockTimerId = null;
+  }
+}
+
+function getDsaSheetTopics() {
+  return Array.isArray(window.DSA_ROADMAP_SHEET) ? window.DSA_ROADMAP_SHEET : [];
+}
+
+const coachArraysProgressState = {
+  loaded: false,
+  completedIds: new Set(),
+  activeSection: "roadmap",
+  practiceDifficulty: "ALL",
+  expandedIds: new Set(["sec-fundamentals"]),
+  isOpen: false,
+  pendingIds: new Set()
+};
+
+function getArraysSheetData() {
+  return window.DSA_ARRAYS_SHEET || null;
+}
+
+function getArraysRoadmapSectionIds(sec) {
+  if (!sec) return [];
+  if (sec.kind === "fundamentals" || sec.kind === "logic" || sec.kind === "patterns") {
+    return (sec.items || []).map((i) => i.id);
+  }
+  if (sec.kind === "questions") {
+    return sec.questionIds || [];
+  }
+  if (sec.kind === "advanced") {
+    return [...(sec.techniques || []).map((t) => t.id), ...(sec.questionIds || [])];
+  }
+  return [];
+}
+
+function getArraysProgressStats() {
+  const data = getArraysSheetData();
+  if (!data || !Array.isArray(data.trackableIds)) {
+    return {
+      completedCount: 0,
+      totalCount: 0,
+      percent: 0,
+      bySection: { roadmap: [0, 0], notes: [0, 0], java: [0, 0], practice: [0, 0], patterns: [0, 0] }
+    };
+  }
+  const done = coachArraysProgressState.completedIds;
+  const countList = (arr) => [arr.filter((item) => done.has(item.id)).length, arr.length];
+  const roadmapIds = (data.roadmapSections || []).flatMap(getArraysRoadmapSectionIds);
+  const roadmap = [roadmapIds.filter((id) => done.has(id)).length, roadmapIds.length];
+  const notes = countList(data.notes || []);
+  const java = countList(data.javaExamples || []);
+  const practice = countList(data.practiceQuestions || []);
+  const patterns = countList(data.tricksAndPatterns || []);
+  const totalCount = data.trackableIds.length;
+  const completedCount = data.trackableIds.filter((id) => done.has(id)).length;
+  const percent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  return { completedCount, totalCount, percent, bySection: { roadmap, notes, java, practice, patterns } };
+}
+
+function updateCoachOverallProgressUI() {
+  const fundStats = getFundamentalsProgressStats();
+  const arraysStats = getArraysProgressStats();
+  const stringsStats = getStringsProgressStats();
+  const completed = fundStats.completedCount + arraysStats.completedCount + stringsStats.completedCount;
+  const total = fundStats.totalCount + arraysStats.totalCount + stringsStats.totalCount;
+  const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+  const textEl = $("coachOverallProgressText");
+  const fillEl = $("coachOverallProgressFill");
+  if (textEl) textEl.textContent = `${completed} / ${total} (${pct}%)`;
+  if (fillEl) fillEl.style.width = `${pct}%`;
+}
+
+async function loadCoachArraysProgress() {
+  try {
+    const res = await apiRequest("/api/learning-coach/progress");
+    const pfIds = res?.topics?.["programming-fundamentals"]?.completedIds;
+    if (Array.isArray(pfIds)) {
+      coachFundamentalsProgressState.completedIds = new Set(pfIds);
+      coachFundamentalsProgressState.loaded = true;
+    }
+    const ids = res?.topics?.arrays?.completedIds;
+    if (Array.isArray(ids)) {
+      coachArraysProgressState.completedIds = new Set(ids);
+      coachArraysProgressState.loaded = true;
+    }
+    const strIds = res?.topics?.strings?.completedIds;
+    if (Array.isArray(strIds)) {
+      coachStringsProgressState.completedIds = new Set(strIds);
+      coachStringsProgressState.loaded = true;
+    }
+  } catch {
+    // Keep existing local state if unauthenticated or offline
+  }
+  updateCoachOverallProgressUI();
+  renderLearningCoachSheet();
+  if (coachFundamentalsProgressState.isOpen) {
+    renderFundamentalsLearningSheet();
+  }
+  if (coachArraysProgressState.isOpen) {
+    renderArraysLearningSheet();
+  }
+  if (coachStringsProgressState.isOpen) {
+    renderStringsLearningSheet();
+  }
+}
+
+async function toggleArraysTrackableItem(itemId, nextCompleted) {
+  const data = getArraysSheetData();
+  if (!data || !data.trackableIds.includes(itemId) || coachArraysProgressState.pendingIds.has(itemId)) return;
+
+  const prevHad = coachArraysProgressState.completedIds.has(itemId);
+  if (nextCompleted) coachArraysProgressState.completedIds.add(itemId);
+  else coachArraysProgressState.completedIds.delete(itemId);
+
+  coachArraysProgressState.pendingIds.add(itemId);
+  updateCoachOverallProgressUI();
+  renderLearningCoachSheet();
+  if (coachArraysProgressState.isOpen) renderArraysLearningSheet();
+
+  try {
+    const res = await apiRequest(`/api/learning-coach/progress/arrays/items/${encodeURIComponent(itemId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ completed: Boolean(nextCompleted) })
+    });
+    if (Array.isArray(res?.completedIds)) {
+      coachArraysProgressState.completedIds = new Set(res.completedIds);
+    }
+  } catch (err) {
+    if (prevHad) coachArraysProgressState.completedIds.add(itemId);
+    else coachArraysProgressState.completedIds.delete(itemId);
+    if (typeof showToast === "function") {
+      showToast(err?.message || "Could not save progress. Please try again.", "error");
+    }
+  } finally {
+    coachArraysProgressState.pendingIds.delete(itemId);
+    updateCoachOverallProgressUI();
+    renderLearningCoachSheet();
+    if (coachArraysProgressState.isOpen) renderArraysLearningSheet();
+  }
+}
+
+function renderArraysNoteBlocks(note) {
+  const blocksHtml = (note.blocks || []).map((b) => `
+    <div class="coach-note-subblock">
+      ${b.heading ? `<h5 class="coach-note-subheading">${escapeHtml(b.heading)}</h5>` : ""}
+      ${(b.paragraphs || []).map((p) => `<p class="coach-note-para">${escapeHtml(p)}</p>`).join("")}
+      ${(b.bullets && b.bullets.length) ? `
+        <ul class="coach-note-bullets">
+          ${b.bullets.map((li) => `<li>${escapeHtml(li)}</li>`).join("")}
+        </ul>
+      ` : ""}
+    </div>
+  `).join("");
+
+  const diagramHtml = note.diagram ? `
+    <div class="coach-array-diagram">
+      <div class="coach-array-diagram-cap">${escapeHtml(note.diagram.caption)}</div>
+      <div class="coach-array-cells">
+        ${note.diagram.cells.map((val, idx) => `
+          <div class="coach-array-cell-wrap">
+            <div class="coach-array-cell">${escapeHtml(String(val))}</div>
+            <div class="coach-array-idx">[${idx}]</div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  ` : "";
+
+  const tableHtml = note.table ? `
+    <div class="coach-table-wrap">
+      <table class="coach-data-table">
+        <thead>
+          <tr>${note.table.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr>
+        </thead>
+        <tbody>
+          ${note.table.rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}
+        </tbody>
+      </table>
+    </div>
+  ` : "";
+
+  const codeHtml = note.code ? `
+    <div class="coach-code-card">
+      <div class="coach-code-head">
+        <span>Java Example</span>
+        <button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(note.code)}">Copy</button>
+      </div>
+      <pre class="coach-code-pre"><code>${escapeHtml(note.code)}</code></pre>
+    </div>
+  ` : "";
+
+  return `${blocksHtml}${diagramHtml}${tableHtml}${codeHtml}`;
+}
+
+function renderArraysQuestionRowsHtml(questions, done, expandedIds) {
+  return questions.map((q) => {
+    const checked = done.has(q.id);
+    const isDetailOpen = expandedIds.has(`qdet:${q.id}`);
+    const diffClass = q.difficulty.toLowerCase();
+    return `
+      <div class="coach-rm-q-block ${checked ? "is-done" : ""}">
+        <div class="coach-rm-q-row">
+          <div class="coach-rm-q-left">
+            <input type="checkbox" class="coach-track-checkbox" aria-label="Mark ${escapeHtml(q.title)} solved" data-item-id="${escapeHtml(q.id)}" ${checked ? "checked" : ""}>
+            <button type="button" class="coach-rm-q-title-btn" data-toggle-expand="qdet:${escapeHtml(q.id)}" aria-expanded="${isDetailOpen}">
+              <span class="coach-row-arrow" aria-hidden="true">${isDetailOpen ? "&#9662;" : "&#9656;"}</span>
+              <span>${escapeHtml(q.title)}</span>
+            </button>
+          </div>
+          <div class="coach-rm-q-right">
+            <span class="coach-diff-badge is-${diffClass}">${escapeHtml(q.difficulty)}</span>
+            <span class="coach-pattern-tag">${escapeHtml(q.pattern)}</span>
+            <span class="coach-platform-cell">${escapeHtml(q.platform)}</span>
+            ${q.url ? `<a class="coach-q-link" href="${escapeHtml(q.url)}" target="_blank" rel="noopener noreferrer">Solve &rarr;</a>` : `<span class="coach-pattern-tag">Original Exercise</span>`}
+          </div>
+        </div>
+        ${isDetailOpen ? `
+          <div class="coach-rm-q-detail">
+            <div><strong>Pattern:</strong> ${escapeHtml(q.pattern)} &middot; <strong>Complexity:</strong> ${escapeHtml(q.complexity || "See optimal solution")}</div>
+            <div><strong>Approach Hint:</strong> ${escapeHtml(q.hint || "Trace small examples and check edge cases.")}</div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function renderArraysRoadmapTab(data, done) {
+  const expanded = coachArraysProgressState.expandedIds;
+  const qMap = new Map((data.practiceQuestions || []).map((q) => [q.id, q]));
+
+  return `
+    <div class="coach-rm-stack">
+      ${(data.roadmapSections || []).map((sec) => {
+        const isSecOpen = expanded.has(sec.id);
+        const ids = getArraysRoadmapSectionIds(sec);
+        const secDone = ids.filter((id) => done.has(id)).length;
+        const secTotal = ids.length;
+        const secPct = secTotal > 0 ? Math.round((secDone / secTotal) * 100) : 0;
+
+        let childrenHtml = "";
+        if (isSecOpen) {
+          if (sec.kind === "fundamentals") {
+            childrenHtml = (sec.items || []).map((item) => {
+              const isOpen = expanded.has(item.id);
+              const checked = done.has(item.id);
+              return `
+                <div class="coach-rm-node ${checked ? "is-done" : ""}">
+                  <div class="coach-rm-node-head">
+                    <button type="button" class="coach-rm-node-trigger" data-toggle-expand="${escapeHtml(item.id)}" aria-expanded="${isOpen}">
+                      <span class="coach-row-arrow" aria-hidden="true">${isOpen ? "&#9662;" : "&#9656;"}</span>
+                      <span class="coach-rm-node-title">${escapeHtml(item.title)}</span>
+                    </button>
+                    <label class="coach-check-pill">
+                      <input type="checkbox" class="coach-track-checkbox" data-item-id="${escapeHtml(item.id)}" ${checked ? "checked" : ""}>
+                      <span>${checked ? "Completed" : "Mark Done"}</span>
+                    </label>
+                  </div>
+                  ${isOpen ? `
+                    <div class="coach-rm-node-body">
+                      <div class="coach-rm-subchips">
+                        ${(item.subitems || []).map((s) => `<span class="coach-rm-subchip">${escapeHtml(s)}</span>`).join("")}
+                      </div>
+                      <p class="coach-note-para">${escapeHtml(item.explanation)}</p>
+                      ${item.rules?.length ? `<ul class="coach-note-bullets">${item.rules.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
+                      <div class="coach-code-card">
+                        <div class="coach-code-head">
+                          <span>Java Example</span>
+                          <button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(item.javaCode)}">Copy</button>
+                        </div>
+                        <pre class="coach-code-pre"><code>${escapeHtml(item.javaCode)}</code></pre>
+                      </div>
+                      <div class="coach-rm-meta-grid">
+                        <div class="coach-rm-meta-box"><strong>Dry Run:</strong> ${escapeHtml(item.dryRun)}</div>
+                        <div class="coach-rm-meta-box"><strong>Complexity:</strong> ${escapeHtml(item.complexity)}</div>
+                        <div class="coach-rm-meta-box coach-rm-mistake"><strong>Common Mistake:</strong> ${escapeHtml(item.commonMistake)}</div>
+                      </div>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("");
+          } else if (sec.kind === "logic") {
+            childrenHtml = (sec.items || []).map((item) => {
+              const isOpen = expanded.has(item.id);
+              const checked = done.has(item.id);
+              return `
+                <div class="coach-rm-node ${checked ? "is-done" : ""}">
+                  <div class="coach-rm-node-head">
+                    <button type="button" class="coach-rm-node-trigger" data-toggle-expand="${escapeHtml(item.id)}" aria-expanded="${isOpen}">
+                      <span class="coach-row-arrow" aria-hidden="true">${isOpen ? "&#9662;" : "&#9656;"}</span>
+                      <span class="coach-rm-node-title">${escapeHtml(item.title)}</span>
+                    </button>
+                    <label class="coach-check-pill">
+                      <input type="checkbox" class="coach-track-checkbox" data-item-id="${escapeHtml(item.id)}" ${checked ? "checked" : ""}>
+                      <span>${checked ? "Solved" : "Mark Done"}</span>
+                    </label>
+                  </div>
+                  ${isOpen ? `
+                    <div class="coach-rm-node-body">
+                      <p class="coach-note-para">${escapeHtml(item.explanation)}</p>
+                      <div class="coach-code-card">
+                        <div class="coach-code-head">
+                          <span>Java</span>
+                          <button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(item.javaCode)}">Copy</button>
+                        </div>
+                        <pre class="coach-code-pre"><code>${escapeHtml(item.javaCode)}</code></pre>
+                      </div>
+                      <div class="coach-rm-meta-grid">
+                        <div class="coach-rm-meta-box"><strong>Dry Run:</strong> ${escapeHtml(item.dryRun)}</div>
+                        <div class="coach-rm-meta-box"><strong>Complexity:</strong> ${escapeHtml(item.complexity)}</div>
+                        <div class="coach-rm-meta-box coach-rm-mistake"><strong>Common Mistake:</strong> ${escapeHtml(item.commonMistake)}</div>
+                      </div>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("");
+          } else if (sec.kind === "questions") {
+            const qs = (sec.questionIds || []).map((id) => qMap.get(id)).filter(Boolean);
+            childrenHtml = renderArraysQuestionRowsHtml(qs, done, expanded);
+          } else if (sec.kind === "patterns") {
+            childrenHtml = (sec.items || []).map((pat) => {
+              const isOpen = expanded.has(pat.id);
+              const checked = done.has(pat.id);
+              return `
+                <div class="coach-rm-node ${checked ? "is-done" : ""}">
+                  <div class="coach-rm-node-head">
+                    <button type="button" class="coach-rm-node-trigger" data-toggle-expand="${escapeHtml(pat.id)}" aria-expanded="${isOpen}">
+                      <span class="coach-row-arrow" aria-hidden="true">${isOpen ? "&#9662;" : "&#9656;"}</span>
+                      <span class="coach-rm-node-title">${escapeHtml(pat.title)}</span>
+                    </button>
+                    <label class="coach-check-pill">
+                      <input type="checkbox" class="coach-track-checkbox" data-item-id="${escapeHtml(pat.id)}" ${checked ? "checked" : ""}>
+                      <span>${checked ? "Mastered" : "Mark Done"}</span>
+                    </label>
+                  </div>
+                  ${isOpen ? `
+                    <div class="coach-rm-node-body">
+                      <div class="coach-rm-subchips">
+                        ${(pat.subtopics || []).map((s) => `<span class="coach-rm-subchip">${escapeHtml(s)}</span>`).join("")}
+                      </div>
+                      <div class="coach-rm-meta-grid">
+                        <div class="coach-rm-meta-box"><strong>1. What is it?</strong> ${escapeHtml(pat.whatIsIt)}</div>
+                        <div class="coach-rm-meta-box"><strong>2. Why use it?</strong> ${escapeHtml(pat.whyUseIt)}</div>
+                        <div class="coach-rm-meta-box"><strong>3. When to recognize:</strong> ${escapeHtml(pat.whenToRecognize)}</div>
+                        <div class="coach-rm-meta-box"><strong>4. Brute force:</strong> ${escapeHtml(pat.bruteForce)}</div>
+                        <div class="coach-rm-meta-box"><strong>5. Optimized:</strong> ${escapeHtml(pat.optimized)}</div>
+                      </div>
+                      <div class="coach-code-card">
+                        <div class="coach-code-head">
+                          <span>6. Java Example</span>
+                          <button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(pat.javaExample)}">Copy</button>
+                        </div>
+                        <pre class="coach-code-pre"><code>${escapeHtml(pat.javaExample)}</code></pre>
+                      </div>
+                      <div class="coach-rm-meta-grid">
+                        <div class="coach-rm-meta-box"><strong>7. Dry Run:</strong> ${escapeHtml(pat.dryRun)}</div>
+                        <div class="coach-rm-meta-box"><strong>8. Time Complexity:</strong> ${escapeHtml(pat.timeComplexity)} &middot; <strong>9. Space:</strong> ${escapeHtml(pat.spaceComplexity)}</div>
+                        <div class="coach-rm-meta-box coach-rm-mistake"><strong>10. Common Mistakes:</strong> ${escapeHtml(pat.commonMistakes)}</div>
+                        <div class="coach-rm-meta-box"><strong>11. Related Practice:</strong> ${(pat.relatedQuestions || []).map((q) => escapeHtml(q)).join(", ")}</div>
+                      </div>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("");
+          } else if (sec.kind === "advanced") {
+            const techHtml = (sec.techniques || []).map((t) => {
+              const isOpen = expanded.has(t.id);
+              const checked = done.has(t.id);
+              return `
+                <div class="coach-rm-node ${checked ? "is-done" : ""}">
+                  <div class="coach-rm-node-head">
+                    <button type="button" class="coach-rm-node-trigger" data-toggle-expand="${escapeHtml(t.id)}" aria-expanded="${isOpen}">
+                      <span class="coach-row-arrow" aria-hidden="true">${isOpen ? "&#9662;" : "&#9656;"}</span>
+                      <span class="coach-rm-node-title">${escapeHtml(t.title)}</span>
+                    </button>
+                    <label class="coach-check-pill">
+                      <input type="checkbox" class="coach-track-checkbox" data-item-id="${escapeHtml(t.id)}" ${checked ? "checked" : ""}>
+                      <span>${checked ? "Completed" : "Mark Done"}</span>
+                    </label>
+                  </div>
+                  ${isOpen ? `
+                    <div class="coach-rm-node-body">
+                      <div class="coach-rm-subchips">
+                        ${(t.subitems || []).map((s) => `<span class="coach-rm-subchip">${escapeHtml(s)}</span>`).join("")}
+                      </div>
+                      <p class="coach-note-para">${escapeHtml(t.explanation)}</p>
+                      <div class="coach-code-card">
+                        <div class="coach-code-head">
+                          <span>Java</span>
+                          <button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(t.javaCode)}">Copy</button>
+                        </div>
+                        <pre class="coach-code-pre"><code>${escapeHtml(t.javaCode)}</code></pre>
+                      </div>
+                      <div class="coach-rm-meta-grid">
+                        <div class="coach-rm-meta-box"><strong>Complexity:</strong> ${escapeHtml(t.complexity)}</div>
+                        <div class="coach-rm-meta-box coach-rm-mistake"><strong>Common Mistake:</strong> ${escapeHtml(t.commonMistake)}</div>
+                      </div>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("");
+            const qs = (sec.questionIds || []).map((id) => qMap.get(id)).filter(Boolean);
+            childrenHtml = `${techHtml}<div class="coach-rm-q-group-label">Medium &amp; Hard Interview Problems (${qs.length})</div>${renderArraysQuestionRowsHtml(qs, done, expanded)}`;
+          }
+        }
+
+        return `
+          <section class="coach-rm-section ${isSecOpen ? "is-open" : ""}" data-rm-sec="${escapeHtml(sec.id)}">
+            <div class="coach-rm-section-head">
+              <button type="button" class="coach-rm-section-trigger" data-toggle-expand="${escapeHtml(sec.id)}" aria-expanded="${isSecOpen}">
+                <span class="coach-row-arrow" aria-hidden="true">${isSecOpen ? "&#9662;" : "&#9656;"}</span>
+                <span class="coach-sec-code">${escapeHtml(String(sec.order).padStart(2, "0"))}</span>
+                <div class="coach-rm-sec-copy">
+                  <div class="coach-note-title">${escapeHtml(sec.title)}</div>
+                  <div class="coach-note-desc">${escapeHtml(sec.subtitle)}</div>
+                </div>
+              </button>
+              <div class="coach-rm-sec-prog">
+                <span class="coach-empty-bar coach-empty-bar-sm"><span class="coach-empty-bar-fill" style="width: ${secPct}%"></span></span>
+                <span class="coach-empty-count">${secDone}/${secTotal}</span>
+              </div>
+            </div>
+            ${isSecOpen ? `<div class="coach-rm-children">${childrenHtml}</div>` : ""}
+          </section>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function renderArraysLearningSheet() {
+  const view = $("coachArraysView");
+  const data = getArraysSheetData();
+  if (!view || !data) return;
+
+  const stats = getArraysProgressStats();
+  const done = coachArraysProgressState.completedIds;
+  const activeSec = coachArraysProgressState.activeSection;
+
+  const sectionsMeta = [
+    { id: "roadmap", label: "Arrays Roadmap", meta: `${stats.bySection.roadmap[0]}/${stats.bySection.roadmap[1]}` },
+    { id: "notes", label: "A. Notes", meta: `${stats.bySection.notes[0]}/${stats.bySection.notes[1]}` },
+    { id: "ppt", label: "B. PPT / Visual Learning", meta: `${data.ppt.slideCount} Slides` },
+    { id: "java", label: "C. Java Syntax & Examples", meta: `${stats.bySection.java[0]}/${stats.bySection.java[1]}` },
+    { id: "practice", label: "D. Practice Questions", meta: `${stats.bySection.practice[0]}/${stats.bySection.practice[1]}` },
+    { id: "patterns", label: "E. Tricks & Patterns", meta: `${stats.bySection.patterns[0]}/${stats.bySection.patterns[1]}` },
+    { id: "resources", label: "F. External Resources", meta: `${data.externalResources.length} Links` }
+  ];
+
+  let bodyHtml = "";
+  if (activeSec === "roadmap") {
+    bodyHtml = renderArraysRoadmapTab(data, done);
+  } else if (activeSec === "notes") {
+    bodyHtml = `
+      <div class="coach-section-stack">
+        ${data.notes.map((note, idx) => {
+          const checked = done.has(note.id);
+          return `
+            <details class="coach-note-card ${checked ? "is-done" : ""}" ${idx === 0 ? "open" : ""}>
+              <summary class="coach-note-summary">
+                <div class="coach-note-summary-left">
+                  <span class="coach-sec-code">${escapeHtml(note.code)}</span>
+                  <div>
+                    <div class="coach-note-title">${escapeHtml(note.title)}</div>
+                    <div class="coach-note-desc">${escapeHtml(note.summary)}</div>
+                  </div>
+                </div>
+                <label class="coach-check-pill">
+                  <input type="checkbox" class="coach-track-checkbox" data-item-id="${escapeHtml(note.id)}" ${checked ? "checked" : ""}>
+                  <span>${checked ? "Completed" : "Mark Read"}</span>
+                </label>
+              </summary>
+              <div class="coach-note-body">
+                ${renderArraysNoteBlocks(note)}
+              </div>
+            </details>
+          `;
+        }).join("")}
+      </div>
+    `;
+  } else if (activeSec === "ppt") {
+    bodyHtml = `
+      <div class="coach-ppt-panel">
+        <div class="coach-ppt-hero">
+          <div>
+            <span class="coach-eyebrow">ACTUAL POWERPOINT FILE (.PPTX)</span>
+            <h3 class="coach-ppt-title">${escapeHtml(data.ppt.title)}</h3>
+            <p class="coach-ppt-meta">File: <code>${escapeHtml(data.ppt.filename)}</code> &middot; ${data.ppt.slideCount} Slides &middot; ${escapeHtml(data.ppt.theme)}</p>
+          </div>
+          <div class="coach-ppt-actions">
+            <a class="coach-ppt-download-btn" href="${escapeHtml(data.ppt.downloadUrl)}" download="${escapeHtml(data.ppt.filename)}">Download .pptx (${data.ppt.slideCount} Slides)</a>
+          </div>
+        </div>
+        <div class="coach-ppt-outline">
+          <h4 class="coach-ppt-outline-title">Included Slide Deck Outline</h4>
+          <ol class="coach-ppt-slide-list">
+            ${data.ppt.slides.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}
+          </ol>
+        </div>
+      </div>
+    `;
+  } else if (activeSec === "java") {
+    bodyHtml = `
+      <div class="coach-section-stack">
+        ${data.javaExamples.map((ex) => {
+          const checked = done.has(ex.id);
+          return `
+            <article class="coach-java-card ${checked ? "is-done" : ""}">
+              <div class="coach-java-head">
+                <div class="coach-note-summary-left">
+                  <span class="coach-sec-code">${escapeHtml(ex.code)}</span>
+                  <div>
+                    <h4 class="coach-note-title">${escapeHtml(ex.title)}</h4>
+                    <p class="coach-note-desc">${escapeHtml(ex.explanation)}</p>
+                  </div>
+                </div>
+                <label class="coach-check-pill">
+                  <input type="checkbox" class="coach-track-checkbox" data-item-id="${escapeHtml(ex.id)}" ${checked ? "checked" : ""}>
+                  <span>${checked ? "Practiced" : "Mark Done"}</span>
+                </label>
+              </div>
+              <div class="coach-code-card">
+                <div class="coach-code-head">
+                  <span>Java</span>
+                  <button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(ex.snippet)}">Copy</button>
+                </div>
+                <pre class="coach-code-pre"><code>${escapeHtml(ex.snippet)}</code></pre>
+              </div>
+            </article>
+          `;
+        }).join("")}
+      </div>
+    `;
+  } else if (activeSec === "practice") {
+    const diffs = ["ALL", "Basic", "Easy", "Medium", "Hard"];
+    const activeDiff = coachArraysProgressState.practiceDifficulty;
+    const filtered = activeDiff === "ALL"
+      ? data.practiceQuestions
+      : data.practiceQuestions.filter((q) => q.difficulty === activeDiff);
+
+    bodyHtml = `
+      <div class="coach-practice-wrap">
+        <div class="coach-diff-filters" role="group" aria-label="Filter practice questions by difficulty">
+          ${diffs.map((d) => {
+            const count = d === "ALL" ? data.practiceQuestions.length : data.practiceQuestions.filter((q) => q.difficulty === d).length;
+            return `<button type="button" class="coach-diff-btn ${activeDiff === d ? "is-active" : ""}" data-diff-filter="${d}">${d === "ALL" ? "All" : d} (${count})</button>`;
+          }).join("")}
+        </div>
+        <div class="coach-rm-stack">
+          ${renderArraysQuestionRowsHtml(filtered, done, coachArraysProgressState.expandedIds)}
+        </div>
+      </div>
+    `;
+  } else if (activeSec === "patterns") {
+    bodyHtml = `
+      <div class="coach-patterns-grid">
+        ${data.tricksAndPatterns.map((pat) => {
+          const checked = done.has(pat.id);
+          return `
+            <article class="coach-pattern-card ${checked ? "is-done" : ""}">
+              <div class="coach-java-head">
+                <h4 class="coach-note-title">${escapeHtml(pat.title)}</h4>
+                <label class="coach-check-pill">
+                  <input type="checkbox" class="coach-track-checkbox" data-item-id="${escapeHtml(pat.id)}" ${checked ? "checked" : ""}>
+                  <span>${checked ? "Mastered" : "Mark Done"}</span>
+                </label>
+              </div>
+              <div class="coach-pattern-meta"><strong>When to use:</strong> ${escapeHtml(pat.whenToUse)}</div>
+              <div class="coach-pattern-meta"><strong>Key idea:</strong> ${escapeHtml(pat.keyIdea)}</div>
+              ${pat.timeComplexity ? `<div class="coach-pattern-meta"><strong>Complexity:</strong> ${escapeHtml(pat.timeComplexity)}</div>` : ""}
+              <div class="coach-code-card">
+                <div class="coach-code-head">
+                  <span>Java Snippet</span>
+                  <button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(pat.javaExample)}">Copy</button>
+                </div>
+                <pre class="coach-code-pre"><code>${escapeHtml(pat.javaExample)}</code></pre>
+              </div>
+              <div class="coach-pattern-mistake"><strong>Common mistake:</strong> ${escapeHtml(pat.commonMistake)}</div>
+              ${pat.relatedProblems?.length ? `<div class="coach-pattern-meta"><strong>Related:</strong> ${pat.relatedProblems.map((p) => escapeHtml(p)).join(", ")}</div>` : ""}
+            </article>
+          `;
+        }).join("")}
+      </div>
+    `;
+  } else if (activeSec === "resources") {
+    bodyHtml = `
+      <div class="coach-resources-grid">
+        ${data.externalResources.map((res) => `
+          <article class="coach-resource-card">
+            <div class="coach-resource-top">
+              <span class="coach-pattern-tag">${escapeHtml(res.relevance)}</span>
+            </div>
+            <h4 class="coach-note-title">${escapeHtml(res.name)}</h4>
+            <p class="coach-note-desc">${escapeHtml(res.description)}</p>
+            <a class="coach-q-link" href="${escapeHtml(res.url)}" target="_blank" rel="noopener noreferrer">Open Resource &rarr;</a>
+          </article>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  view.innerHTML = `
+    <div class="coach-arrays-topbar">
+      <button type="button" id="coachArraysBackBtn" class="coach-back-btn">&larr; Back to Roadmap Sheet</button>
+      <div class="coach-arrays-title-block">
+        <span class="coach-row-num">02</span>
+        <div>
+          <h3 class="coach-arrays-title">${escapeHtml(data.title)}</h3>
+          <p class="coach-arrays-sub">${escapeHtml(data.subtitle)}</p>
+        </div>
+      </div>
+      <div class="coach-arrays-progress-box">
+        <div class="coach-arrays-progress-row">
+          <span>Arrays Mastery</span>
+          <strong id="coachArraysProgressText">${stats.completedCount} / ${stats.totalCount} (${stats.percent}%)</strong>
+        </div>
+        <div class="coach-overall-bar">
+          <span class="coach-overall-bar-fill" style="width: ${stats.percent}%"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="coach-arrays-tabs" role="tablist" aria-label="Arrays learning sections">
+      ${sectionsMeta.map((s) => `
+        <button type="button" role="tab" aria-selected="${activeSec === s.id}" class="coach-arrays-tab ${activeSec === s.id ? "is-active" : ""}" data-arrays-tab="${s.id}">
+          <span>${escapeHtml(s.label)}</span>
+          <span class="coach-tab-meta">${escapeHtml(s.meta)}</span>
+        </button>
+      `).join("")}
+    </div>
+
+    <div class="coach-arrays-body">
+      ${bodyHtml}
+    </div>
+  `;
+
+  const backBtn = $("coachArraysBackBtn");
+  if (backBtn) backBtn.addEventListener("click", closeArraysLearningSheet);
+
+  view.querySelectorAll("[data-arrays-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      coachArraysProgressState.activeSection = btn.getAttribute("data-arrays-tab") || "roadmap";
+      renderArraysLearningSheet();
+    });
+  });
+
+  view.querySelectorAll("[data-toggle-expand]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-toggle-expand");
+      if (!id) return;
+      if (coachArraysProgressState.expandedIds.has(id)) {
+        coachArraysProgressState.expandedIds.delete(id);
+      } else {
+        coachArraysProgressState.expandedIds.add(id);
+      }
+      renderArraysLearningSheet();
+    });
+  });
+
+  view.querySelectorAll("[data-diff-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      coachArraysProgressState.practiceDifficulty = btn.getAttribute("data-diff-filter") || "ALL";
+      renderArraysLearningSheet();
+    });
+  });
+
+  view.querySelectorAll(".coach-check-pill").forEach((pill) => {
+    pill.addEventListener("click", (ev) => ev.stopPropagation());
+  });
+
+  view.querySelectorAll(".coach-track-checkbox").forEach((cb) => {
+    cb.addEventListener("click", (ev) => ev.stopPropagation());
+    cb.addEventListener("change", (ev) => {
+      const id = ev.currentTarget.getAttribute("data-item-id");
+      if (id) toggleArraysTrackableItem(id, ev.currentTarget.checked);
+    });
+  });
+
+  view.querySelectorAll(".coach-copy-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const text = btn.getAttribute("data-copy-code") || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        const old = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = old; }, 1200);
+      } catch {}
+    });
+  });
+}
+
+const coachStringsProgressState = {
+  loaded: false,
+  completedIds: new Set(),
+  activeSection: "roadmap",
+  practiceDifficulty: "ALL",
+  expandedIds: new Set(["str-sec-1"]),
+  isOpen: false,
+  pendingIds: new Set()
+};
+
+function getStringsSheetData() {
+  return window.DSA_STRINGS_SHEET || null;
+}
+
+function getStringsRoadmapSectionIds(sec) {
+  if (!sec) return [];
+  if (sec.kind === "topics" || sec.kind === "patterns") return (sec.items || []).map((i) => i.id);
+  if (sec.kind === "questions") return sec.questionIds || [];
+  if (sec.kind === "advanced") return [...(sec.techniques || []).map((t) => t.id), ...(sec.questionIds || [])];
+  return [];
+}
+
+function getStringsProgressStats() {
+  const data = getStringsSheetData();
+  if (!data || !Array.isArray(data.trackableIds)) {
+    return { completedCount: 0, totalCount: 0, percent: 0, bySection: { roadmap: [0, 0], notes: [0, 0], java: [0, 0], practice: [0, 0], patterns: [0, 0] } };
+  }
+  const done = coachStringsProgressState.completedIds;
+  const countList = (arr) => [arr.filter((item) => done.has(item.id)).length, arr.length];
+  const roadmapIds = (data.roadmapSections || []).flatMap(getStringsRoadmapSectionIds);
+  const roadmap = [roadmapIds.filter((id) => done.has(id)).length, roadmapIds.length];
+  const notes = countList(data.notes || []);
+  const java = countList(data.javaExamples || []);
+  const practice = countList(data.practiceQuestions || []);
+  const patterns = countList(data.tricksAndPatterns || []);
+  const totalCount = data.trackableIds.length;
+  const completedCount = data.trackableIds.filter((id) => done.has(id)).length;
+  const percent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  return { completedCount, totalCount, percent, bySection: { roadmap, notes, java, practice, patterns } };
+}
+
+async function toggleStringsTrackableItem(itemId, nextCompleted) {
+  const data = getStringsSheetData();
+  if (!data || !data.trackableIds.includes(itemId) || coachStringsProgressState.pendingIds.has(itemId)) return;
+
+  const prevHad = coachStringsProgressState.completedIds.has(itemId);
+  if (nextCompleted) coachStringsProgressState.completedIds.add(itemId);
+  else coachStringsProgressState.completedIds.delete(itemId);
+
+  coachStringsProgressState.pendingIds.add(itemId);
+  updateCoachOverallProgressUI();
+  renderLearningCoachSheet();
+  if (coachStringsProgressState.isOpen) renderStringsLearningSheet();
+
+  try {
+    const res = await apiRequest(`/api/learning-coach/progress/strings/items/${encodeURIComponent(itemId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ completed: Boolean(nextCompleted) })
+    });
+    if (Array.isArray(res?.completedIds)) {
+      coachStringsProgressState.completedIds = new Set(res.completedIds);
+    }
+  } catch (err) {
+    if (prevHad) coachStringsProgressState.completedIds.add(itemId);
+    else coachStringsProgressState.completedIds.delete(itemId);
+    if (typeof showToast === "function") {
+      showToast(err?.message || "Could not save Strings progress. Please try again.", "error");
+    }
+  } finally {
+    coachStringsProgressState.pendingIds.delete(itemId);
+    updateCoachOverallProgressUI();
+    renderLearningCoachSheet();
+    if (coachStringsProgressState.isOpen) renderStringsLearningSheet();
+  }
+}
+
+function renderStringsRoadmapTab(data, done) {
+  const expanded = coachStringsProgressState.expandedIds;
+  const qMap = new Map((data.practiceQuestions || []).map((q) => [q.id, q]));
+
+  const renderTopicNode = (item, doneLabel) => {
+    const isOpen = expanded.has(item.id);
+    const checked = done.has(item.id);
+    return `
+      <div class="coach-rm-node ${checked ? "is-done" : ""}">
+        <div class="coach-rm-node-head">
+          <button type="button" class="coach-rm-node-trigger" data-str-expand="${escapeHtml(item.id)}" aria-expanded="${isOpen}">
+            <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+            <span class="coach-rm-node-title">${escapeHtml(item.title)}</span>
+          </button>
+          <label class="coach-check-pill">
+            <input type="checkbox" class="coach-str-checkbox" data-item-id="${escapeHtml(item.id)}" ${checked ? "checked" : ""}>
+            <span>${checked ? doneLabel : "Mark Done"}</span>
+          </label>
+        </div>
+        ${isOpen ? `
+          <div class="coach-rm-node-body">
+            ${item.subitems?.length ? `<div class="coach-rm-subchips">${item.subitems.map((s) => `<span class="coach-rm-subchip">${escapeHtml(s)}</span>`).join("")}</div>` : ""}
+            <p class="coach-note-para">${escapeHtml(item.explanation)}</p>
+            <div class="coach-code-card">
+              <div class="coach-code-head">
+                <span>Java Example</span>
+                <button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(item.javaCode)}">Copy</button>
+              </div>
+              <pre class="coach-code-pre"><code>${escapeHtml(item.javaCode)}</code></pre>
+            </div>
+            <div class="coach-rm-meta-grid">
+              ${item.dryRun ? `<div class="coach-rm-meta-box"><strong>Dry Run:</strong> ${escapeHtml(item.dryRun)}</div>` : ""}
+              ${item.complexity ? `<div class="coach-rm-meta-box"><strong>Complexity:</strong> ${escapeHtml(item.complexity)}</div>` : ""}
+              ${item.commonMistake ? `<div class="coach-rm-meta-box coach-rm-mistake"><strong>Common Mistake:</strong> ${escapeHtml(item.commonMistake)}</div>` : ""}
+            </div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  };
+
+  return `
+    <div class="coach-rm-stack">
+      ${(data.roadmapSections || []).map((sec) => {
+        const isSecOpen = expanded.has(sec.id);
+        const ids = getStringsRoadmapSectionIds(sec);
+        const secDone = ids.filter((id) => done.has(id)).length;
+        const secTotal = ids.length;
+        const secPct = secTotal > 0 ? Math.round((secDone / secTotal) * 100) : 0;
+
+        let childrenHtml = "";
+        if (isSecOpen) {
+          if (sec.kind === "topics") {
+            childrenHtml = (sec.items || []).map((item) => renderTopicNode(item, "Completed")).join("");
+          } else if (sec.kind === "questions") {
+            const qs = (sec.questionIds || []).map((id) => qMap.get(id)).filter(Boolean);
+            childrenHtml = renderArraysQuestionRowsHtml(qs, done, expanded)
+              .replace(/class="coach-track-checkbox"/g, 'class="coach-str-checkbox"')
+              .replace(/data-toggle-expand=/g, "data-str-expand=");
+          } else if (sec.kind === "patterns") {
+            childrenHtml = (sec.items || []).map((pat) => {
+              const isOpen = expanded.has(pat.id);
+              const checked = done.has(pat.id);
+              return `
+                <div class="coach-rm-node ${checked ? "is-done" : ""}">
+                  <div class="coach-rm-node-head">
+                    <button type="button" class="coach-rm-node-trigger" data-str-expand="${escapeHtml(pat.id)}" aria-expanded="${isOpen}">
+                      <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+                      <span class="coach-rm-node-title">${escapeHtml(pat.title)}</span>
+                    </button>
+                    <label class="coach-check-pill">
+                      <input type="checkbox" class="coach-str-checkbox" data-item-id="${escapeHtml(pat.id)}" ${checked ? "checked" : ""}>
+                      <span>${checked ? "Mastered" : "Mark Done"}</span>
+                    </label>
+                  </div>
+                  ${isOpen ? `
+                    <div class="coach-rm-node-body">
+                      <div class="coach-rm-subchips">${(pat.subtopics || []).map((s) => `<span class="coach-rm-subchip">${escapeHtml(s)}</span>`).join("")}</div>
+                      <div class="coach-rm-meta-grid">
+                        <div class="coach-rm-meta-box"><strong>1. What is it?</strong> ${escapeHtml(pat.whatIsIt)}</div>
+                        <div class="coach-rm-meta-box"><strong>2. Why use it?</strong> ${escapeHtml(pat.whyUseIt)}</div>
+                        <div class="coach-rm-meta-box"><strong>3. When to recognize:</strong> ${escapeHtml(pat.whenToRecognize)}</div>
+                        <div class="coach-rm-meta-box"><strong>4. Brute force:</strong> ${escapeHtml(pat.bruteForce)}</div>
+                        <div class="coach-rm-meta-box"><strong>5. Optimized:</strong> ${escapeHtml(pat.optimized)}</div>
+                      </div>
+                      <div class="coach-code-card">
+                        <div class="coach-code-head"><span>6. Java Example</span><button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(pat.javaExample)}">Copy</button></div>
+                        <pre class="coach-code-pre"><code>${escapeHtml(pat.javaExample)}</code></pre>
+                      </div>
+                      <div class="coach-rm-meta-grid">
+                        <div class="coach-rm-meta-box"><strong>7. Dry Run:</strong> ${escapeHtml(pat.dryRun)}</div>
+                        <div class="coach-rm-meta-box"><strong>8. Time:</strong> ${escapeHtml(pat.timeComplexity)} &middot; <strong>9. Space:</strong> ${escapeHtml(pat.spaceComplexity)}</div>
+                        <div class="coach-rm-meta-box coach-rm-mistake"><strong>10. Common Mistakes:</strong> ${escapeHtml(pat.commonMistakes)}</div>
+                        <div class="coach-rm-meta-box"><strong>11. Related Practice:</strong> ${(pat.relatedQuestions || []).map((q) => escapeHtml(q)).join(", ")}</div>
+                      </div>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("");
+          } else if (sec.kind === "advanced") {
+            const techHtml = (sec.techniques || []).map((t) => renderTopicNode(t, "Completed")).join("");
+            const qs = (sec.questionIds || []).map((id) => qMap.get(id)).filter(Boolean);
+            const qHtml = renderArraysQuestionRowsHtml(qs, done, expanded)
+              .replace(/class="coach-track-checkbox"/g, 'class="coach-str-checkbox"')
+              .replace(/data-toggle-expand=/g, "data-str-expand=");
+            childrenHtml = `${techHtml}<div class="coach-rm-q-group-label">Medium &amp; Hard String Problems (${qs.length})</div>${qHtml}`;
+          }
+        }
+
+        return `
+          <section class="coach-rm-section ${isSecOpen ? "is-open" : ""}" data-rm-sec="${escapeHtml(sec.id)}">
+            <div class="coach-rm-section-head">
+              <button type="button" class="coach-rm-section-trigger" data-str-expand="${escapeHtml(sec.id)}" aria-expanded="${isSecOpen}">
+                <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+                <span class="coach-sec-code">${escapeHtml(String(sec.order).padStart(2, "0"))}</span>
+                <div class="coach-rm-sec-copy">
+                  <div class="coach-note-title">${escapeHtml(sec.title)}</div>
+                  <div class="coach-note-desc">${escapeHtml(sec.subtitle)}</div>
+                </div>
+              </button>
+              <div class="coach-rm-sec-prog">
+                <span class="coach-empty-bar coach-empty-bar-sm"><span class="coach-empty-bar-fill" style="width: ${secPct}%"></span></span>
+                <span class="coach-empty-count">${secDone}/${secTotal}</span>
+              </div>
+            </div>
+            ${isSecOpen ? `<div class="coach-rm-children">${childrenHtml}</div>` : ""}
+          </section>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function renderStringsLearningSheet() {
+  const view = $("coachArraysView");
+  const data = getStringsSheetData();
+  if (!view || !data) return;
+
+  const stats = getStringsProgressStats();
+  const done = coachStringsProgressState.completedIds;
+  const activeSec = coachStringsProgressState.activeSection;
+
+  const sectionsMeta = [
+    { id: "roadmap", label: "Strings Roadmap", meta: `${stats.bySection.roadmap[0]}/${stats.bySection.roadmap[1]}` },
+    { id: "notes", label: "A. Notes", meta: `${stats.bySection.notes[0]}/${stats.bySection.notes[1]}` },
+    { id: "ppt", label: "B. PPT / Visual Learning", meta: `${data.ppt.slideCount} Slides` },
+    { id: "java", label: "C. Java Syntax & Examples", meta: `${stats.bySection.java[0]}/${stats.bySection.java[1]}` },
+    { id: "practice", label: "D. Practice Questions", meta: `${stats.bySection.practice[0]}/${stats.bySection.practice[1]}` },
+    { id: "patterns", label: "E. Tricks & Patterns", meta: `${stats.bySection.patterns[0]}/${stats.bySection.patterns[1]}` },
+    { id: "resources", label: "F. External Resources", meta: `${data.externalResources.length} Links` }
+  ];
+
+  let bodyHtml = "";
+  if (activeSec === "roadmap") {
+    bodyHtml = renderStringsRoadmapTab(data, done);
+  } else if (activeSec === "notes") {
+    bodyHtml = `<div class="coach-section-stack">${data.notes.map((note, idx) => {
+      const checked = done.has(note.id);
+      return `<details class="coach-note-card ${checked ? "is-done" : ""}" ${idx === 0 ? "open" : ""}>
+        <summary class="coach-note-summary">
+          <div class="coach-note-summary-left"><span class="coach-sec-code">${escapeHtml(note.code)}</span><div><div class="coach-note-title">${escapeHtml(note.title)}</div><div class="coach-note-desc">${escapeHtml(note.summary)}</div></div></div>
+          <label class="coach-check-pill"><input type="checkbox" class="coach-str-checkbox" data-item-id="${escapeHtml(note.id)}" ${checked ? "checked" : ""}><span>${checked ? "Completed" : "Mark Read"}</span></label>
+        </summary>
+        <div class="coach-note-body">${renderArraysNoteBlocks(note)}</div>
+      </details>`;
+    }).join("")}</div>`;
+  } else if (activeSec === "ppt") {
+    bodyHtml = `<div class="coach-ppt-panel"><div class="coach-ppt-hero"><div><span class="coach-eyebrow">ACTUAL POWERPOINT FILE (.PPTX)</span><h3 class="coach-ppt-title">${escapeHtml(data.ppt.title)}</h3><p class="coach-ppt-meta">File: <code>${escapeHtml(data.ppt.filename)}</code> &middot; ${data.ppt.slideCount} Slides &middot; ${escapeHtml(data.ppt.theme)}</p></div><div class="coach-ppt-actions"><a class="coach-ppt-download-btn" href="${escapeHtml(data.ppt.downloadUrl)}" download="${escapeHtml(data.ppt.filename)}">Download .pptx (${data.ppt.slideCount} Slides)</a></div></div><div class="coach-ppt-outline"><h4 class="coach-ppt-outline-title">Included Slide Deck Outline</h4><ol class="coach-ppt-slide-list">${data.ppt.slides.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol></div></div>`;
+  } else if (activeSec === "java") {
+    bodyHtml = `<div class="coach-section-stack">${data.javaExamples.map((ex) => {
+      const checked = done.has(ex.id);
+      return `<article class="coach-java-card ${checked ? "is-done" : ""}"><div class="coach-java-head"><div class="coach-note-summary-left"><span class="coach-sec-code">${escapeHtml(ex.code)}</span><div><h4 class="coach-note-title">${escapeHtml(ex.title)}</h4><p class="coach-note-desc">${escapeHtml(ex.explanation)}</p></div></div><label class="coach-check-pill"><input type="checkbox" class="coach-str-checkbox" data-item-id="${escapeHtml(ex.id)}" ${checked ? "checked" : ""}><span>${checked ? "Practiced" : "Mark Done"}</span></label></div><div class="coach-code-card"><div class="coach-code-head"><span>Java</span><button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(ex.snippet)}">Copy</button></div><pre class="coach-code-pre"><code>${escapeHtml(ex.snippet)}</code></pre></div></article>`;
+    }).join("")}</div>`;
+  } else if (activeSec === "practice") {
+    const diffs = ["ALL", "Basic", "Easy", "Medium", "Hard"];
+    const activeDiff = coachStringsProgressState.practiceDifficulty;
+    const filtered = activeDiff === "ALL" ? data.practiceQuestions : data.practiceQuestions.filter((q) => q.difficulty === activeDiff);
+    bodyHtml = `<div class="coach-practice-wrap"><div class="coach-diff-filters" role="group">${diffs.map((d) => {
+      const count = d === "ALL" ? data.practiceQuestions.length : data.practiceQuestions.filter((q) => q.difficulty === d).length;
+      return `<button type="button" class="coach-diff-btn ${activeDiff === d ? "is-active" : ""}" data-str-diff="${d}">${d === "ALL" ? "All" : d} (${count})</button>`;
+    }).join("")}</div><div class="coach-rm-stack">${renderArraysQuestionRowsHtml(filtered, done, coachStringsProgressState.expandedIds).replace(/class="coach-track-checkbox"/g, 'class="coach-str-checkbox"').replace(/data-toggle-expand=/g, "data-str-expand=")}</div></div>`;
+  } else if (activeSec === "patterns") {
+    bodyHtml = `<div class="coach-patterns-grid">${data.tricksAndPatterns.map((pat) => {
+      const checked = done.has(pat.id);
+      return `<article class="coach-pattern-card ${checked ? "is-done" : ""}"><div class="coach-java-head"><h4 class="coach-note-title">${escapeHtml(pat.title)}</h4><label class="coach-check-pill"><input type="checkbox" class="coach-str-checkbox" data-item-id="${escapeHtml(pat.id)}" ${checked ? "checked" : ""}><span>${checked ? "Mastered" : "Mark Done"}</span></label></div><div class="coach-pattern-meta"><strong>When to use:</strong> ${escapeHtml(pat.whenToUse)}</div><div class="coach-pattern-meta"><strong>Key idea:</strong> ${escapeHtml(pat.keyIdea)}</div><div class="coach-code-card"><div class="coach-code-head"><span>Java Snippet</span><button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(pat.javaExample)}">Copy</button></div><pre class="coach-code-pre"><code>${escapeHtml(pat.javaExample)}</code></pre></div><div class="coach-pattern-mistake"><strong>Common mistake:</strong> ${escapeHtml(pat.commonMistake)}</div></article>`;
+    }).join("")}</div>`;
+  } else if (activeSec === "resources") {
+    bodyHtml = `<div class="coach-resources-grid">${data.externalResources.map((res) => `<article class="coach-resource-card"><div class="coach-resource-top"><span class="coach-pattern-tag">${escapeHtml(res.relevance)}</span></div><h4 class="coach-note-title">${escapeHtml(res.name)}</h4><p class="coach-note-desc">${escapeHtml(res.description)}</p><a class="coach-q-link" href="${escapeHtml(res.url)}" target="_blank" rel="noopener noreferrer">Open Resource &rarr;</a></article>`).join("")}</div>`;
+  }
+
+  view.innerHTML = `
+    <div class="coach-arrays-topbar">
+      <button type="button" id="coachArraysBackBtn" class="coach-back-btn">&larr; Back to Roadmap Sheet</button>
+      <div class="coach-arrays-title-block">
+        <span class="coach-row-num">03</span>
+        <div>
+          <h3 class="coach-arrays-title">${escapeHtml(data.title)}</h3>
+          <p class="coach-arrays-sub">${escapeHtml(data.subtitle)}</p>
+        </div>
+      </div>
+      <div class="coach-arrays-progress-box">
+        <div class="coach-arrays-progress-row"><span>Strings Mastery</span><strong id="coachStringsProgressText">${stats.completedCount} / ${stats.totalCount} (${stats.percent}%)</strong></div>
+        <div class="coach-overall-bar"><span class="coach-overall-bar-fill" style="width: ${stats.percent}%"></span></div>
+      </div>
+    </div>
+    <div class="coach-arrays-tabs" role="tablist" aria-label="Strings learning sections">
+      ${sectionsMeta.map((s) => `<button type="button" role="tab" aria-selected="${activeSec === s.id}" class="coach-arrays-tab ${activeSec === s.id ? "is-active" : ""}" data-str-tab="${s.id}"><span>${escapeHtml(s.label)}</span><span class="coach-tab-meta">${escapeHtml(s.meta)}</span></button>`).join("")}
+    </div>
+    <div class="coach-arrays-body">${bodyHtml}</div>
+  `;
+
+  const backBtn = $("coachArraysBackBtn");
+  if (backBtn) backBtn.addEventListener("click", closeArraysLearningSheet);
+  view.querySelectorAll("[data-str-tab]").forEach((btn) => btn.addEventListener("click", () => { coachStringsProgressState.activeSection = btn.getAttribute("data-str-tab") || "roadmap"; renderStringsLearningSheet(); }));
+  view.querySelectorAll("[data-str-expand]").forEach((btn) => btn.addEventListener("click", () => { const id = btn.getAttribute("data-str-expand"); if (!id) return; if (coachStringsProgressState.expandedIds.has(id)) coachStringsProgressState.expandedIds.delete(id); else coachStringsProgressState.expandedIds.add(id); renderStringsLearningSheet(); }));
+  view.querySelectorAll("[data-str-diff]").forEach((btn) => btn.addEventListener("click", () => { coachStringsProgressState.practiceDifficulty = btn.getAttribute("data-str-diff") || "ALL"; renderStringsLearningSheet(); }));
+  view.querySelectorAll(".coach-check-pill").forEach((pill) => pill.addEventListener("click", (ev) => ev.stopPropagation()));
+  view.querySelectorAll(".coach-str-checkbox").forEach((cb) => { cb.addEventListener("click", (ev) => ev.stopPropagation()); cb.addEventListener("change", (ev) => { const id = ev.currentTarget.getAttribute("data-item-id"); if (id) toggleStringsTrackableItem(id, ev.currentTarget.checked); }); });
+  view.querySelectorAll(".coach-copy-btn").forEach((btn) => btn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(btn.getAttribute("data-copy-code") || ""); const old = btn.textContent; btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = old; }, 1200); } catch {} }));
+}
+
+const coachFundamentalsProgressState = {
+  loaded: false,
+  completedIds: new Set(),
+  activeSection: "roadmap",
+  practiceDifficulty: "ALL",
+  expandedIds: new Set(["pf-sec-1"]),
+  isOpen: false,
+  pendingIds: new Set()
+};
+
+function getFundamentalsSheetData() {
+  return window.DSA_FUNDAMENTALS_SHEET || null;
+}
+
+function getFundamentalsProgressStats() {
+  const data = getFundamentalsSheetData();
+  if (!data || !Array.isArray(data.trackableIds)) {
+    return { completedCount: 0, totalCount: 0, percent: 0, bySection: { roadmap: [0, 0], notes: [0, 0], java: [0, 0], practice: [0, 0], patterns: [0, 0] } };
+  }
+  const done = coachFundamentalsProgressState.completedIds;
+  const countList = (arr) => [arr.filter((item) => done.has(item.id)).length, arr.length];
+  const roadmapIds = (data.roadmapSections || []).flatMap((sec) => (sec.items || []).map((i) => i.id));
+  const roadmap = [roadmapIds.filter((id) => done.has(id)).length, roadmapIds.length];
+  const notes = countList(data.notes || []);
+  const java = countList(data.javaExamples || []);
+  const practice = countList(data.practiceQuestions || []);
+  const patterns = countList(data.tricksAndPatterns || []);
+  const totalCount = data.trackableIds.length;
+  const completedCount = data.trackableIds.filter((id) => done.has(id)).length;
+  const percent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  return { completedCount, totalCount, percent, bySection: { roadmap, notes, java, practice, patterns } };
+}
+
+async function toggleFundamentalsTrackableItem(itemId, nextCompleted) {
+  const data = getFundamentalsSheetData();
+  if (!data || !data.trackableIds.includes(itemId) || coachFundamentalsProgressState.pendingIds.has(itemId)) return;
+
+  const prevHad = coachFundamentalsProgressState.completedIds.has(itemId);
+  if (nextCompleted) coachFundamentalsProgressState.completedIds.add(itemId);
+  else coachFundamentalsProgressState.completedIds.delete(itemId);
+
+  coachFundamentalsProgressState.pendingIds.add(itemId);
+  updateCoachOverallProgressUI();
+  renderLearningCoachSheet();
+  if (coachFundamentalsProgressState.isOpen) renderFundamentalsLearningSheet();
+
+  try {
+    const res = await apiRequest(`/api/learning-coach/progress/programming-fundamentals/items/${encodeURIComponent(itemId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ completed: Boolean(nextCompleted) })
+    });
+    if (Array.isArray(res?.completedIds)) {
+      coachFundamentalsProgressState.completedIds = new Set(res.completedIds);
+    }
+  } catch (err) {
+    if (prevHad) coachFundamentalsProgressState.completedIds.add(itemId);
+    else coachFundamentalsProgressState.completedIds.delete(itemId);
+    if (typeof showToast === "function") {
+      showToast(err?.message || "Could not save Programming Fundamentals progress.", "error");
+    }
+  } finally {
+    coachFundamentalsProgressState.pendingIds.delete(itemId);
+    updateCoachOverallProgressUI();
+    renderLearningCoachSheet();
+    if (coachFundamentalsProgressState.isOpen) renderFundamentalsLearningSheet();
+  }
+}
+
+function renderFundamentalsLearningSheet() {
+  const view = $("coachArraysView");
+  const data = getFundamentalsSheetData();
+  if (!view || !data) return;
+
+  const stats = getFundamentalsProgressStats();
+  const done = coachFundamentalsProgressState.completedIds;
+  const activeSec = coachFundamentalsProgressState.activeSection;
+  const expanded = coachFundamentalsProgressState.expandedIds;
+
+  const sectionsMeta = [
+    { id: "roadmap", label: "Fundamentals Roadmap", meta: `${stats.bySection.roadmap[0]}/${stats.bySection.roadmap[1]}` },
+    { id: "notes", label: "A. Notes", meta: `${stats.bySection.notes[0]}/${stats.bySection.notes[1]}` },
+    { id: "ppt", label: "B. PPT / Visual Learning", meta: `${data.ppt.slideCount} Slides` },
+    { id: "java", label: "C. Java Syntax & Examples", meta: `${stats.bySection.java[0]}/${stats.bySection.java[1]}` },
+    { id: "practice", label: "D. Practice Questions", meta: `${stats.bySection.practice[0]}/${stats.bySection.practice[1]}` },
+    { id: "patterns", label: "E. Tricks & Tips", meta: `${stats.bySection.patterns[0]}/${stats.bySection.patterns[1]}` },
+    { id: "resources", label: "F. External Resources", meta: `${data.externalResources.length} Links` }
+  ];
+
+  let bodyHtml = "";
+  if (activeSec === "roadmap") {
+    bodyHtml = `<div class="coach-rm-stack">${(data.roadmapSections || []).map((sec) => {
+      const isSecOpen = expanded.has(sec.id);
+      const ids = (sec.items || []).map((i) => i.id);
+      const secDone = ids.filter((id) => done.has(id)).length;
+      const secTotal = ids.length;
+      const secPct = secTotal > 0 ? Math.round((secDone / secTotal) * 100) : 0;
+      const childrenHtml = isSecOpen ? (sec.items || []).map((item) => {
+        const isOpen = expanded.has(item.id);
+        const checked = done.has(item.id);
+        return `<div class="coach-rm-node ${checked ? "is-done" : ""}">
+          <div class="coach-rm-node-head">
+            <button type="button" class="coach-rm-node-trigger" data-pf-expand="${escapeHtml(item.id)}" aria-expanded="${isOpen}">
+              <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+              <span class="coach-rm-node-title">${escapeHtml(item.title)}</span>
+            </button>
+            <label class="coach-check-pill"><input type="checkbox" class="coach-pf-checkbox" data-item-id="${escapeHtml(item.id)}" ${checked ? "checked" : ""}><span>${checked ? "Completed" : "Mark Done"}</span></label>
+          </div>
+          ${isOpen ? `<div class="coach-rm-node-body">
+            <p class="coach-note-para">${escapeHtml(item.explanation)}</p>
+            <div class="coach-code-card"><div class="coach-code-head"><span>Java Example</span><button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(item.javaCode)}">Copy</button></div><pre class="coach-code-pre"><code>${escapeHtml(item.javaCode)}</code></pre></div>
+            <div class="coach-rm-meta-grid">
+              ${item.dryRun ? `<div class="coach-rm-meta-box"><strong>Dry Run:</strong> ${escapeHtml(item.dryRun)}</div>` : ""}
+              ${item.complexity ? `<div class="coach-rm-meta-box"><strong>Complexity:</strong> ${escapeHtml(item.complexity)}</div>` : ""}
+              ${item.commonMistake ? `<div class="coach-rm-meta-box coach-rm-mistake"><strong>Common Mistake:</strong> ${escapeHtml(item.commonMistake)}</div>` : ""}
+            </div>
+          </div>` : ""}
+        </div>`;
+      }).join("") : "";
+      return `<section class="coach-rm-section ${isSecOpen ? "is-open" : ""}" data-rm-sec="${escapeHtml(sec.id)}">
+        <div class="coach-rm-section-head">
+          <button type="button" class="coach-rm-section-trigger" data-pf-expand="${escapeHtml(sec.id)}" aria-expanded="${isSecOpen}">
+            <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+            <span class="coach-sec-code">${escapeHtml(String(sec.order).padStart(2, "0"))}</span>
+            <div class="coach-rm-sec-copy"><div class="coach-note-title">${escapeHtml(sec.title)}</div><div class="coach-note-desc">${escapeHtml(sec.subtitle)}</div></div>
+          </button>
+          <div class="coach-rm-sec-prog"><span class="coach-empty-bar coach-empty-bar-sm"><span class="coach-empty-bar-fill" style="width: ${secPct}%"></span></span><span class="coach-empty-count">${secDone}/${secTotal}</span></div>
+        </div>
+        ${isSecOpen ? `<div class="coach-rm-children">${childrenHtml}</div>` : ""}
+      </section>`;
+    }).join("")}</div>`;
+  } else if (activeSec === "notes") {
+    bodyHtml = `<div class="coach-section-stack">${data.notes.map((note, idx) => {
+      const checked = done.has(note.id);
+      return `<details class="coach-note-card ${checked ? "is-done" : ""}" ${idx === 0 ? "open" : ""}>
+        <summary class="coach-note-summary"><div class="coach-note-summary-left"><span class="coach-sec-code">${escapeHtml(note.code)}</span><div><div class="coach-note-title">${escapeHtml(note.title)}</div><div class="coach-note-desc">${escapeHtml(note.summary)}</div></div></div><label class="coach-check-pill"><input type="checkbox" class="coach-pf-checkbox" data-item-id="${escapeHtml(note.id)}" ${checked ? "checked" : ""}><span>${checked ? "Completed" : "Mark Read"}</span></label></summary>
+        <div class="coach-note-body">${renderArraysNoteBlocks(note)}</div>
+      </details>`;
+    }).join("")}</div>`;
+  } else if (activeSec === "ppt") {
+    bodyHtml = `<div class="coach-ppt-panel"><div class="coach-ppt-hero"><div><span class="coach-eyebrow">ACTUAL POWERPOINT FILE (.PPTX)</span><h3 class="coach-ppt-title">${escapeHtml(data.ppt.title)}</h3><p class="coach-ppt-meta">File: <code>${escapeHtml(data.ppt.filename)}</code> &middot; ${data.ppt.slideCount} Slides &middot; ${escapeHtml(data.ppt.theme)}</p></div><div class="coach-ppt-actions"><a class="coach-ppt-download-btn" href="${escapeHtml(data.ppt.downloadUrl)}" download="${escapeHtml(data.ppt.filename)}">Download .pptx (${data.ppt.slideCount} Slides)</a></div></div><div class="coach-ppt-outline"><h4 class="coach-ppt-outline-title">Included Slide Deck Outline</h4><ol class="coach-ppt-slide-list">${data.ppt.slides.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol></div></div>`;
+  } else if (activeSec === "java") {
+    bodyHtml = `<div class="coach-section-stack">${data.javaExamples.map((ex) => {
+      const checked = done.has(ex.id);
+      return `<article class="coach-java-card ${checked ? "is-done" : ""}"><div class="coach-java-head"><div class="coach-note-summary-left"><span class="coach-sec-code">${escapeHtml(ex.code)}</span><div><h4 class="coach-note-title">${escapeHtml(ex.title)}</h4><p class="coach-note-desc">${escapeHtml(ex.explanation)}</p></div></div><label class="coach-check-pill"><input type="checkbox" class="coach-pf-checkbox" data-item-id="${escapeHtml(ex.id)}" ${checked ? "checked" : ""}><span>${checked ? "Practiced" : "Mark Done"}</span></label></div><div class="coach-code-card"><div class="coach-code-head"><span>Java</span><button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(ex.snippet)}">Copy</button></div><pre class="coach-code-pre"><code>${escapeHtml(ex.snippet)}</code></pre></div></article>`;
+    }).join("")}</div>`;
+  } else if (activeSec === "practice") {
+    const diffs = ["ALL", "Beginner", "Basic", "Easy"];
+    const activeDiff = coachFundamentalsProgressState.practiceDifficulty;
+    const filtered = activeDiff === "ALL" ? data.practiceQuestions : data.practiceQuestions.filter((q) => q.difficulty === activeDiff);
+    bodyHtml = `<div class="coach-practice-wrap"><div class="coach-diff-filters" role="group">${diffs.map((d) => {
+      const count = d === "ALL" ? data.practiceQuestions.length : data.practiceQuestions.filter((q) => q.difficulty === d).length;
+      return `<button type="button" class="coach-diff-btn ${activeDiff === d ? "is-active" : ""}" data-pf-diff="${d}">${d === "ALL" ? "All" : d} (${count})</button>`;
+    }).join("")}</div><div class="coach-rm-stack">${renderArraysQuestionRowsHtml(filtered, done, expanded).replace(/class="coach-track-checkbox"/g, 'class="coach-pf-checkbox"').replace(/data-toggle-expand=/g, "data-pf-expand=")}</div></div>`;
+  } else if (activeSec === "patterns") {
+    bodyHtml = `<div class="coach-patterns-grid">${data.tricksAndPatterns.map((pat) => {
+      const checked = done.has(pat.id);
+      return `<article class="coach-pattern-card ${checked ? "is-done" : ""}"><div class="coach-java-head"><h4 class="coach-note-title">${escapeHtml(pat.title)}</h4><label class="coach-check-pill"><input type="checkbox" class="coach-pf-checkbox" data-item-id="${escapeHtml(pat.id)}" ${checked ? "checked" : ""}><span>${checked ? "Mastered" : "Mark Done"}</span></label></div><div class="coach-pattern-meta"><strong>When to use:</strong> ${escapeHtml(pat.whenToUse)}</div><div class="coach-pattern-meta"><strong>Key idea:</strong> ${escapeHtml(pat.keyIdea)}</div><div class="coach-code-card"><div class="coach-code-head"><span>Java Snippet</span><button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(pat.javaExample)}">Copy</button></div><pre class="coach-code-pre"><code>${escapeHtml(pat.javaExample)}</code></pre></div><div class="coach-pattern-mistake"><strong>Common mistake:</strong> ${escapeHtml(pat.commonMistake)}</div></article>`;
+    }).join("")}</div>`;
+  } else if (activeSec === "resources") {
+    bodyHtml = `<div class="coach-resources-grid">${data.externalResources.map((res) => `<article class="coach-resource-card"><div class="coach-resource-top"><span class="coach-pattern-tag">${escapeHtml(res.relevance)}</span></div><h4 class="coach-note-title">${escapeHtml(res.name)}</h4><p class="coach-note-desc">${escapeHtml(res.description)}</p><a class="coach-q-link" href="${escapeHtml(res.url)}" target="_blank" rel="noopener noreferrer">Open Resource &rarr;</a></article>`).join("")}</div>`;
+  }
+
+  view.innerHTML = `
+    <div class="coach-arrays-topbar">
+      <button type="button" id="coachArraysBackBtn" class="coach-back-btn">&larr; Back to Roadmap Sheet</button>
+      <div class="coach-arrays-title-block"><span class="coach-row-num">01</span><div><h3 class="coach-arrays-title">${escapeHtml(data.title)}</h3><p class="coach-arrays-sub">${escapeHtml(data.subtitle)}</p></div></div>
+      <div class="coach-arrays-progress-box"><div class="coach-arrays-progress-row"><span>Fundamentals Mastery</span><strong id="coachFundamentalsProgressText">${stats.completedCount} / ${stats.totalCount} (${stats.percent}%)</strong></div><div class="coach-overall-bar"><span class="coach-overall-bar-fill" style="width: ${stats.percent}%"></span></div></div>
+    </div>
+    <div class="coach-arrays-tabs" role="tablist" aria-label="Programming Fundamentals sections">${sectionsMeta.map((s) => `<button type="button" role="tab" aria-selected="${activeSec === s.id}" class="coach-arrays-tab ${activeSec === s.id ? "is-active" : ""}" data-pf-tab="${s.id}"><span>${escapeHtml(s.label)}</span><span class="coach-tab-meta">${escapeHtml(s.meta)}</span></button>`).join("")}</div>
+    <div class="coach-arrays-body">${bodyHtml}</div>
+  `;
+
+  $("coachArraysBackBtn")?.addEventListener("click", closeArraysLearningSheet);
+  view.querySelectorAll("[data-pf-tab]").forEach((btn) => btn.addEventListener("click", () => { coachFundamentalsProgressState.activeSection = btn.getAttribute("data-pf-tab") || "roadmap"; renderFundamentalsLearningSheet(); }));
+  view.querySelectorAll("[data-pf-expand]").forEach((btn) => btn.addEventListener("click", () => { const id = btn.getAttribute("data-pf-expand"); if (!id) return; if (coachFundamentalsProgressState.expandedIds.has(id)) coachFundamentalsProgressState.expandedIds.delete(id); else coachFundamentalsProgressState.expandedIds.add(id); renderFundamentalsLearningSheet(); }));
+  view.querySelectorAll("[data-pf-diff]").forEach((btn) => btn.addEventListener("click", () => { coachFundamentalsProgressState.practiceDifficulty = btn.getAttribute("data-pf-diff") || "ALL"; renderFundamentalsLearningSheet(); }));
+  view.querySelectorAll(".coach-check-pill").forEach((pill) => pill.addEventListener("click", (ev) => ev.stopPropagation()));
+  view.querySelectorAll(".coach-pf-checkbox").forEach((cb) => { cb.addEventListener("click", (ev) => ev.stopPropagation()); cb.addEventListener("change", (ev) => { const id = ev.currentTarget.getAttribute("data-item-id"); if (id) toggleFundamentalsTrackableItem(id, ev.currentTarget.checked); }); });
+  view.querySelectorAll(".coach-copy-btn").forEach((btn) => btn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(btn.getAttribute("data-copy-code") || ""); const old = btn.textContent; btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = old; }, 1200); } catch {} }));
+}
+
+const coachInlineState = {
+  expandedTopics: new Set(),
+  expandedNodes: new Set(),
+  practiceDifficulty: { "programming-fundamentals": "ALL", arrays: "ALL", strings: "ALL" }
+};
+
+function getCoachTopicConfig(topicId) {
+  if (topicId === "programming-fundamentals") {
+    return {
+      data: getFundamentalsSheetData(),
+      state: coachFundamentalsProgressState,
+      stats: getFundamentalsProgressStats(),
+      includeStandalonePractice: true,
+      diffFilters: ["ALL", "Beginner", "Basic", "Easy"]
+    };
+  }
+  if (topicId === "arrays") {
+    return {
+      data: getArraysSheetData(),
+      state: coachArraysProgressState,
+      stats: getArraysProgressStats(),
+      includeStandalonePractice: false,
+      diffFilters: ["ALL", "Basic", "Easy", "Medium", "Hard"]
+    };
+  }
+  if (topicId === "strings") {
+    return {
+      data: getStringsSheetData(),
+      state: coachStringsProgressState,
+      stats: getStringsProgressStats(),
+      includeStandalonePractice: false,
+      diffFilters: ["ALL", "Basic", "Easy", "Medium", "Hard"]
+    };
+  }
+  return null;
+}
+
+function toggleTopicTrackableItem(topicId, itemId, nextCompleted) {
+  if (topicId === "programming-fundamentals") return toggleFundamentalsTrackableItem(itemId, nextCompleted);
+  if (topicId === "arrays") return toggleArraysTrackableItem(itemId, nextCompleted);
+  if (topicId === "strings") return toggleStringsTrackableItem(itemId, nextCompleted);
+}
+
+function getInlineSectionIds(sec) {
+  if (!sec) return [];
+  if (sec.kind === "fundamentals" || sec.kind === "logic" || sec.kind === "topics" || sec.kind === "patterns") {
+    return (sec.items || []).map((i) => i.id);
+  }
+  if (sec.kind === "questions") return sec.questionIds || [];
+  if (sec.kind === "advanced") return [...(sec.techniques || []).map((t) => t.id), ...(sec.questionIds || [])];
+  return [];
+}
+
+function renderInlineQuestionListHtml(topicId, questions, done, expandedNodes) {
+  return questions.map((q) => {
+    const checked = done.has(q.id);
+    const detKey = `${topicId}:qdet:${q.id}`;
+    const isDetailOpen = expandedNodes.has(detKey);
+    const diffClass = q.difficulty.toLowerCase();
+    return `
+      <div class="coach-rm-q-block ${checked ? "is-done" : ""}">
+        <div class="coach-rm-q-row">
+          <div class="coach-rm-q-left">
+            <input type="checkbox" class="coach-inline-checkbox" aria-label="Mark ${escapeHtml(q.title)} solved" data-topic-id="${escapeHtml(topicId)}" data-item-id="${escapeHtml(q.id)}" ${checked ? "checked" : ""}>
+            <button type="button" class="coach-rm-q-title-btn" data-inline-node="${escapeHtml(detKey)}" aria-expanded="${isDetailOpen}">
+              <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+              <span>${escapeHtml(q.title)}</span>
+            </button>
+          </div>
+          <div class="coach-rm-q-right">
+            <span class="coach-diff-badge is-${diffClass}">${escapeHtml(q.difficulty)}</span>
+            <span class="coach-pattern-tag">${escapeHtml(q.pattern)}</span>
+            <span class="coach-platform-cell">${escapeHtml(q.platform)}</span>
+            ${q.url ? `<a class="coach-q-link" href="${escapeHtml(q.url)}" target="_blank" rel="noopener noreferrer">Solve &rarr;</a>` : `<span class="coach-pattern-tag">Original Exercise</span>`}
+          </div>
+        </div>
+        ${isDetailOpen ? `
+          <div class="coach-rm-q-detail">
+            <div><strong>Pattern:</strong> ${escapeHtml(q.pattern)} &middot; <strong>Complexity:</strong> ${escapeHtml(q.complexity || "See optimal solution")}</div>
+            <div><strong>Approach Hint:</strong> ${escapeHtml(q.hint || "Trace small examples and check edge cases.")}</div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function renderInlineTopicNodeHtml(topicId, item, done, expandedNodes, doneLabel = "Completed") {
+  const nodeKey = `${topicId}:${item.id}`;
+  const isOpen = expandedNodes.has(nodeKey);
+  const checked = done.has(item.id);
+  const codeText = item.javaCode || item.javaExample || item.snippet || "";
+  return `
+    <div class="coach-rm-node ${checked ? "is-done" : ""}">
+      <div class="coach-rm-node-head">
+        <button type="button" class="coach-rm-node-trigger" data-inline-node="${escapeHtml(nodeKey)}" aria-expanded="${isOpen}">
+          <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+          <span class="coach-rm-node-title">${escapeHtml(item.title)}</span>
+        </button>
+        <label class="coach-check-pill">
+          <input type="checkbox" class="coach-inline-checkbox" data-topic-id="${escapeHtml(topicId)}" data-item-id="${escapeHtml(item.id)}" ${checked ? "checked" : ""}>
+          <span>${checked ? doneLabel : "Mark Done"}</span>
+        </label>
+      </div>
+      ${isOpen ? `
+        <div class="coach-rm-node-body">
+          ${(item.subitems || item.subtopics)?.length ? `<div class="coach-rm-subchips">${(item.subitems || item.subtopics).map((s) => `<span class="coach-rm-subchip">${escapeHtml(s)}</span>`).join("")}</div>` : ""}
+          ${item.explanation ? `<p class="coach-note-para">${escapeHtml(item.explanation)}</p>` : ""}
+          ${item.rules?.length ? `<ul class="coach-note-bullets">${item.rules.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
+          ${item.whatIsIt ? `
+            <div class="coach-rm-meta-grid">
+              <div class="coach-rm-meta-box"><strong>1. What is it?</strong> ${escapeHtml(item.whatIsIt)}</div>
+              <div class="coach-rm-meta-box"><strong>2. Why use it?</strong> ${escapeHtml(item.whyUseIt)}</div>
+              <div class="coach-rm-meta-box"><strong>3. When to recognize:</strong> ${escapeHtml(item.whenToRecognize)}</div>
+              <div class="coach-rm-meta-box"><strong>4. Brute force:</strong> ${escapeHtml(item.bruteForce)}</div>
+              <div class="coach-rm-meta-box"><strong>5. Optimized:</strong> ${escapeHtml(item.optimized)}</div>
+            </div>
+          ` : ""}
+          ${codeText ? `
+            <div class="coach-code-card">
+              <div class="coach-code-head">
+                <span>Java Example</span>
+                <button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(codeText)}">Copy</button>
+              </div>
+              <pre class="coach-code-pre"><code>${escapeHtml(codeText)}</code></pre>
+            </div>
+          ` : ""}
+          <div class="coach-rm-meta-grid">
+            ${item.dryRun ? `<div class="coach-rm-meta-box"><strong>Dry Run:</strong> ${escapeHtml(item.dryRun)}</div>` : ""}
+            ${item.complexity ? `<div class="coach-rm-meta-box"><strong>Complexity:</strong> ${escapeHtml(item.complexity)}</div>` : ""}
+            ${item.timeComplexity ? `<div class="coach-rm-meta-box"><strong>Time:</strong> ${escapeHtml(item.timeComplexity)} &middot; <strong>Space:</strong> ${escapeHtml(item.spaceComplexity || "")}</div>` : ""}
+            ${(item.commonMistake || item.commonMistakes) ? `<div class="coach-rm-meta-box coach-rm-mistake"><strong>Common Mistake:</strong> ${escapeHtml(item.commonMistake || item.commonMistakes)}</div>` : ""}
+            ${item.relatedQuestions?.length ? `<div class="coach-rm-meta-box"><strong>Related Practice:</strong> ${item.relatedQuestions.map((q) => escapeHtml(q)).join(", ")}</div>` : ""}
+          </div>
+        </div>
+      ` : ""}
+    </div>
+  `;
+}
+
+function renderInlineBranchSection(topicId, branchKey, codeBadge, title, subtitle, doneCount, totalCount, innerHtml, extraRightHtml = "") {
+  const fullKey = `${topicId}:${branchKey}`;
+  const isOpen = coachInlineState.expandedNodes.has(fullKey);
+  const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+  return `
+    <section class="coach-rm-section ${isOpen ? "is-open" : ""}" data-inline-branch="${escapeHtml(fullKey)}">
+      <div class="coach-rm-section-head">
+        <button type="button" class="coach-rm-section-trigger" data-inline-node="${escapeHtml(fullKey)}" aria-expanded="${isOpen}">
+          <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+          <span class="coach-sec-code">${escapeHtml(codeBadge)}</span>
+          <div class="coach-rm-sec-copy">
+            <div class="coach-note-title">${escapeHtml(title)}</div>
+            <div class="coach-note-desc">${escapeHtml(subtitle)}</div>
+          </div>
+        </button>
+        <div class="coach-rm-sec-prog">
+          ${extraRightHtml || `<span class="coach-empty-bar coach-empty-bar-sm"><span class="coach-empty-bar-fill" style="width: ${pct}%"></span></span><span class="coach-empty-count">${doneCount}/${totalCount}</span>`}
+        </div>
+      </div>
+      ${isOpen ? `<div class="coach-rm-children">${innerHtml}</div>` : ""}
+    </section>
+  `;
+}
+
+function renderInlineTopicTree(topicId) {
+  const cfg = getCoachTopicConfig(topicId);
+  if (!cfg || !cfg.data) return "";
+  const data = cfg.data;
+  const done = cfg.state.completedIds;
+  const expanded = coachInlineState.expandedNodes;
+  const qMap = new Map((data.practiceQuestions || []).map((q) => [q.id, q]));
+
+  const roadmapHtml = (data.roadmapSections || []).map((sec) => {
+    const ids = getInlineSectionIds(sec);
+    const secDone = ids.filter((id) => done.has(id)).length;
+    const secTotal = ids.length;
+    let inner = "";
+    if (expanded.has(`${topicId}:${sec.id}`)) {
+      if (sec.kind === "fundamentals" || sec.kind === "logic" || sec.kind === "topics" || sec.kind === "patterns") {
+        inner = (sec.items || []).map((item) => renderInlineTopicNodeHtml(topicId, item, done, expanded, sec.kind === "patterns" ? "Mastered" : "Completed")).join("");
+      } else if (sec.kind === "questions") {
+        const qs = (sec.questionIds || []).map((id) => qMap.get(id)).filter(Boolean);
+        inner = renderInlineQuestionListHtml(topicId, qs, done, expanded);
+      } else if (sec.kind === "advanced") {
+        const techHtml = (sec.techniques || []).map((t) => renderInlineTopicNodeHtml(topicId, t, done, expanded, "Completed")).join("");
+        const qs = (sec.questionIds || []).map((id) => qMap.get(id)).filter(Boolean);
+        inner = `${techHtml}<div class="coach-rm-q-group-label">Medium &amp; Hard Interview Problems (${qs.length})</div>${renderInlineQuestionListHtml(topicId, qs, done, expanded)}`;
+      }
+    }
+    return renderInlineBranchSection(topicId, sec.id, String(sec.order).padStart(2, "0"), sec.title, sec.subtitle, secDone, secTotal, inner);
+  }).join("");
+
+  // Notes branch
+  const notes = data.notes || [];
+  const notesDone = notes.filter((n) => done.has(n.id)).length;
+  const notesInner = expanded.has(`${topicId}:__notes`) ? notes.map((note) => {
+    const nKey = `${topicId}:${note.id}`;
+    const isNOpen = expanded.has(nKey);
+    const checked = done.has(note.id);
+    return `
+      <div class="coach-rm-node ${checked ? "is-done" : ""}">
+        <div class="coach-rm-node-head">
+          <button type="button" class="coach-rm-node-trigger" data-inline-node="${escapeHtml(nKey)}" aria-expanded="${isNOpen}">
+            <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+            <span class="coach-sec-code">${escapeHtml(note.code)}</span>
+            <span class="coach-rm-node-title">${escapeHtml(note.title)}</span>
+          </button>
+          <label class="coach-check-pill">
+            <input type="checkbox" class="coach-inline-checkbox" data-topic-id="${escapeHtml(topicId)}" data-item-id="${escapeHtml(note.id)}" ${checked ? "checked" : ""}>
+            <span>${checked ? "Completed" : "Mark Read"}</span>
+          </label>
+        </div>
+        ${isNOpen ? `<div class="coach-rm-node-body">${renderArraysNoteBlocks(note)}</div>` : ""}
+      </div>
+    `;
+  }).join("") : "";
+  const notesBranch = renderInlineBranchSection(topicId, "__notes", "NT", "Notes & Concept Guides", `${notes.length} structured beginner-to-interview study notes.`, notesDone, notes.length, notesInner);
+
+  // PPT branch
+  const pptInner = expanded.has(`${topicId}:__ppt`) ? `
+    <div class="coach-ppt-panel">
+      <div class="coach-ppt-hero">
+        <div>
+          <span class="coach-eyebrow">ACTUAL POWERPOINT FILE (.PPTX)</span>
+          <h4 class="coach-ppt-title">${escapeHtml(data.ppt.title)}</h4>
+          <p class="coach-ppt-meta">File: <code>${escapeHtml(data.ppt.filename)}</code> &middot; ${data.ppt.slideCount} Slides &middot; ${escapeHtml(data.ppt.theme)}</p>
+        </div>
+        <div class="coach-ppt-actions">
+          <a class="coach-ppt-download-btn" href="${escapeHtml(data.ppt.downloadUrl)}" download="${escapeHtml(data.ppt.filename)}">Download .pptx (${data.ppt.slideCount} Slides)</a>
+        </div>
+      </div>
+      <div class="coach-ppt-outline">
+        <h5 class="coach-ppt-outline-title">Included Slide Deck Outline</h5>
+        <ol class="coach-ppt-slide-list">${data.ppt.slides.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
+      </div>
+    </div>
+  ` : "";
+  const pptBranch = renderInlineBranchSection(topicId, "__ppt", "PPT", "PPT / Visual Learning", `Downloadable ${data.ppt.slideCount}-slide visual deck (${data.ppt.filename}).`, 0, 0, pptInner, `<span class="coach-future-tag">${data.ppt.slideCount} Slides</span>`);
+
+  // Java Examples branch
+  const javaEx = data.javaExamples || [];
+  const javaDone = javaEx.filter((e) => done.has(e.id)).length;
+  const javaInner = expanded.has(`${topicId}:__java`) ? javaEx.map((ex) => renderInlineTopicNodeHtml(topicId, ex, done, expanded, "Practiced")).join("") : "";
+  const javaBranch = renderInlineBranchSection(topicId, "__java", "JV", "Java Syntax & Examples", `${javaEx.length} compilable Java examples with explanations.`, javaDone, javaEx.length, javaInner);
+
+  // Practice Questions branch (for topics like Fundamentals where questions aren't embedded in roadmapSections)
+  let practiceBranch = "";
+  if (cfg.includeStandalonePractice) {
+    const pq = data.practiceQuestions || [];
+    const pqDone = pq.filter((q) => done.has(q.id)).length;
+    let pqInner = "";
+    if (expanded.has(`${topicId}:__practice`)) {
+      const activeDiff = coachInlineState.practiceDifficulty[topicId] || "ALL";
+      const filtered = activeDiff === "ALL" ? pq : pq.filter((q) => q.difficulty === activeDiff);
+      pqInner = `
+        <div class="coach-diff-filters" role="group">
+          ${cfg.diffFilters.map((d) => {
+            const cnt = d === "ALL" ? pq.length : pq.filter((q) => q.difficulty === d).length;
+            return `<button type="button" class="coach-diff-btn ${activeDiff === d ? "is-active" : ""}" data-inline-diff="${escapeHtml(topicId)}:${escapeHtml(d)}">${d === "ALL" ? "All" : d} (${cnt})</button>`;
+          }).join("")}
+        </div>
+        <div class="coach-rm-stack">${renderInlineQuestionListHtml(topicId, filtered, done, expanded)}</div>
+      `;
+    }
+    practiceBranch = renderInlineBranchSection(topicId, "__practice", "PQ", "Practice Questions (Levels 1–7)", `${pq.length} verified & DSAverse Original practice exercises.`, pqDone, pq.length, pqInner);
+  }
+
+  // Tricks & Patterns branch
+  const tricks = data.tricksAndPatterns || [];
+  const tricksDone = tricks.filter((t) => done.has(t.id)).length;
+  const tricksInner = expanded.has(`${topicId}:__patterns`) ? tricks.map((pat) => {
+    const pKey = `${topicId}:${pat.id}`;
+    const isPOpen = expanded.has(pKey);
+    const checked = done.has(pat.id);
+    return `
+      <div class="coach-rm-node ${checked ? "is-done" : ""}">
+        <div class="coach-rm-node-head">
+          <button type="button" class="coach-rm-node-trigger" data-inline-node="${escapeHtml(pKey)}" aria-expanded="${isPOpen}">
+            <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+            <span class="coach-rm-node-title">${escapeHtml(pat.title)}</span>
+          </button>
+          <label class="coach-check-pill">
+            <input type="checkbox" class="coach-inline-checkbox" data-topic-id="${escapeHtml(topicId)}" data-item-id="${escapeHtml(pat.id)}" ${checked ? "checked" : ""}>
+            <span>${checked ? "Mastered" : "Mark Done"}</span>
+          </label>
+        </div>
+        ${isPOpen ? `
+          <div class="coach-rm-node-body">
+            <div class="coach-pattern-meta"><strong>When to use:</strong> ${escapeHtml(pat.whenToUse)}</div>
+            <div class="coach-pattern-meta"><strong>Key idea:</strong> ${escapeHtml(pat.keyIdea)}</div>
+            <div class="coach-code-card">
+              <div class="coach-code-head"><span>Java Snippet</span><button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(pat.javaExample)}">Copy</button></div>
+              <pre class="coach-code-pre"><code>${escapeHtml(pat.javaExample)}</code></pre>
+            </div>
+            <div class="coach-pattern-mistake"><strong>Common mistake:</strong> ${escapeHtml(pat.commonMistake)}</div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }).join("") : "";
+  const tricksBranch = renderInlineBranchSection(topicId, "__patterns", "TP", "Tricks & Patterns", `${tricks.length} practical problem-solving techniques & tips.`, tricksDone, tricks.length, tricksInner);
+
+  // External Resources branch
+  const resources = data.externalResources || [];
+  const resInner = expanded.has(`${topicId}:__resources`) ? `
+    <div class="coach-resources-grid">
+      ${resources.map((res) => `
+        <article class="coach-resource-card">
+          <div class="coach-resource-top"><span class="coach-pattern-tag">${escapeHtml(res.relevance)}</span></div>
+          <h4 class="coach-note-title">${escapeHtml(res.name)}</h4>
+          <p class="coach-note-desc">${escapeHtml(res.description)}</p>
+          <a class="coach-q-link" href="${escapeHtml(res.url)}" target="_blank" rel="noopener noreferrer">Open Resource &rarr;</a>
+        </article>
+      `).join("")}
+    </div>
+  ` : "";
+  const resourcesBranch = renderInlineBranchSection(topicId, "__resources", "ER", "External Learning Resources", `${resources.length} verified reference guides & tutorials.`, 0, 0, resInner, `<span class="coach-future-tag">${resources.length} Links</span>`);
+
+  return `
+    <div class="coach-topic-expanded-tree coach-inline-tree" aria-label="${escapeHtml(data.title)} inline curriculum">
+      ${roadmapHtml}
+      ${notesBranch}
+      ${pptBranch}
+      ${javaBranch}
+      ${practiceBranch}
+      ${tricksBranch}
+      ${resourcesBranch}
+    </div>
+  `;
+}
+
+function openTopicLearningPage(topicId) {
+  if (!getCoachTopicConfig(topicId)) return;
+  if (coachInlineState.expandedTopics.has(topicId)) {
+    coachInlineState.expandedTopics.delete(topicId);
+  } else {
+    coachInlineState.expandedTopics.add(topicId);
+  }
+  renderLearningCoachSheet();
+}
+
+function closeArraysLearningSheet() {
+  const sheet = $("coachSheetContainer");
+  const head = $("coachRoadmapHeader");
+  const arraysView = $("coachArraysView");
+  if (arraysView) arraysView.hidden = true;
+  if (sheet) sheet.hidden = false;
+  if (head) head.hidden = false;
+  renderLearningCoachSheet();
+}
+
+function renderLearningCoachSheet() {
+  const container = $("coachSheetContainer");
   if (!container) return;
 
-  const refreshBtn = $("coachRefreshBtn");
-  if (refreshBtn) refreshBtn.disabled = true;
-
-  mentorCoachState.loading = true;
-  mentorCoachState.error = null;
-
-  try {
-    const endpoint = forceRefresh
-      ? "/api/ai-code-mentor/learning/refresh"
-      : "/api/ai-code-mentor/learning/profile";
-    const method = forceRefresh ? "POST" : "GET";
-    const res = await apiRequest(endpoint, {
-      method,
-      headers: { "Content-Type": "application/json" }
-    });
-
-    mentorCoachState.profile = res;
-    renderLearningOverview(res.overview);
-    renderLearningRecommendations(res.recommendations);
-    renderConceptMastery(res.conceptMastery);
-    renderRevisionCenter(res.revisionSchedule);
-    renderMistakeHistory(res.recurringMistakes, res.allMistakes);
-    renderLearningPath(res.learningPath);
-
-    if (forceRefresh) {
-      showToast("Personalized learning coach profile refreshed!", "success");
-    }
-  } catch (err) {
-    console.error("Failed to load learning journey:", err);
-    mentorCoachState.error = err.message || "Failed to load learning profile";
-    showToast(mentorCoachState.error, "error");
-  } finally {
-    mentorCoachState.loading = false;
-    if (refreshBtn) refreshBtn.disabled = false;
-  }
-}
-
-function renderLearningOverview(overview = {}) {
-  const attemptedEl = $("learningStatAttempted");
-  const solvedEl = $("learningStatSolved");
-  const passRateEl = $("learningStatPassRate");
-  const revisionDueEl = $("learningStatRevisionDue");
-  const strongEl = $("learningStatStrong");
-  const badgeEl = $("coachLastUpdatedBadge");
-  const disclaimerEl = $("learningDisclaimerText");
-
-  if (attemptedEl) attemptedEl.textContent = overview.totalProblemsAttempted ?? 0;
-  if (solvedEl) solvedEl.textContent = overview.totalProblemsSolved ?? 0;
-  if (passRateEl) passRateEl.textContent = `${overview.executionPassRate ?? 0}%`;
-  if (revisionDueEl) revisionDueEl.textContent = overview.revisionDueCount ?? 0;
-  if (strongEl) strongEl.textContent = overview.strongCount ?? 0;
-
-  if (badgeEl) {
-    badgeEl.textContent = overview.lastActivityAt
-      ? `Active · ${new Date(overview.lastActivityAt).toLocaleDateString()}`
-      : "Profile Building";
-  }
-
-  if (disclaimerEl && overview.assessmentDisclaimer) {
-    disclaimerEl.textContent = overview.assessmentDisclaimer;
-  }
-}
-
-function renderLearningRecommendations(recommendations = []) {
-  const listEl = $("learningRecommendationsList");
-  if (!listEl) return;
-
-  if (!Array.isArray(recommendations) || recommendations.length === 0) {
-    listEl.innerHTML = `<div class="empty-state-notice">Your personalized learning profile is analyzing practice history. Keep solving problems in the daily workspace to generate tailored recommendations.</div>`;
+  const topics = getDsaSheetTopics();
+  if (!topics.length) {
+    container.innerHTML = "";
     return;
   }
 
-  listEl.innerHTML = recommendations.map(rec => {
-    const priorityClass = rec.priority === "high" ? "rec-high" : (rec.priority === "medium" ? "rec-medium" : "rec-low");
-    let evidenceText = "";
-    if (rec.evidence) {
-      if (rec.evidence.affectedProblems) {
-        evidenceText = `Identified in: ${rec.evidence.affectedProblems.join(", ")}`;
-      } else if (rec.evidence.attempts !== undefined) {
-        evidenceText = `Current stats: ${rec.evidence.attempts} attempts, ${rec.evidence.solved} solved (${rec.evidence.passRate} pass rate)`;
-      } else if (rec.evidence.intervalDays) {
-        evidenceText = `Spaced repetition tier: ${rec.evidence.intervalDays} day interval (Cycle #${rec.evidence.cycle})`;
-      } else if (rec.evidence.status) {
-        evidenceText = `Status: ${rec.evidence.status}`;
-      }
-    }
+  container.innerHTML = topics.map((topic, idx) => {
+    const num = String(topic.order || (idx + 1)).padStart(2, "0");
+    const cfg = getCoachTopicConfig(topic.id);
+    const isReadyTopic = Boolean(cfg && cfg.data);
+    const isTopicOpen = isReadyTopic && coachInlineState.expandedTopics.has(topic.id);
+
+    const rowCountLabel = isReadyTopic
+      ? `${cfg.stats.completedCount}/${cfg.stats.totalCount}`
+      : "0/0";
+    const rowFillPct = isReadyTopic ? cfg.stats.percent : 0;
+    const expandedBodyHtml = isTopicOpen ? renderInlineTopicTree(topic.id) : "";
 
     return `
-      <div class="learning-rec-card ${priorityClass}">
-        <div class="rec-content">
-          <div class="rec-badge-row">
-            <span class="rec-type-badge">${escapeHtml(rec.type.replace(/_/g, " "))}</span>
-            <span class="badge-tag">${escapeHtml(rec.conceptTitle || "Curriculum Focus")}</span>
+      <div class="coach-striver-topic-block ${isTopicOpen ? "is-expanded-preview" : ""} ${isReadyTopic ? "is-topic-ready" : ""}" data-topic-id="${escapeHtml(topic.id)}">
+        <div class="coach-striver-row" role="${isReadyTopic ? "button" : "heading"}" ${isReadyTopic ? `tabindex="0" aria-expanded="${isTopicOpen}" aria-label="Toggle ${escapeHtml(topic.title)} inline roadmap"` : 'aria-level="3"'}>
+          <div class="coach-row-left">
+            <span class="coach-row-arrow ${isReadyTopic ? "coach-chevron-rot" : ""}" aria-hidden="true">${isReadyTopic ? "&#9662;" : "&#9656;"}</span>
+            <span class="coach-row-num">${escapeHtml(num)}</span>
+            <span class="coach-row-title">${escapeHtml(topic.title)}</span>
           </div>
-          <h4 class="rec-title">${escapeHtml(rec.title)}</h4>
-          <p class="rec-reason">${escapeHtml(rec.reason)}</p>
-          ${evidenceText ? `<div class="rec-evidence">${escapeHtml(evidenceText)}</div>` : ""}
+          <div class="coach-row-right" aria-hidden="true">
+            <span class="coach-empty-bar"><span class="coach-empty-bar-fill" style="width: ${rowFillPct}%"></span></span>
+            <span class="coach-empty-count">${escapeHtml(rowCountLabel)}</span>
+          </div>
         </div>
-        <div class="rec-action-btn">
-          <button class="btn btn-sm btn-primary btn-rec-action" type="button"
-            data-rec-id="${escapeHtml(rec.id)}"
-            data-rec-type="${escapeHtml(rec.type)}"
-            data-concept-id="${escapeHtml(rec.conceptId || '')}">
-            ${escapeHtml(rec.suggestedAction || "Take Action")} &rarr;
-          </button>
-        </div>
+        ${expandedBodyHtml}
       </div>
     `;
   }).join("");
 
-  listEl.querySelectorAll(".btn-rec-action").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const type = btn.dataset.recType;
-      const conceptId = btn.dataset.conceptId;
-      if (type === "revision_due") {
-        const revCard = $("learningRevisionList");
-        if (revCard) revCard.scrollIntoView({ behavior: "smooth" });
-      } else if (type === "recurring_mistake") {
-        openTutorDrawer({ type: "explain_mistake", mistakeCategory: "boundary-condition" });
-      } else {
-        openTutorDrawer({ type: "explain_weak_concept", conceptId: conceptId || "arrays-hashing" });
+  container.querySelectorAll(".coach-striver-topic-block.is-topic-ready > .coach-striver-row").forEach((row) => {
+    const tid = row.closest(".coach-striver-topic-block")?.getAttribute("data-topic-id");
+    if (!tid) return;
+    row.addEventListener("click", () => openTopicLearningPage(tid));
+    row.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        openTopicLearningPage(tid);
       }
     });
   });
-}
 
-function renderConceptMastery(conceptMastery = {}) {
-  const gridEl = $("learningMasteryGrid");
-  if (!gridEl) return;
-
-  const items = Object.values(conceptMastery).sort((a, b) => (a.order || 99) - (b.order || 99));
-  if (!items.length) {
-    gridEl.innerHTML = `<div class="empty-state-notice">No concept mastery data recorded yet.</div>`;
-    return;
-  }
-
-  gridEl.innerHTML = items.map(c => {
-    const levelSlug = String(c.level || "Not Started").toLowerCase().replace(/\s+/g, "-");
-    const chipClass = `chip-${levelSlug}`;
-    const fillClass = `fill-${levelSlug}`;
-    const score = Number(c.score || 0);
-
-    return `
-      <div class="concept-mastery-card" data-concept-id="${escapeHtml(c.id)}">
-        <div class="concept-card-top">
-          <div>
-            <h4 class="concept-name">${escapeHtml(c.title)}</h4>
-            <span class="concept-category">${escapeHtml(c.category || "General")}</span>
-          </div>
-          <span class="legend-chip ${chipClass}">${escapeHtml(c.level || "Not Started")}</span>
-        </div>
-
-        <div class="concept-score-row">
-          <div class="score-bar-bg">
-            <div class="score-bar-fill ${fillClass}" style="width: ${Math.max(4, score)}%;"></div>
-          </div>
-          <span class="score-val">${score}%</span>
-        </div>
-
-        <div class="concept-metrics">
-          <span>Attempted: <strong>${c.attemptsCount || 0}</strong></span>
-          <span>Solved: <strong>${c.solvedCount || 0}</strong></span>
-          <span>Pass Rate: <strong>${c.executionPassRate || 0}%</strong></span>
-        </div>
-
-        <p class="concept-rationale">${escapeHtml(c.rationale || c.description || "")}</p>
-
-        <div class="concept-actions">
-          <button class="btn btn-sm btn-light btn-study-concept" type="button" data-concept-id="${escapeHtml(c.id)}">
-            Study Concept &rarr;
-          </button>
-        </div>
-      </div>
-    `;
-  }).join("");
-
-  gridEl.querySelectorAll(".btn-study-concept").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const cid = btn.dataset.conceptId;
-      openTutorDrawer({ type: "explain_weak_concept", conceptId: cid });
-    });
-  });
-}
-
-function renderRevisionCenter(revisionSchedule = {}) {
-  const listEl = $("learningRevisionList");
-  const countBadge = $("revDueCount");
-  if (countBadge) countBadge.textContent = revisionSchedule.due?.length || 0;
-  if (!listEl) return;
-
-  const activeFilter = mentorCoachState.revisionFilter || "due";
-  let items = [];
-  if (activeFilter === "due") items = revisionSchedule.due || [];
-  else if (activeFilter === "upcoming") items = revisionSchedule.upcoming || [];
-  else if (activeFilter === "recently_revised") items = revisionSchedule.recentlyRevised || [];
-
-  if (!items.length) {
-    const emptyMsg = activeFilter === "due"
-      ? "No concepts are currently due for revision! Excellent retention."
-      : (activeFilter === "upcoming" ? "No concepts upcoming for revision in the next 3 days." : "No concepts recently revised within the past 7 days.");
-    listEl.innerHTML = `<div class="empty-state-notice">${escapeHtml(emptyMsg)}</div>`;
-    return;
-  }
-
-  listEl.innerHTML = items.map(item => {
-    const levelSlug = String(item.masteryLevel || "Learning").toLowerCase().replace(/\s+/g, "-");
-    const statusText = item.status === "due"
-      ? `<span style="color:#b91c1c; font-weight:600;">Overdue (${Math.abs(item.daysRemaining)}d)</span>`
-      : `Due in ${item.daysRemaining}d`;
-
-    return `
-      <div class="revision-item-card" data-concept-id="${escapeHtml(item.conceptId)}">
-        <div class="revision-item-info">
-          <h4 class="revision-item-title">${escapeHtml(item.conceptTitle)}</h4>
-          <div class="revision-item-meta">
-            <span>${escapeHtml(item.category)}</span> &middot;
-            <span class="legend-chip chip-${levelSlug}">${escapeHtml(item.masteryLevel)}</span> &middot;
-            <span>Cycle #${item.revisionCycle} (${item.intervalDays}d interval)</span> &middot;
-            ${statusText}
-          </div>
-        </div>
-        <div class="revision-item-actions">
-          <button class="btn btn-sm btn-primary btn-revise-concept" type="button" data-concept-id="${escapeHtml(item.conceptId)}">
-            Revise Now
-          </button>
-          <button class="btn btn-sm btn-secondary btn-complete-revision" type="button" data-concept-id="${escapeHtml(item.conceptId)}">
-            Mark Completed &#10003;
-          </button>
-        </div>
-      </div>
-    `;
-  }).join("");
-
-  listEl.querySelectorAll(".btn-revise-concept").forEach(btn => {
-    btn.addEventListener("click", () => {
-      openTutorDrawer({ type: "explain_weak_concept", conceptId: btn.dataset.conceptId });
+  container.querySelectorAll("[data-inline-node]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const key = btn.getAttribute("data-inline-node");
+      if (!key) return;
+      if (coachInlineState.expandedNodes.has(key)) coachInlineState.expandedNodes.delete(key);
+      else coachInlineState.expandedNodes.add(key);
+      renderLearningCoachSheet();
     });
   });
 
-  listEl.querySelectorAll(".btn-complete-revision").forEach(btn => {
-    btn.addEventListener("click", async () => {
-      const cid = btn.dataset.conceptId;
-      btn.disabled = true;
+  container.querySelectorAll("[data-inline-diff]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const [tid, diff] = (btn.getAttribute("data-inline-diff") || "").split(":");
+      if (tid && diff) {
+        coachInlineState.practiceDifficulty[tid] = diff;
+        renderLearningCoachSheet();
+      }
+    });
+  });
+
+  container.querySelectorAll(".coach-check-pill").forEach((pill) => {
+    pill.addEventListener("click", (ev) => ev.stopPropagation());
+  });
+
+  container.querySelectorAll(".coach-inline-checkbox").forEach((cb) => {
+    cb.addEventListener("click", (ev) => ev.stopPropagation());
+    cb.addEventListener("change", (ev) => {
+      const tid = ev.currentTarget.getAttribute("data-topic-id");
+      const itemId = ev.currentTarget.getAttribute("data-item-id");
+      if (tid && itemId) toggleTopicTrackableItem(tid, itemId, ev.currentTarget.checked);
+    });
+  });
+
+  container.querySelectorAll(".coach-copy-btn").forEach((btn) => {
+    btn.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
       try {
-        const res = await apiRequest("/api/ai-code-mentor/learning/revision/complete", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ conceptId: cid, outcome: "completed" })
-        });
-        showToast(`Revision marked completed for ${res.completedRevision?.conceptTitle || cid}!`, "success");
-        if (res.revisionSchedule && mentorCoachState.profile) {
-          mentorCoachState.profile.revisionSchedule = res.revisionSchedule;
-          renderRevisionCenter(res.revisionSchedule);
-        } else {
-          loadMentorLearningJourney(true);
-        }
-      } catch (err) {
-        showToast(err.message || "Failed to mark revision completed.", "error");
-        btn.disabled = false;
-      }
+        await navigator.clipboard.writeText(btn.getAttribute("data-copy-code") || "");
+        const old = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = old; }, 1200);
+      } catch {}
     });
   });
 }
 
-function renderMistakeHistory(recurringMistakes = [], allMistakes = []) {
-  const listEl = $("learningMistakesList");
-  if (!listEl) return;
+async function initLearningCoachPage() {
+  updateCoachOverallProgressUI();
+  renderLearningCoachSheet();
+  await loadCoachArraysProgress();
+}
 
-  if (!Array.isArray(recurringMistakes) || recurringMistakes.length === 0) {
-    listEl.innerHTML = `<div class="empty-state-notice">No recurring mistake patterns detected! Your code executions demonstrate clean invariants and consistent logic.</div>`;
-    return;
+function switchCoachSubTab(tabId) {
+  if (!tabId) return;
+  coachArraysProgressState.activeSection = tabId;
+  if (coachArraysProgressState.isOpen) renderArraysLearningSheet();
+}
+
+function renderCoachMockTests() {
+  const stage = $("coachMockTestStage");
+  const historyList = $("coachMockHistoryList");
+  const profile = learningCoachState.profile;
+  if (!stage || !profile) return;
+
+  // Render Attempt History
+  if (historyList) {
+    const history = profile.mockTestStats?.history || [];
+    if (!history.length) {
+      historyList.innerHTML = `<div class="empty-state-notice">No mock tests submitted yet. Configure and start a test on the left.</div>`;
+    } else {
+      historyList.innerHTML = history.map(h => `
+        <div class="coach-mock-history-row">
+          <div>
+            <strong>${escapeHtml(h.title || "DSA Mock Test")}</strong>
+            <span class="coach-activity-sub">${h.correctCount}/${h.totalQuestions} correct · ${h.completedAt ? new Date(h.completedAt).toLocaleDateString() : ""}</span>
+          </div>
+          <span class="badge-status ${h.scorePercent >= 70 ? "status-accepted" : "status-attempted"}">${h.scorePercent}%</span>
+        </div>
+      `).join("");
+    }
   }
 
-  listEl.innerHTML = recurringMistakes.map(m => {
-    const formattedCat = m.category.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-    return `
-      <div class="mistake-retrospective-card">
-        <div class="mistake-card-head">
-          <h4 class="mistake-card-title">${escapeHtml(formattedCat)} (${escapeHtml(m.title)})</h4>
-          <span class="badge-tag" style="background:#fee2e2; color:#b91c1c;">${m.count} Occurrences</span>
-        </div>
-        <p style="margin: 0 0 6px 0; font-size: 13px; color: #475569;">
-          Observed in problems: <strong>${escapeHtml(m.problemSlugs.join(", "))}</strong>
-        </p>
-        <div class="mistake-details-grid">
+  const phase = learningCoachState.mockPhase || "setup";
+
+  if (phase === "setup") {
+    const topics = profile.curriculumTopics || [];
+    const selectedSet = new Set(learningCoachState.mockSetup.topicIds || []);
+    stage.innerHTML = `
+      <div class="coach-mock-setup">
+        <div class="panel-heading">
           <div>
-            <strong>Failing Counter-Example:</strong>
-            <p class="mistake-counterexample" style="margin:4px 0 0 0; font-family:monospace;">${escapeHtml(m.counterExample || "edge cases at boundary endpoints")}</p>
-          </div>
-          <div>
-            <strong>Actionable Solution / Invariant:</strong>
-            <p class="mistake-fix" style="margin:4px 0 0 0;">${escapeHtml(m.suggestedFix || "Enforce explicit inclusive loop bounds.")}</p>
+            <span class="coach-kicker">VERIFIED MCQ ASSESSMENT</span>
+            <h3>Configure Mock Test</h3>
+            <p class="coach-muted-copy">Select topics, difficulty, question count, and timer. Graded strictly server-side from verified DSA/Java answer keys; scores feed directly into your Learning Coach profile.</p>
           </div>
         </div>
-        <div style="display:flex; justify-content:flex-end; margin-top:8px;">
-          <button class="btn btn-sm btn-secondary btn-explain-mistake" type="button" data-mistake-category="${escapeHtml(m.category)}">
-            Explain Mistake with AI Coach &rarr;
-          </button>
+        <div class="coach-mock-field">
+          <div class="coach-mock-label-row">
+            <label>Topics (leave none selected to sample across all available topics)</label>
+            <button id="coachMockClearTopicsBtn" class="btn btn-light btn-sm" type="button">Clear Selection</button>
+          </div>
+          <div class="coach-mock-topic-chips">
+            ${topics.map(t => {
+              const sel = selectedSet.has(t.id);
+              return `<button type="button" class="coach-mock-topic-chip ${sel ? "active" : ""}" data-topic-id="${escapeHtml(t.id)}">${escapeHtml(t.title)}</button>`;
+            }).join("")}
+          </div>
+        </div>
+        <div class="coach-mock-options-grid">
+          <label>
+            <span>Difficulty</span>
+            <select id="coachMockDiffSelect" class="form-control">
+              <option value="all" ${learningCoachState.mockSetup.difficulty === "all" ? "selected" : ""}>Mixed (All)</option>
+              <option value="Easy" ${learningCoachState.mockSetup.difficulty === "Easy" ? "selected" : ""}>Easy</option>
+              <option value="Medium" ${learningCoachState.mockSetup.difficulty === "Medium" ? "selected" : ""}>Medium</option>
+              <option value="Hard" ${learningCoachState.mockSetup.difficulty === "Hard" ? "selected" : ""}>Hard</option>
+            </select>
+          </label>
+          <label>
+            <span>Question Count</span>
+            <select id="coachMockCountSelect" class="form-control">
+              <option value="5" ${learningCoachState.mockSetup.questionCount === 5 ? "selected" : ""}>5 Questions</option>
+              <option value="10" ${learningCoachState.mockSetup.questionCount === 10 ? "selected" : ""}>10 Questions</option>
+              <option value="15" ${learningCoachState.mockSetup.questionCount === 15 ? "selected" : ""}>15 Questions</option>
+            </select>
+          </label>
+          <label>
+            <span>Time Limit</span>
+            <select id="coachMockTimeSelect" class="form-control">
+              <option value="10" ${learningCoachState.mockSetup.timeLimitMinutes === 10 ? "selected" : ""}>10 Minutes</option>
+              <option value="15" ${learningCoachState.mockSetup.timeLimitMinutes === 15 ? "selected" : ""}>15 Minutes</option>
+              <option value="25" ${learningCoachState.mockSetup.timeLimitMinutes === 25 ? "selected" : ""}>25 Minutes</option>
+              <option value="0" ${learningCoachState.mockSetup.timeLimitMinutes === 0 ? "selected" : ""}>Untimed</option>
+            </select>
+          </label>
+        </div>
+        <div class="coach-honest-note">Note: This runner grades conceptual &amp; Java algorithmic MCQs. For live multi-test code compilation, use <strong>AI Code Mentor</strong>.</div>
+        <div class="coach-section-actions">
+          <button id="coachStartMockTestBtn" class="btn btn-primary" type="button">Start Mock Test &rarr;</button>
         </div>
       </div>
     `;
-  }).join("");
 
-  listEl.querySelectorAll(".btn-explain-mistake").forEach(btn => {
-    btn.addEventListener("click", () => {
-      openTutorDrawer({ type: "explain_mistake", mistakeCategory: btn.dataset.mistakeCategory });
+    stage.querySelectorAll(".coach-mock-topic-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.topicId;
+        const idx = learningCoachState.mockSetup.topicIds.indexOf(id);
+        if (idx >= 0) learningCoachState.mockSetup.topicIds.splice(idx, 1);
+        else learningCoachState.mockSetup.topicIds.push(id);
+        renderCoachMockTests();
+      });
     });
-  });
-}
 
-function renderLearningPath(learningPath = []) {
-  const stepsEl = $("learningPathSteps");
-  if (!stepsEl) return;
+    const clearBtn = $("coachMockClearTopicsBtn");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        learningCoachState.mockSetup.topicIds = [];
+        renderCoachMockTests();
+      });
+    }
 
-  if (!Array.isArray(learningPath) || !learningPath.length) {
-    stepsEl.innerHTML = `<div class="empty-state-notice">Curriculum roadmap initializing.</div>`;
+    const startBtn = $("coachStartMockTestBtn");
+    if (startBtn) {
+      startBtn.addEventListener("click", async () => {
+        learningCoachState.mockSetup.difficulty = $("coachMockDiffSelect")?.value || "all";
+        learningCoachState.mockSetup.questionCount = Number($("coachMockCountSelect")?.value) || 5;
+        learningCoachState.mockSetup.timeLimitMinutes = Number($("coachMockTimeSelect")?.value ?? 15);
+        await startCoachMockTestSession();
+      });
+    }
     return;
   }
 
-  stepsEl.innerHTML = learningPath.map(step => {
-    const levelSlug = String(step.level || "Not Started").toLowerCase().replace(/\s+/g, "-");
-    const statusIcon = step.level === "Strong" ? "&#10003;" : (step.level === "Proficient" ? "&#9670;" : "&#9675;");
-    return `
-      <div class="path-step-chip step-${levelSlug}" title="${escapeHtml(step.title)} - ${escapeHtml(step.level)} (${step.score}%)">
-        <span>${statusIcon}</span>
-        <strong>${step.order}. ${escapeHtml(step.title)}</strong>
-        <span style="font-size:11px; opacity:0.8;">${step.score}%</span>
+  if (phase === "running" && learningCoachState.activeMockTest) {
+    const test = learningCoachState.activeMockTest;
+    const questions = test.questions || [];
+    const idx = Math.min(Math.max(0, learningCoachState.mockCurrentIndex), Math.max(0, questions.length - 1));
+    const q = questions[idx];
+    const selectedOpt = q ? learningCoachState.mockAnswers[q.id] : null;
+
+    stage.innerHTML = `
+      <div class="coach-mock-runner">
+        <div class="coach-mock-runner-head">
+          <div>
+            <h3>${escapeHtml(test.title || "DSA Mock Test")}</h3>
+            <span>Question ${idx + 1} of ${questions.length} · ${escapeHtml(q?.difficulty || "Mixed")}</span>
+          </div>
+          <div class="coach-mock-timer-wrap">
+            ${test.timeLimitMinutes > 0 ? `<span id="coachMockClock" class="coach-mock-clock">${formatClockSeconds(learningCoachState.mockSecondsLeft)}</span>` : `<span class="badge-tag">Untimed</span>`}
+            <button id="coachMockCancelBtn" class="btn btn-light btn-sm" type="button">Cancel</button>
+            <button id="coachMockSubmitBtn" class="btn btn-primary btn-sm" type="button">Submit Test</button>
+          </div>
+        </div>
+        <div class="coach-mock-dots">
+          ${questions.map((item, i) => `
+            <button type="button" class="coach-mock-dot ${i === idx ? "current" : ""} ${learningCoachState.mockAnswers[item.id] ? "answered" : ""}" data-q-idx="${i}">${i + 1}</button>
+          `).join("")}
+        </div>
+        ${q ? `
+          <div class="coach-mcq-card">
+            <div class="coach-mcq-stem"><strong>Q${idx + 1}.</strong> ${escapeHtml(q.question)}</div>
+            <div class="coach-mcq-options">
+              ${(q.options || []).map(opt => `
+                <label class="coach-mcq-option ${selectedOpt === opt.id ? "selected" : ""}">
+                  <input type="radio" name="active_mock_q" value="${escapeHtml(opt.id)}" ${selectedOpt === opt.id ? "checked" : ""}>
+                  <span>${escapeHtml(opt.text)}</span>
+                </label>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+        <div class="coach-mock-runner-foot">
+          <button id="coachMockPrevBtn" class="btn btn-light btn-sm" type="button" ${idx === 0 ? "disabled" : ""}>&larr; Previous</button>
+          <button id="coachMockNextBtn" class="btn btn-secondary btn-sm" type="button" ${idx >= questions.length - 1 ? "disabled" : ""}>Next &rarr;</button>
+        </div>
       </div>
     `;
-  }).join("");
-}
 
-async function openTutorDrawer({ type = "explain_weak_concept", conceptId, mistakeCategory, conceptA, conceptB, hintLevel = 1 }) {
-  const drawer = $("learningTutorDrawer");
-  const titleEl = $("tutorLessonTitle");
-  const contentEl = $("tutorLessonContent");
-  const controlsEl = $("tutorProgressiveControls");
-
-  if (!drawer || !contentEl) return;
-
-  drawer.hidden = false;
-  drawer.scrollIntoView({ behavior: "smooth", block: "start" });
-
-  mentorCoachState.activeConceptId = conceptId || "arrays-hashing";
-  mentorCoachState.tutorHintLevel = hintLevel;
-
-  if (controlsEl) {
-    controlsEl.style.display = type === "progressive_hint" ? "flex" : "none";
-    controlsEl.querySelectorAll(".tutor-hint-pill").forEach(p => {
-      const pLevel = Number(p.dataset.hint);
-      if (pLevel === hintLevel) p.classList.add("active");
-      else p.classList.remove("active");
+    stage.querySelectorAll(".coach-mock-dot").forEach(dot => {
+      dot.addEventListener("click", () => {
+        learningCoachState.mockCurrentIndex = Number(dot.dataset.qIdx) || 0;
+        renderCoachMockTests();
+      });
     });
+
+    stage.querySelectorAll("input[name='active_mock_q']").forEach(radio => {
+      radio.addEventListener("change", () => {
+        if (q) learningCoachState.mockAnswers[q.id] = radio.value;
+        renderCoachMockTests();
+      });
+    });
+
+    $("coachMockPrevBtn")?.addEventListener("click", () => {
+      learningCoachState.mockCurrentIndex = Math.max(0, idx - 1);
+      renderCoachMockTests();
+    });
+    $("coachMockNextBtn")?.addEventListener("click", () => {
+      learningCoachState.mockCurrentIndex = Math.min(questions.length - 1, idx + 1);
+      renderCoachMockTests();
+    });
+    $("coachMockCancelBtn")?.addEventListener("click", () => {
+      stopCoachMockTimer();
+      learningCoachState.mockPhase = "setup";
+      learningCoachState.activeMockTest = null;
+      renderCoachMockTests();
+    });
+    $("coachMockSubmitBtn")?.addEventListener("click", () => submitActiveCoachMockTest());
+    return;
   }
 
-  contentEl.innerHTML = `<div style="padding:16px; text-align:center; color:#64748b;">Generating AI coach lesson...</div>`;
-  if (titleEl) titleEl.textContent = "AI Personalized Tutor";
+  if (phase === "results" && learningCoachState.mockResults) {
+    const res = learningCoachState.mockResults;
+    const topicRows = Object.values(res.topicBreakdown || {});
+    stage.innerHTML = `
+      <div class="coach-mock-results">
+        <div class="coach-mock-score-hero">
+          <div>
+            <span class="coach-kicker">VERIFIED MOCK TEST REPORT</span>
+            <h3>${escapeHtml(res.title || "DSA Mock Test")} — ${res.scorePercent}%</h3>
+            <p class="coach-muted-copy">${res.correctCount} correct · ${res.incorrectCount} incorrect · ${res.unansweredCount} unanswered (of ${res.totalQuestions})</p>
+          </div>
+          <button id="coachNewMockTestBtn" class="btn btn-primary btn-sm" type="button">Take Another Mock Test</button>
+        </div>
+        ${topicRows.length ? `
+          <div class="coach-mock-topic-breakdown">
+            ${topicRows.map(tb => `
+              <div class="coach-tb-chip">${escapeHtml(tb.topicTitle)}: <strong>${tb.accuracy}%</strong> (${tb.correct}/${tb.total})</div>
+            `).join("")}
+          </div>
+        ` : ""}
+        <div class="coach-mock-itemized">
+          ${(res.results || []).map((r, i) => `
+            <div class="coach-graded-item outcome-${escapeHtml(r.outcome)}">
+              <div class="coach-graded-q"><strong>Q${i + 1}.</strong> ${escapeHtml(r.question)}</div>
+              <div class="coach-graded-meta">
+                <span>Result: <strong>${escapeHtml(r.outcome.toUpperCase())}</strong></span> ·
+                <span>Your choice: <code>${escapeHtml(r.selectedOptionId || "—")}</code></span> ·
+                <span>Correct: <code>${escapeHtml(r.correctOptionId)}</code></span>
+              </div>
+              ${r.explanation ? `<p class="coach-graded-exp">${escapeHtml(r.explanation)}</p>` : ""}
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
 
+    $("coachNewMockTestBtn")?.addEventListener("click", () => {
+      learningCoachState.mockPhase = "setup";
+      learningCoachState.mockResults = null;
+      learningCoachState.activeMockTest = null;
+      renderCoachMockTests();
+    });
+  }
+}
+
+async function startCoachMockTestSession() {
+  const startBtn = $("coachStartMockTestBtn");
+  if (startBtn) startBtn.disabled = true;
   try {
-    const res = await apiRequest("/api/ai-code-mentor/learning/tutor-lesson", {
+    const res = await apiRequest("/api/ai-code-mentor/learning/mock-tests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        type,
-        conceptId: mentorCoachState.activeConceptId,
-        mistakeCategory,
-        conceptA,
-        conceptB,
-        hintLevel
-      })
+      body: JSON.stringify(learningCoachState.mockSetup)
     });
+    stopCoachMockTimer();
+    learningCoachState.activeMockTest = res;
+    learningCoachState.mockCurrentIndex = 0;
+    learningCoachState.mockAnswers = {};
+    learningCoachState.mockResults = null;
+    learningCoachState.mockPhase = "running";
+    learningCoachState.mockSecondsLeft = (Number(res.timeLimitMinutes) || 0) * 60;
 
-    if (titleEl && res.title) titleEl.textContent = res.title;
-
-    let html = `<div class="tutor-text-body"><p>${escapeHtml(res.text || "")}</p></div>`;
-
-    if (res.counterExample) {
-      html += `
-        <div style="margin-top:12px; background:#fff1f2; border:1px solid #fecdd3; border-radius:6px; padding:10px 14px;">
-          <strong style="color:#b91c1c;">Failing Counter-Example:</strong>
-          <pre style="background:transparent; color:#9f1239; margin:4px 0 0 0; padding:0;">${escapeHtml(res.counterExample)}</pre>
-        </div>
-      `;
+    if (learningCoachState.mockSecondsLeft > 0) {
+      learningCoachState.mockTimerId = setInterval(() => {
+        learningCoachState.mockSecondsLeft -= 1;
+        const clock = $("coachMockClock");
+        if (clock) clock.textContent = formatClockSeconds(learningCoachState.mockSecondsLeft);
+        if (learningCoachState.mockSecondsLeft <= 0) {
+          stopCoachMockTimer();
+          submitActiveCoachMockTest();
+        }
+      }, 1000);
     }
 
-    if (res.remedy) {
-      html += `
-        <div style="margin-top:10px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:6px; padding:10px 14px;">
-          <strong style="color:#047857;">Recommended Invariant Fix:</strong>
-          <p style="margin:4px 0 0 0; color:#065f46;">${escapeHtml(res.remedy)}</p>
-        </div>
-      `;
-    }
-
-    if (Array.isArray(res.comparison)) {
-      html += `
-        <table class="mentor-comparison-table" style="margin-top:14px;">
-          <thead><tr><th>Aspect</th><th>${escapeHtml(conceptA || "Pattern A")}</th><th>${escapeHtml(conceptB || "Pattern B")}</th></tr></thead>
-          <tbody>
-            ${res.comparison.map(row => `<tr><td><strong>${escapeHtml(row.aspect)}</strong></td><td>${escapeHtml(row[conceptA] || "")}</td><td>${escapeHtml(row[conceptB] || "")}</td></tr>`).join("")}
-          </tbody>
-        </table>
-      `;
-    }
-
-    if (res.action) {
-      html += `<div style="margin-top:12px; font-weight:600; color:#2563eb;">Next Action: ${escapeHtml(res.action)}</div>`;
-    }
-
-    contentEl.innerHTML = html;
+    renderCoachMockTests();
   } catch (err) {
-    contentEl.innerHTML = `<div class="mentor-alert-card mistake-alert">${escapeHtml(err.message || "Failed to generate AI tutor lesson.")}</div>`;
+    showToast(err.message || "Could not start mock test.", "error");
+    if (startBtn) startBtn.disabled = false;
   }
 }
+
+async function submitActiveCoachMockTest() {
+  const test = learningCoachState.activeMockTest;
+  if (!test?.testId) return;
+  stopCoachMockTimer();
+  const subBtn = $("coachMockSubmitBtn");
+  if (subBtn) subBtn.disabled = true;
+
+  try {
+    const res = await apiRequest(`/api/ai-code-mentor/learning/mock-tests/${encodeURIComponent(test.testId)}/submit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers: learningCoachState.mockAnswers })
+    });
+    learningCoachState.mockResults = res;
+    learningCoachState.mockPhase = "results";
+    learningCoachState.activeMockTest = null;
+    if (res.profile) {
+      learningCoachState.profile = res.profile;
+      renderAllLearningCoachViews();
+    } else {
+      await loadLearningCoachWorkspace(false, false);
+    }
+    showToast(`Mock test graded: ${res.scorePercent}%`, "success");
+  } catch (err) {
+    showToast(err.message || "Failed to submit mock test.", "error");
+    if (subBtn) subBtn.disabled = false;
+  }
+}
+
+/* Legacy Revision & Overview tabs replaced cleanly by the 22-topic DSA Zero -> Hero Roadmap & Sheet experience. */
 
 
 /* ==========================================================================
@@ -7693,15 +10970,26 @@ function bindInterviewEventsOnce() {
   $("historyRefreshBtn")?.addEventListener("click", loadInterviewHistory);
 }
 
-function setupAnimaticMode(animaticData) {
+function setupAnimaticMode(animaticData = {}) {
   stopAnimaticPlayback();
-  animaticState.steps = animaticData.steps || [];
-  animaticState.nums = animaticData.nums || [2, 7, 11, 15];
-  animaticState.target = animaticData.target !== undefined ? animaticData.target : 9;
+  animaticState.steps = Array.isArray(animaticData.steps) ? animaticData.steps : [];
+  animaticState.nums = Array.isArray(animaticData.nums) && animaticData.nums.length
+    ? animaticData.nums
+    : (Array.isArray(animaticState.steps[0]?.nums) ? animaticState.steps[0].nums : []);
+  animaticState.target = animaticData.target !== undefined ? animaticData.target : null;
   animaticState.type = animaticData.type || "array-map";
   animaticState.code = animaticData.code || "";
+  animaticState.isSubmittedTrace = Boolean(animaticData.isSubmittedTrace);
   animaticState.currentStep = 0;
   animaticState.speed = 1;
+
+  const traceBadge = $("animaticTraceTypeBadge");
+  if (traceBadge) {
+    traceBadge.textContent = animaticState.isSubmittedTrace
+      ? "Submitted Code Walkthrough"
+      : "Conceptual Walkthrough";
+    traceBadge.className = `badge-tag badge-trace-mode ${animaticState.isSubmittedTrace ? "trace-submitted" : "trace-conceptual"}`;
+  }
 
   const targetBadge = $("animaticTargetBadge");
   if (targetBadge) {
@@ -7727,7 +11015,22 @@ function setupAnimaticMode(animaticData) {
 }
 
 function renderAnimaticStep(stepIndex) {
-  if (!animaticState.steps || animaticState.steps.length === 0) return;
+  if (!animaticState.steps || animaticState.steps.length === 0) {
+    if ($("animaticStepCounter")) $("animaticStepCounter").textContent = "Step 0 of 0";
+    if ($("animaticStepTitle")) $("animaticStepTitle").textContent = "No walkthrough generated yet";
+    if ($("animaticProgressBar")) $("animaticProgressBar").style.width = "0%";
+    if ($("animaticMentorSpeech")) $("animaticMentorSpeech").textContent = '"Select a problem or click Review with AI Mentor to generate an interactive step-by-step walkthrough."';
+    if ($("animaticNarrationHeading")) $("animaticNarrationHeading").textContent = "Ready for Visual Walkthrough";
+    if ($("animaticNarrationBody")) $("animaticNarrationBody").textContent = "Submit your code and run Review with AI Mentor to animate the algorithm or execution steps.";
+    if ($("animaticFormula")) $("animaticFormula").textContent = "Awaiting analysis...";
+    if ($("animaticArrayRow")) $("animaticArrayRow").innerHTML = "";
+    if ($("animaticMemoryGrid")) $("animaticMemoryGrid").innerHTML = "";
+    if ($("animaticVarsTableBody")) $("animaticVarsTableBody").innerHTML = "";
+    ["animaticFirstBtn", "animaticPrevBtn", "animaticNextBtn", "animaticLastBtn"].forEach(id => {
+      if ($(id)) $(id).disabled = true;
+    });
+    return;
+  }
   const safeIndex = Math.max(0, Math.min(stepIndex, animaticState.steps.length - 1));
   animaticState.currentStep = safeIndex;
   const step = animaticState.steps[safeIndex];
@@ -8088,8 +11391,8 @@ async function openAiCodeMentorWorkspace(params = {}) {
     isStandalone,
     title: params.title || (isStandalone ? "Custom Code Review" : "LeetCode Problem"),
     difficulty: params.difficulty || "Medium",
-    status: params.status || (isStandalone ? "Unspecified" : "Accepted"),
-    language: params.language || "python3"
+    status: params.status || "",
+    language: normalizeMentorLanguage(params.language)
   };
   currentMentorMode = "explain";
   currentMentorHintIndex = 0;
@@ -8112,6 +11415,9 @@ async function openAiCodeMentorWorkspace(params = {}) {
   const page = $("aiMentorPage");
   if (!page) return;
   page.hidden = false;
+  document.body?.classList?.remove("is-overview-active");
+  document.body?.classList?.remove("is-coach-active");
+  document.body?.classList?.add("is-aimentor-active");
   window.scrollTo({ top: 0, behavior: "smooth" });
 
   const data = getEducationalDataFor(params.slug, params.title);
@@ -8131,19 +11437,29 @@ async function openAiCodeMentorWorkspace(params = {}) {
     diffBadge.className = `badge-difficulty badge-${diff.toLowerCase()}`;
   }
 
-  const status = params.status || "Accepted";
+  const status = params.status || "Not Run";
+  const breadcrumbTitleEl = $("mentorBreadcrumbTitle");
+  if (breadcrumbTitleEl) {
+    breadcrumbTitleEl.textContent = params.title || (isStandalone ? "Custom Code Review" : data.title || "Problem Review");
+  }
   const statusBadge = $("mentorStatusBadge");
   if (statusBadge) {
     statusBadge.textContent = status;
-    statusBadge.className = `badge-status ${status === "Accepted" ? "status-accepted" : "status-attempted"}`;
+    statusBadge.className = `badge-status ${status === "Accepted" ? "status-accepted" : (status === "Not Run" || status === "Unverified" || status === "Unspecified" ? "status-unverified" : "status-attempted")}`;
   }
 
   const attemptsBadge = $("mentorAttemptsBadge");
-  const attemptsCount = params.attemptsCount || 1;
-  if (attemptsBadge) attemptsBadge.textContent = `⚡ ${attemptsCount} ${attemptsCount === 1 ? 'attempt' : 'attempts'}`;
+  const attemptsCount = params.attemptsCount || 0;
+  if (attemptsBadge) {
+    attemptsBadge.hidden = !attemptsCount;
+    attemptsBadge.textContent = `${attemptsCount} ${attemptsCount === 1 ? 'attempt' : 'attempts'}`;
+  }
+  if (diffBadge) {
+    diffBadge.hidden = Boolean(isStandalone);
+  }
 
-  // Language mapping: match the actual submission language!
-  const selectedLang = normalizeLanguageKey(params.language);
+  // Language mapping: clamp to supported Python / Java / C++
+  const selectedLang = normalizeMentorLanguage(params.language);
   const langBadge = $("mentorLangBadge");
   if (langBadge) langBadge.textContent = formatLang(selectedLang);
 
@@ -8177,7 +11493,7 @@ async function openAiCodeMentorWorkspace(params = {}) {
     if (contextDesc) contextDesc.textContent = "";
   } else {
     if (titleInput) titleInput.value = params.title || "";
-    if (verdictSelect) verdictSelect.value = params.status || "Accepted";
+    if (verdictSelect) verdictSelect.value = params.status || "";
     if (urlInput) urlInput.value = params.url || (params.slug ? `https://leetcode.com/problems/${encodeURIComponent(params.slug)}/` : "");
     if (descInput) descInput.value = "";
     if (contextTitle) contextTitle.textContent = params.title || data.title;
@@ -8199,7 +11515,10 @@ async function openAiCodeMentorWorkspace(params = {}) {
   const subIdQuery = params.submissionId ? `&submissionId=${encodeURIComponent(params.submissionId)}` : "";
   const query = `problemSlug=${encodeURIComponent(params.slug || '')}&problemTitle=${encodeURIComponent(params.title || '')}${subIdQuery}`;
 
-  if (params.code && typeof params.code === "string" && params.code.trim()) {
+  if (params.blankEditor) {
+    resolvedCode = "";
+    resolvedSourceType = "Clean Practice Workspace";
+  } else if (params.code && typeof params.code === "string" && params.code.trim()) {
     resolvedCode = params.code;
     resolvedSourceType = "Automatically Imported (Authorized Integration)";
   } else {
@@ -8208,7 +11527,7 @@ async function openAiCodeMentorWorkspace(params = {}) {
       const resp = await apiRequest(`/api/ai-code-mentor/source?${query}`);
       if (resp && resp.sourceCode && resp.sourceCode.trim()) {
         resolvedCode = resp.sourceCode;
-        if (resp.language) resolvedLang = normalizeLanguageKey(resp.language);
+        if (resp.language) resolvedLang = normalizeMentorLanguage(resp.language);
         if (resp.verdict) {
           params.status = resp.verdict;
           currentMentorBuggyState = resp.verdict !== "Accepted";
@@ -8260,7 +11579,7 @@ async function openAiCodeMentorWorkspace(params = {}) {
       : `dsaverse_mentor_lang_${params.slug || params.title}`;
     const locallySavedLang = localStorage.getItem(langKey);
     if (locallySavedLang && !params.language) {
-      resolvedLang = normalizeLanguageKey(locallySavedLang);
+      resolvedLang = normalizeMentorLanguage(locallySavedLang);
     }
   }
 
@@ -8302,13 +11621,8 @@ async function openAiCodeMentorWorkspace(params = {}) {
       if (sourceBadge) sourceBadge.textContent = "Source: Standalone Code Input";
       if (sourceNotice) sourceNotice.hidden = true;
     } else {
-      if (data.hasLocalSolution && data.buggyCodeByLang) {
-        const templateCode = currentMentorBuggyState
-          ? (data.buggyCodeByLang?.[selectedLang] || data.buggyCode)
-          : (data.acceptedCodeByLang?.[selectedLang] || data.acceptedCode);
-        if (codeInput) codeInput.value = templateCode;
-      } else {
-        if (codeInput) codeInput.value = "";
+      if (codeInput && !params.code) {
+        codeInput.value = "";
       }
       if (sourceBadge) sourceBadge.textContent = "Source: Original Source Unavailable"; // Source: Original Code Unavailable
       if (sourceNotice) {
@@ -8336,23 +11650,32 @@ async function openAiCodeMentorWorkspace(params = {}) {
     }
   } catch {}
 
-  // Render normal mode analysis
-  renderNormalModeAnalysis(data, currentMentorBuggyState);
+  mentorLastAnalyzedSignature = null;
+  currentMentorAnalysisResult = null;
+  resetMentorExecutionUI();
+  setMentorAnalysisState("not_analysed");
 
-  // Setup animatic mode (Module 6)
-  const codeForAnimatic = data.acceptedCodeByLang?.[selectedLang] || data.optimalCode || data.acceptedCode || "";
-  setupAnimaticMode({
-    ...(data.animatic || PROBLEM_EDUCATIONAL_DATA["two-sum"].animatic),
-    code: codeForAnimatic
-  });
+  // Render clean empty/ready review state — never fabricate fake verdicts when opening
+  renderNormalModeAnalysis(data, false, null);
 
-  // Switch to normal tab
-  switchMentorLearningTab("normal");
+  // Setup animatic mode without inventing Two Sum trace on standalone/unknown problems
+  setupAnimaticMode(
+    data?.hasLocalSolution && data.animatic
+      ? { ...data.animatic, code: data.acceptedCodeByLang?.[selectedLang] || "", isSubmittedTrace: false }
+      : { steps: [], nums: [], target: null, type: "array-map", isSubmittedTrace: false }
+  );
 
-  // Automatically fetch Gemini optimal solution for unverified problems or when no local solution exists
-  if (!data.hasLocalSolution) {
-    await fetchOptimalSolutionForMentor(params, selectedLang, data);
+  // Switch to Home hub when entering standalone via sidebar, Learning Mode when requested, otherwise Code Review Mode
+  const shouldOpenHome = Boolean(params.openHome || (isStandalone && !params.skipHome && !params.code && !params.problemTitle && !params.slug && !params.submissionId));
+  if (typeof syncMentorLangTabs === "function") syncMentorLangTabs(selectedLang);
+  if (shouldOpenHome) {
+    switchMentorLearningTab("home");
+  } else if (params.startLearningMode) {
+    switchMentorLearningTab("teach");
+  } else {
+    switchMentorLearningTab("normal");
   }
+  loadMentorReviewHistory();
 }
 
 async function fetchOptimalSolutionForMentor(params, selectedLang, data) {
@@ -8400,12 +11723,7 @@ async function fetchOptimalSolutionForMentor(params, selectedLang, data) {
         }
       }
       renderNormalModeAnalysis(data, currentMentorBuggyState, sol);
-      // Pre-fill editor with optimal code if editor was empty
-      const codeInput = $("mentorCodeInput");
-      if (codeInput && !codeInput.value.trim() && sol.optimalCode) {
-        codeInput.value = sol.optimalCode;
-        updateMentorLineNumbers();
-      }
+      // Do not inject code into editor automatically
     }
   } catch (err) {
     console.warn("Could not load dynamic optimal solution:", err);
@@ -8421,16 +11739,20 @@ async function fetchOptimalSolutionForMentor(params, selectedLang, data) {
 
 function closeAiCodeMentorWorkspace() {
   stopAnimaticPlayback();
+  if (typeof stopSyncedMentorPlay === "function") stopSyncedMentorPlay();
+  document.body?.classList?.remove("is-aimentor-active");
   const page = $("aiMentorPage");
   if (page) page.hidden = true;
 
   if (currentMentorPreviousView === "memberHome" && $("memberHome")) {
     $("memberHome").hidden = false;
-  } else if ($("profileRoutePage")) {
+  } else if (currentMentorPreviousView === "profile" && $("profileRoutePage")) {
     $("profileRoutePage").hidden = false;
   } else {
     const appShell = document.querySelector(".app-shell");
     if (appShell) appShell.hidden = false;
+    document.body?.classList?.toggle("is-overview-active", activePage === "overview");
+    document.body?.classList?.toggle("is-coach-active", activePage === "coach");
   }
 }
 
@@ -8546,6 +11868,7 @@ async function saveImportedSourceCode() {
       const codeInput = $("mentorCodeInput");
       if (codeInput) codeInput.value = text;
       updateMentorLineNumbers();
+      handleMentorWorkspaceMutation();
 
       // 2. Update Language
       const mentorLangSelect = $("mentorLangSelect");
@@ -8632,6 +11955,7 @@ async function removeImportedSourceCode() {
     const codeInput = $("mentorCodeInput");
     if (codeInput) codeInput.value = "";
     updateMentorLineNumbers();
+    handleMentorWorkspaceMutation();
 
     // Clear localStorage
     const storageKey = currentMentorProblem?.submissionId
@@ -8674,6 +11998,32 @@ async function removeImportedSourceCode() {
 }
 
 function initializeAiCodeMentor() {
+  // 4-Tab Controller Bindings (Concept A)
+  document.querySelectorAll(".mentor-tab-btn").forEach(btn => {
+    if (!btn.dataset.bound) {
+      btn.dataset.bound = "true";
+      btn.addEventListener("click", () => {
+        const tabKey = btn.dataset.mentorTab;
+        if (tabKey) switchMentorRightTab(tabKey);
+      });
+    }
+  });
+
+  const launchAnimaticBtn = $("mentorLaunchAnimaticBtn");
+  if (launchAnimaticBtn && !launchAnimaticBtn.dataset.bound) {
+    launchAnimaticBtn.dataset.bound = "true";
+    launchAnimaticBtn.addEventListener("click", () => switchMentorLearningTab("animatic"));
+  }
+
+  const launchLabBtn = $("mentorLaunchLabBtn");
+  if (launchLabBtn && !launchLabBtn.dataset.bound) {
+    launchLabBtn.dataset.bound = "true";
+    launchLabBtn.addEventListener("click", () => {
+      const curProb = currentMentorProblem?.title || currentMentorProblem?.slug || "";
+      openVisualizerFromMentor(curProb);
+    });
+  }
+
   // 1. Back to profile button
   const backBtn = $("mentorBackToProfile");
   if (backBtn && !backBtn.dataset.bound) {
@@ -8718,6 +12068,196 @@ function initializeAiCodeMentor() {
     });
   }
 
+  // Step 1: Problem Search, Fetch & Manual Context Controls
+  const problemSearchInput = $("mentorProblemSearchInput");
+  const problemSearchBtn = $("mentorProblemSearchBtn");
+  const problemResultsEl = $("mentorProblemSearchResults");
+  const toggleManualBtn = $("mentorToggleManualContextBtn");
+  const manualDrawer = $("mentorManualContextDrawer");
+
+  function applySelectedMentorProblem(prob) {
+    if (!prob) return;
+    currentMentorProblem = {
+      ...(currentMentorProblem || {}),
+      isStandalone: false,
+      slug: prob.slug || null,
+      title: prob.title || "Selected Problem",
+      number: prob.frontendId || prob.number || null,
+      difficulty: prob.difficulty || "Medium",
+      description: prob.description || "",
+      constraints: prob.constraints || "",
+      topics: prob.topics || [],
+      isCanonical: Boolean(prob.isCanonical),
+      url: prob.url || (prob.slug ? `https://leetcode.com/problems/${encodeURIComponent(prob.slug)}/` : ""),
+      status: ""
+    };
+    if ($("mentorProblemTitleInput")) $("mentorProblemTitleInput").value = currentMentorProblem.title;
+    if ($("mentorProblemUrlInput")) $("mentorProblemUrlInput").value = currentMentorProblem.url || "";
+    if ($("mentorProblemDescInput")) $("mentorProblemDescInput").value = currentMentorProblem.description || "";
+    if ($("mentorProblemTitle")) $("mentorProblemTitle").textContent = currentMentorProblem.title;
+    if ($("mentorBreadcrumbTitle")) $("mentorBreadcrumbTitle").textContent = currentMentorProblem.title;
+    if ($("mentorProblemMeta")) {
+      $("mentorProblemMeta").textContent = `${currentMentorProblem.number ? "#" + currentMentorProblem.number + " · " : ""}${(currentMentorProblem.topics || []).slice(0, 3).join(", ") || "LeetCode Problem"}`;
+    }
+    const diffBadge = $("mentorDifficultyBadge");
+    if (diffBadge) {
+      diffBadge.hidden = false;
+      diffBadge.textContent = currentMentorProblem.difficulty;
+      diffBadge.className = `badge-difficulty badge-${currentMentorProblem.difficulty.toLowerCase()}`;
+    }
+    if ($("mentorLeetCodeLink") && currentMentorProblem.url) {
+      $("mentorLeetCodeLink").href = currentMentorProblem.url;
+    }
+    if (problemResultsEl) {
+      problemResultsEl.hidden = true;
+      problemResultsEl.innerHTML = "";
+    }
+    const data = getEducationalDataFor(currentMentorProblem.slug, currentMentorProblem.title);
+    updateMentorContextStatusUI({ ...data, isCanonical: currentMentorProblem.isCanonical, number: currentMentorProblem.number });
+    handleMentorWorkspaceMutation();
+    if (!$("mentorCodeInput")?.value?.trim()) {
+      renderNormalModeAnalysis(data, false, null);
+    }
+    if (data?.hasLocalSolution && data.animatic) {
+      setupAnimaticMode({ ...data.animatic, isSubmittedTrace: false });
+    }
+    showToast(`Selected problem: ${currentMentorProblem.title}`, "success");
+  }
+  window.selectMentorProblemByMetadata = applySelectedMentorProblem;
+
+  function renderSearchCandidates(hits) {
+    if (!problemResultsEl) return;
+    problemResultsEl.hidden = false;
+    problemResultsEl.innerHTML = hits.map((p, idx) => `
+      <button type="button" class="mentor-search-option" data-search-idx="${idx}">
+        <span class="mentor-search-title">#${escapeHTML(String(p.frontendId || p.number || ""))} ${escapeHTML(p.title)}</span>
+        <span class="badge-difficulty badge-${escapeHTML(String(p.difficulty || "Medium").toLowerCase())}">${escapeHTML(p.difficulty || "Medium")}</span>
+      </button>
+    `).join("");
+    problemResultsEl.querySelectorAll(".mentor-search-option").forEach((btn, idx) => {
+      btn.addEventListener("click", () => applySelectedMentorProblem(hits[idx]));
+    });
+  }
+
+  async function runProblemSearchOrResolve(forceRemote = false) {
+    const query = problemSearchInput?.value?.trim() || "";
+    if (!problemResultsEl) return;
+    if (!query) {
+      problemResultsEl.hidden = true;
+      return;
+    }
+    const looksLikeUrl = /leetcode\.com\/problems\//i.test(query);
+    if (forceRemote || looksLikeUrl) {
+      problemResultsEl.hidden = false;
+      problemResultsEl.innerHTML = '<div class="mentor-search-loading">Looking up problem details...</div>';
+      try {
+        const res = await apiRequest("/api/ai-code-mentor/problems/resolve", {
+          method: "POST",
+          body: JSON.stringify({ query })
+        });
+        if (res?.retrieved && res.problem) {
+          applySelectedMentorProblem(res.problem);
+          return;
+        }
+        const candidates = await apiRequest(`/api/ai-code-mentor/problems/search?q=${encodeURIComponent(query)}`).catch(() => ({ results: [] }));
+        const hits = candidates?.results || candidates?.problems || [];
+        if (hits.length) {
+          renderSearchCandidates(hits);
+          return;
+        }
+        problemResultsEl.innerHTML = `<div class="mentor-search-miss">${escapeHTML(res?.message || "Automatic retrieval could not fetch this problem. Please paste its statement in Manual Context below.")}</div>`;
+        if (manualDrawer) {
+          manualDrawer.hidden = false;
+          if (toggleManualBtn) toggleManualBtn.setAttribute("aria-expanded", "true");
+        }
+      } catch (err) {
+        problemResultsEl.innerHTML = '<div class="mentor-search-miss">Automatic lookup is unavailable offline. Paste the problem description below to continue.</div>';
+        if (manualDrawer) {
+          manualDrawer.hidden = false;
+          if (toggleManualBtn) toggleManualBtn.setAttribute("aria-expanded", "true");
+        }
+      }
+      return;
+    }
+
+    try {
+      const res = await apiRequest(`/api/ai-code-mentor/problems/search?q=${encodeURIComponent(query)}`);
+      const hits = Array.isArray(res?.results) ? res.results : (Array.isArray(res?.problems) ? res.problems : []);
+      if (hits.length) {
+        renderSearchCandidates(hits);
+      } else {
+        problemResultsEl.hidden = false;
+        problemResultsEl.innerHTML = `<div class="mentor-search-miss">No local catalog match for "${escapeHTML(query)}". <button type="button" class="mentor-btn-link" id="mentorRemoteFetchInlineBtn">Fetch from LeetCode</button> or paste statement manually.</div>`;
+        const inlineBtn = $("mentorRemoteFetchInlineBtn");
+        if (inlineBtn) inlineBtn.addEventListener("click", () => runProblemSearchOrResolve(true));
+      }
+    } catch {}
+  }
+
+  if (problemSearchBtn && !problemSearchBtn.dataset.bound) {
+    problemSearchBtn.dataset.bound = "true";
+    problemSearchBtn.addEventListener("click", () => runProblemSearchOrResolve(true));
+  }
+  if (problemSearchInput && !problemSearchInput.dataset.bound) {
+    problemSearchInput.dataset.bound = "true";
+    problemSearchInput.addEventListener("input", () => {
+      if (mentorSearchTimer) clearTimeout(mentorSearchTimer);
+      mentorSearchTimer = setTimeout(() => runProblemSearchOrResolve(false), 180);
+    });
+    problemSearchInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runProblemSearchOrResolve(true);
+      }
+    });
+  }
+  if (toggleManualBtn && !toggleManualBtn.dataset.bound) {
+    toggleManualBtn.dataset.bound = "true";
+    toggleManualBtn.addEventListener("click", () => {
+      if (!manualDrawer) return;
+      const opening = manualDrawer.hidden;
+      manualDrawer.hidden = !opening;
+      toggleManualBtn.setAttribute("aria-expanded", String(opening));
+    });
+  }
+  const toggleHistoryBtn = $("mentorToggleHistoryBtn");
+  const closeHistoryBtn = $("mentorCloseHistoryBtn");
+  const historyPanel = $("mentorHistoryPanel");
+  function setHistoryPanelOpen(open) {
+    if (!historyPanel) return;
+    historyPanel.hidden = !open;
+    if (toggleHistoryBtn) {
+      toggleHistoryBtn.setAttribute("aria-expanded", String(open));
+      toggleHistoryBtn.classList.toggle("active", open);
+    }
+    if (open) loadMentorReviewHistory();
+  }
+  if (toggleHistoryBtn && !toggleHistoryBtn.dataset.bound) {
+    toggleHistoryBtn.dataset.bound = "true";
+    toggleHistoryBtn.addEventListener("click", () => {
+      setHistoryPanelOpen(Boolean(historyPanel?.hidden));
+    });
+  }
+  if (closeHistoryBtn && !closeHistoryBtn.dataset.bound) {
+    closeHistoryBtn.dataset.bound = "true";
+    closeHistoryBtn.addEventListener("click", () => setHistoryPanelOpen(false));
+  }
+  const refreshHistoryBtn = $("mentorRefreshHistoryBtn");
+  if (refreshHistoryBtn && !refreshHistoryBtn.dataset.bound) {
+    refreshHistoryBtn.dataset.bound = "true";
+    refreshHistoryBtn.addEventListener("click", () => loadMentorReviewHistory());
+  }
+  const customInputEl = $("mentorCustomInput");
+  if (customInputEl && !customInputEl.dataset.bound) {
+    customInputEl.dataset.bound = "true";
+    customInputEl.addEventListener("input", () => handleMentorWorkspaceMutation());
+  }
+  const customExpectedEl = $("mentorCustomExpected");
+  if (customExpectedEl && !customExpectedEl.dataset.bound) {
+    customExpectedEl.dataset.bound = "true";
+    customExpectedEl.addEventListener("input", () => handleMentorWorkspaceMutation());
+  }
+
   // 3. Code Editor interactions
   const codeInput = $("mentorCodeInput");
   if (codeInput && !codeInput.dataset.bound) {
@@ -8726,6 +12266,7 @@ function initializeAiCodeMentor() {
       const sourceBadge = $("mentorCodeSourceBadge");
       if (sourceBadge) sourceBadge.textContent = "Source: User Pasted"; // Source: Manually Pasted
       updateMentorLineNumbers();
+      handleMentorWorkspaceMutation();
 
       // Persist in localStorage and background save
       if (currentMentorProblem) {
@@ -8754,72 +12295,55 @@ function initializeAiCodeMentor() {
     });
   }
 
-  // Language dropdown change (Module 4 Multi-Tier Solutions)
+  // Language dropdown change (Python / Java / C++)
   const langSelect = $("mentorLangSelect");
   if (langSelect && !langSelect.dataset.bound) {
     langSelect.dataset.bound = "true";
     langSelect.addEventListener("change", () => {
-      const selectedLang = langSelect.value;
-      const data = getEducationalDataFor(currentMentorProblem?.slug, currentMentorProblem?.title);
-      const input = $("mentorCodeInput");
-      const sourceBadge = $("mentorCodeSourceBadge");
-
-      // Update optimal code display immediately
-      const optimalCodeEl = $("mentorOptimalCode");
-      const optimalTitleEl = $("mentorOptimalTitle");
-      if (optimalTitleEl) {
-        optimalTitleEl.textContent = `${data.optimalTitle || "Optimal Solution"} (${formatLang(selectedLang)})`;
-      }
-
-      // Fetch complete multi-tier solutions for newly selected language
-      apiRequest("/api/ai-code-mentor/solutions", {
-        method: "POST",
-        body: JSON.stringify({
-          problemSlug: currentMentorProblem?.slug,
-          problemTitle: currentMentorProblem?.title,
-          problemNumber: currentMentorProblem?.number || currentMentorProblem?.frontendQuestionId,
-          language: selectedLang,
-          studentCode: $("mentorCodeInput")?.value || null,
-          verdict: currentMentorProblem?.status || "Accepted"
-        })
-      }).then(res => {
-        if (res?.solutions) {
-          renderNormalModeAnalysis(data, currentMentorBuggyState, {
-            ...res,
-            solutions: res.solutions,
-            solutionComparison: res.solutionComparison,
-            studentComparison: res.studentComparison,
-            optimalCode: res.solutions?.optimal?.code
-          });
-        } else if (optimalCodeEl) {
-          optimalCodeEl.textContent = data.acceptedCodeByLang?.[selectedLang] || data.acceptedCode || data.optimalCode || "// Optimal code unavailable in selected language";
-        }
-      }).catch(() => {
-        if (optimalCodeEl) {
-          optimalCodeEl.textContent = data.acceptedCodeByLang?.[selectedLang] || data.acceptedCode || data.optimalCode || "// Optimal code unavailable in selected language";
-        }
-      });
-
-      // Preserve student editor code without overwriting when switching languages
+      const selectedLang = normalizeMentorLanguage(langSelect.value);
       const langBadge = $("mentorLangBadge");
       if (langBadge) langBadge.textContent = formatLang(selectedLang);
+      handleMentorWorkspaceMutation();
+      const data = getEducationalDataFor(currentMentorProblem?.slug, currentMentorProblem?.title);
+      if (data?.hasLocalSolution && $("mentorOptimalCode")) {
+        $("mentorOptimalCode").textContent = data.acceptedCodeByLang?.[selectedLang] || data.optimalCode || "";
+      }
+      if (data?.hasLocalSolution && $("mentorBruteForceCode")) {
+        $("mentorBruteForceCode").textContent = data.bruteForceCodeByLang?.[selectedLang] || data.bruteForceCode || "";
+      }
     });
   }
 
   
   // Problem Context Input & Clear Handlers
+  const verdictSelectEl = $("mentorVerdictSelect");
+  if (verdictSelectEl && !verdictSelectEl.dataset.bound) {
+    verdictSelectEl.dataset.bound = "true";
+    verdictSelectEl.addEventListener("change", () => {
+      if (currentMentorProblem) currentMentorProblem.status = verdictSelectEl.value || "";
+      handleMentorWorkspaceMutation({ clearExecution: false });
+    });
+  }
+
+  const problemUrlInputEl = $("mentorProblemUrlInput");
+  if (problemUrlInputEl && !problemUrlInputEl.dataset.bound) {
+    problemUrlInputEl.dataset.bound = "true";
+    problemUrlInputEl.addEventListener("input", () => handleMentorWorkspaceMutation());
+  }
+
   const problemTitleInput = $("mentorProblemTitleInput");
   if (problemTitleInput && !problemTitleInput.dataset.bound) {
     problemTitleInput.dataset.bound = "true";
     problemTitleInput.addEventListener("input", () => {
       const val = problemTitleInput.value.trim();
       const contextTitle = $("mentorProblemContextTitle");
-      if (contextTitle) contextTitle.textContent = val || "Custom Problem Review";
+      if (contextTitle) contextTitle.textContent = val || "General Code Review";
       const titleEl = $("mentorProblemTitle");
       if (titleEl && (currentMentorProblem?.isStandalone || !currentMentorProblem?.slug)) {
         titleEl.textContent = val || "AI Code Mentor";
       }
       updateMentorContextStatusUI();
+      handleMentorWorkspaceMutation();
     });
   }
 
@@ -8828,6 +12352,7 @@ function initializeAiCodeMentor() {
     problemDescInput.dataset.bound = "true";
     problemDescInput.addEventListener("input", () => {
       updateMentorContextStatusUI();
+      handleMentorWorkspaceMutation();
     });
   }
 
@@ -8835,15 +12360,19 @@ function initializeAiCodeMentor() {
   if (clearContextBtn && !clearContextBtn.dataset.bound) {
     clearContextBtn.dataset.bound = "true";
     clearContextBtn.addEventListener("click", () => {
+      if ($("mentorProblemSearchInput")) $("mentorProblemSearchInput").value = "";
       if ($("mentorProblemTitleInput")) $("mentorProblemTitleInput").value = "";
       if ($("mentorVerdictSelect")) $("mentorVerdictSelect").value = "";
       if ($("mentorProblemUrlInput")) $("mentorProblemUrlInput").value = "";
       if ($("mentorProblemDescInput")) $("mentorProblemDescInput").value = "";
-      if ($("mentorProblemContextTitle")) $("mentorProblemContextTitle").textContent = "Custom Problem Review";
-      if (currentMentorProblem?.isStandalone && $("mentorProblemTitle")) {
-        $("mentorProblemTitle").textContent = "AI Code Mentor";
-      }
+      if ($("mentorProblemSearchResults")) $("mentorProblemSearchResults").hidden = true;
+      currentMentorProblem = { isStandalone: true, title: "AI Code Mentor", slug: null, status: "" };
+      if ($("mentorProblemContextTitle")) $("mentorProblemContextTitle").textContent = "General Code Review";
+      if ($("mentorProblemTitle")) $("mentorProblemTitle").textContent = "AI Code Mentor";
+      if ($("mentorBreadcrumbTitle")) $("mentorBreadcrumbTitle").textContent = "Code Workspace";
+      if ($("mentorDifficultyBadge")) $("mentorDifficultyBadge").hidden = true;
       updateMentorContextStatusUI();
+      handleMentorWorkspaceMutation();
       showToast("Problem context cleared.");
     });
   }
@@ -8989,12 +12518,12 @@ function initializeAiCodeMentor() {
       const selectedLang = $("mentorLangSelect")?.value || "python3";
       if (input) {
         input.value = currentMentorBuggyState
-          ? (data.buggyCodeByLang?.[selectedLang] || data.buggyCode)
-          : (data.acceptedCodeByLang?.[selectedLang] || data.acceptedCode);
+          ? (data.buggyCodeByLang?.[selectedLang] || data.buggyCode || "# Write or paste code\n")
+          : (data.acceptedCodeByLang?.[selectedLang] || data.acceptedCode || "# Write or paste code\n");
         updateMentorLineNumbers();
       }
-      renderNormalModeAnalysis(data, currentMentorBuggyState);
-      showToast(currentMentorBuggyState ? "Loaded mistake example." : "Loaded optimal solution.");
+      handleMentorWorkspaceMutation();
+      showToast(currentMentorBuggyState ? "Loaded buggy example — click Run Code or Review with AI Mentor." : "Loaded reference example — click Run Code or Review with AI Mentor.");
     });
   }
 
@@ -9011,8 +12540,17 @@ function initializeAiCodeMentor() {
           return;
         }
         currentMentorMode = chipType;
+        if (chipType === "dry-run" || chipType === "track-vars") {
+          switchMentorRightTab("visualizer");
+        } else if (chipType === "brute-force" || chipType === "optimal-solution" || chipType === "code-comparison") {
+          switchMentorRightTab("solutions");
+        } else if (chipType === "edge-cases") {
+          switchMentorRightTab("specs");
+        } else {
+          switchMentorRightTab("review");
+        }
         const data = getEducationalDataFor(currentMentorProblem?.slug, currentMentorProblem?.title);
-        renderNormalModeAnalysis(data, currentMentorBuggyState);
+        renderNormalModeAnalysis(data, currentMentorBuggyState, currentMentorAnalysisResult);
 
         // Smooth scroll to corresponding card
         let targetEl = null;
@@ -9087,13 +12625,12 @@ function initializeAiCodeMentor() {
     findMistakeBtn.dataset.bound = "true";
     findMistakeBtn.addEventListener("click", () => {
       currentMentorMode = "mistake";
-      document.querySelectorAll(".mentor-action-chip").forEach(c => {
-        if (c.dataset.mentorMode === "mistake") c.classList.add("active");
-        else c.classList.remove("active");
-      });
-      const data = getEducationalDataFor(currentMentorProblem?.slug, currentMentorProblem?.title);
-      renderNormalModeAnalysis(data, currentMentorBuggyState);
-      const targetAlert = currentMentorBuggyState ? $("mentorMistakeAlert") : $("mentorAcceptedAlert");
+      if (!currentMentorAnalysisResult || mentorAnalysisState === "outdated") {
+        $("mentorAnalyzeBtn")?.click();
+        return;
+      }
+      switchMentorRightTab("review");
+      const targetAlert = $("mentorSectionMistakes") || $("mentorMistakeAlert");
       if (targetAlert) targetAlert.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   }
@@ -9104,9 +12641,12 @@ function initializeAiCodeMentor() {
     nextHintBtn.dataset.bound = "true";
     nextHintBtn.addEventListener("click", () => {
       const data = getEducationalDataFor(currentMentorProblem?.slug, currentMentorProblem?.title);
-      if (Array.isArray(data.hints) && data.hints.length) {
-        currentMentorHintIndex = (currentMentorHintIndex + 1) % data.hints.length;
-        renderNormalModeAnalysis(data, currentMentorBuggyState);
+      const hintsList = (Array.isArray(currentMentorAnalysisResult?.hints) && currentMentorAnalysisResult.hints.length)
+        ? currentMentorAnalysisResult.hints
+        : (Array.isArray(data.hints) ? data.hints : []);
+      if (hintsList.length && (currentMentorHintRevealed || 1) < hintsList.length) {
+        currentMentorHintRevealed = (currentMentorHintRevealed || 1) + 1;
+        renderNormalModeAnalysis(data, currentMentorBuggyState, currentMentorAnalysisResult);
       }
     });
   }
@@ -9132,9 +12672,9 @@ function initializeAiCodeMentor() {
     } else if (st === "runtime_error") {
       badgeEl.classList.add("badge-exec-failed");
       badgeEl.textContent = "Runtime Error";
-    } else if (st === "execution_only") {
+    } else if (st === "execution_only" || st === "completed") {
       badgeEl.classList.add("badge-exec-amber");
-      badgeEl.textContent = "Execution Only";
+      badgeEl.textContent = "Executed";
     } else {
       badgeEl.classList.add("badge-exec-grey");
       badgeEl.textContent = st ? st.replace(/_/g, " ") : "Not Run";
@@ -9145,44 +12685,69 @@ function initializeAiCodeMentor() {
     if (!containerEl || !execResult) return;
     containerEl.hidden = false;
     const summary = execResult.testSummary || { total: 0, passed: 0, failed: 0 };
-    const runtime = execResult.resourceUsage?.executionTimeMs || 0;
+    const runtime = execResult.resourceUsage?.executionTimeMs ?? 0;
+    const memKb = execResult.resourceUsage?.memoryUsageKb ?? 0;
     const results = Array.isArray(execResult.results) ? execResult.results : [];
-    const isPassed = execResult.status === "passed";
+    const st = String(execResult.status || "").toLowerCase();
 
-    let rowsHtml = results.map((r, idx) => {
-      const pass = r.status === "passed";
-      const statusClass = pass ? "pass" : "fail";
-      const actualText = r.actualOutput !== null && r.actualOutput !== undefined ? escapeHTML(String(r.actualOutput)) : (r.error ? `<em>${escapeHTML(r.error)}</em>` : "&mdash;");
+    const verdictTitle = st === "passed"
+      ? "All test cases passed"
+      : (st === "execution_only" || st === "completed")
+        ? "Program executed (no expected output specified)"
+        : st === "compilation_error"
+          ? "Compilation error"
+          : st === "runtime_error"
+            ? "Runtime error"
+            : st === "time_limit_exceeded"
+              ? "Time limit exceeded"
+              : st === "unsupported"
+                ? "Execution unavailable"
+                : "Test case failures detected";
+
+    const rowsHtml = results.map((r, idx) => {
+      const rStatus = String(r.status || "").toLowerCase();
+      const pass = rStatus === "passed";
+      const neutral = rStatus === "executed";
+      const statusClass = pass ? "pass" : (neutral ? "neutral" : "fail");
+      const actualText = r.actualOutput !== null && r.actualOutput !== undefined && r.actualOutput !== ""
+        ? escapeHTML(String(r.actualOutput))
+        : (r.error ? `<em>${escapeHTML(r.error)}</em>` : "&mdash;");
+      const verdictBadge = pass ? "✓ PASS" : (neutral ? "RAN" : "✕ FAIL");
       return `<tr>
         <td><strong>#${idx + 1}</strong></td>
-        <td><code>${escapeHTML(r.input || "")}</code></td>
-        <td><code>${escapeHTML(r.expectedOutput || "&mdash;")}</code></td>
+        <td><code>${escapeHTML(r.input || "(stdin empty)")}</code></td>
+        <td><code>${escapeHTML(r.expectedOutput !== undefined && r.expectedOutput !== null && r.expectedOutput !== "" ? r.expectedOutput : "—")}</code></td>
         <td><code class="${statusClass}">${actualText}</code></td>
-        <td class="${statusClass}">${pass ? "✓ PASS" : "✕ FAIL"}</td>
+        <td class="${statusClass}">${verdictBadge}</td>
       </tr>`;
     }).join("");
 
-    let errorBlock = "";
-    if (Array.isArray(execResult.errors) && execResult.errors.length) {
-      errorBlock = `<div class="mentor-exec-error-box" style="margin-top:6px; color:#b91c1c; font-family:monospace; font-size:11px; white-space:pre-wrap; background:#fef2f2; padding:6px 8px; border-radius:4px;">${escapeHTML(execResult.errors.join("\n"))}</div>`;
-    }
+    const stdoutText = execResult.stdout || results.map(r => r.stdout).filter(Boolean).join("\n");
+    const stderrText = execResult.stderr || (Array.isArray(execResult.errors) ? execResult.errors.join("\n") : "");
+    const stdoutBlock = stdoutText
+      ? `<div class="mentor-exec-io-box stdout-box"><strong>Stdout:</strong><pre>${escapeHTML(stdoutText)}</pre></div>`
+      : "";
+    const errorBlock = stderrText
+      ? `<div class="mentor-exec-error-box"><strong>Errors / Stderr:</strong><pre>${escapeHTML(stderrText)}</pre></div>`
+      : "";
 
     containerEl.innerHTML = `
-      <details class="mentor-exec-details" ${!isPassed ? "open" : ""}>
+      <details class="mentor-exec-details" open>
         <summary>
-          <strong>Execution Details:</strong> ${isPassed ? "✓ All test cases passed" : "✕ Test case failures detected"} &middot; 
-          <span>${summary.passed}/${summary.total} Passed</span> &middot; 
-          <span>Runtime: ${runtime}ms</span>
+          <strong>${escapeHTML(verdictTitle)}</strong> &middot;
+          ${summary.total > 0 ? `<span>${summary.passed}/${summary.total} Passed</span> &middot;` : ""}
+          <span>Runtime: ${runtime}ms</span>${memKb ? ` &middot; <span>Peak Mem: ${memKb}KB</span>` : ""}
         </summary>
+        ${stdoutBlock}
         ${errorBlock}
-        <table class="mentor-exec-table">
-          <thead>
-            <tr><th>Test</th><th>Input</th><th>Expected</th><th>Actual</th><th>Verdict</th></tr>
-          </thead>
-          <tbody>
-            ${rowsHtml || "<tr><td colspan='5'>No test cases recorded</td></tr>"}
-          </tbody>
-        </table>
+        ${results.length ? `
+          <table class="mentor-exec-table">
+            <thead>
+              <tr><th>Test</th><th>Input</th><th>Expected</th><th>Actual</th><th>Verdict</th></tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        ` : ""}
       </details>
     `;
   }
@@ -9223,22 +12788,41 @@ function initializeAiCodeMentor() {
     buttonEl.textContent = "Running...";
 
     try {
+      const customInput = tier === "studentSubmission" ? ($("mentorCustomInput")?.value || "") : undefined;
+      const customExpectedOutput = tier === "studentSubmission" ? ($("mentorCustomExpected")?.value || "") : undefined;
+      const customDesc = $("mentorProblemDescInput")?.value?.trim() || currentMentorProblem?.description || "";
       const payload = {
         sourceCode: code,
         language: $("mentorLangSelect")?.value || "python3",
         problemNumber: currentMentorProblem?.number,
         problemSlug: currentMentorProblem?.slug,
-        problemTitle: currentMentorProblem?.title,
+        problemTitle: $("mentorProblemTitleInput")?.value?.trim() || currentMentorProblem?.title,
+        ...(customDesc ? { problemDescription: customDesc } : {}),
+        ...(customInput !== undefined && customInput.length ? { customInput } : {}),
+        ...(customExpectedOutput !== undefined && customExpectedOutput.length ? { customExpectedOutput } : {}),
         tier
       };
       const res = await apiRequest("/api/ai-code-mentor/execute", {
         method: "POST",
         body: JSON.stringify(payload)
       });
+      if (tier === "studentSubmission") {
+        lastMentorExecutionResult = res;
+        const statusBadge = $("mentorStatusBadge");
+        if (statusBadge) {
+          const st = String(res.status || "").toLowerCase();
+          statusBadge.textContent = st === "passed"
+            ? `Passed (${res.testSummary?.passed || 0}/${res.testSummary?.total || 0})`
+            : (st === "execution_only" || st === "completed")
+              ? "Executed"
+              : st.replace(/_/g, " ");
+          statusBadge.className = `badge-status ${st === "passed" ? "status-accepted" : ((st === "execution_only" || st === "completed") ? "status-unverified" : "status-attempted")}`;
+        }
+      }
       updateCardExecutionBadge(badgeEl, res.status, res.testSummary);
       renderExecutionResults(resultsContainerEl, res);
       updateMatrixRow(tier, res);
-      showToast(`Verification: ${res.status.toUpperCase()} (${res.testSummary?.passed || 0}/${res.testSummary?.total || 0})`);
+      showToast(`Run finished: ${String(res.status || "").toUpperCase()}`);
     } catch (err) {
       showToast(`Execution failed: ${err.message}`, "error");
       if (badgeEl) {
@@ -9401,24 +12985,28 @@ function normalizeMentorMode(rawMode) {
         configText.innerHTML = `<strong>AI Mentor Working:</strong> Analyzing solution with ${provName} structured intelligence...`;
       }
 
-      let codeToAnalyze = input ? input.value.trim() : "";
-      if (!codeToAnalyze && data.hasLocalSolution && data.buggyCodeByLang) {
-        codeToAnalyze = currentMentorBuggyState
-          ? (data.buggyCodeByLang[selectedLang] || data.buggyCode)
-          : (data.acceptedCodeByLang[selectedLang] || data.acceptedCode);
-        if (input) {
-          input.value = codeToAnalyze;
-          updateMentorLineNumbers();
+      const codeToAnalyze = input ? input.value.trim() : "";
+      if (!codeToAnalyze) {
+        showToast("Please paste or import your code before requesting AI analysis.", "warning");
+        const sourceNotice = $("mentorSourceNotice");
+        if (sourceNotice) {
+          sourceNotice.hidden = false;
+          const noticeTitle = $("mentorSourceNoticeTitle");
+          if (noticeTitle) noticeTitle.textContent = "Source Code Required";
+          const noticeBody = $("mentorSourceNoticeBody");
+          if (noticeBody) noticeBody.textContent = "Original submitted source code is unavailable. Please paste or import your code into the editor to run AI analysis.";
         }
+        setMentorAnalysisState("not_analysed");
+        analyzeBtn.disabled = false;
+        analyzeBtn.innerHTML = origText;
+        window._isMentorAnalyzing = false;
+        if (configNotice) configNotice.hidden = true;
+        return;
       }
 
+      setMentorAnalysisState("analysing");
+      switchMentorRightTab("review");
       try {
-        if (!codeToAnalyze) {
-          // If no code is entered and no local template exists, generate full optimal problem analysis
-          await fetchOptimalSolutionForMentor(currentMentorProblem, selectedLang, data);
-          showToast("AI Mentor problem analysis loaded.", "success");
-          return;
-        }
 
         const customTitle = $("mentorProblemTitleInput")?.value?.trim();
         const customVerdict = $("mentorVerdictSelect")?.value;
@@ -9437,7 +13025,16 @@ function normalizeMentorMode(rawMode) {
           ? Number(currentMentorProblem?.number || currentMentorProblem?.frontendId || data.number)
           : null;
         const problemUrl = customUrl || (isStandalone ? null : (currentMentorProblem?.url || null));
-        const verdict = customVerdict || currentMentorProblem?.status || (currentMentorBuggyState ? "Wrong Answer" : "Accepted");
+        const verdict = customVerdict || currentMentorProblem?.status || (lastMentorExecutionResult?.status === "passed" ? "Accepted" : (lastMentorExecutionResult ? lastMentorExecutionResult.status : ""));
+
+        const execSummaryForAi = lastMentorExecutionResult ? {
+          status: lastMentorExecutionResult.status,
+          passed: lastMentorExecutionResult.testSummary?.passed ?? 0,
+          total: lastMentorExecutionResult.testSummary?.total ?? 0,
+          runtimeMs: lastMentorExecutionResult.resourceUsage?.executionTimeMs ?? null,
+          stderr: lastMentorExecutionResult.stderr || (lastMentorExecutionResult.errors || []).join("\n") || "",
+          stdout: lastMentorExecutionResult.stdout || ""
+        } : null;
 
         const payload = {
           sourceCode: codeToAnalyze,
@@ -9447,6 +13044,7 @@ function normalizeMentorMode(rawMode) {
           problemNumber,
           problemUrl,
           ...(customDesc ? { problemDescription: customDesc } : {}),
+          ...(execSummaryForAi ? { executionSummary: execSummaryForAi } : {}),
           submissionId: isStandalone ? null : (currentMentorProblem?.submissionId || null),
           verdict,
           mode: normalizeMentorMode(currentMentorMode),
@@ -9489,23 +13087,28 @@ function normalizeMentorMode(rawMode) {
           if (rev.analysis?.animationSteps && rev.analysis.animationSteps.length) {
             setupAnimaticMode({
               steps: rev.analysis.animationSteps,
-              type: rev.analysis.animationType || "array-map"
+              type: rev.analysis.animationType || "array-map",
+              isSubmittedTrace: Boolean(rev.analysis?.traceType === "submitted_trace")
             });
           }
 
-          renderNormalModeAnalysis(data, currentMentorBuggyState, {
+          currentMentorAnalysisResult = {
             ...rev.analysis,
             provider: rev.provider || rev.analysis?.provider,
             model: rev.model || rev.analysis?.model,
             fallbackNotice: rev.fallbackNotice || rev.analysis?.fallbackNotice
-          });
+          };
+          mentorLastAnalyzedSignature = computeMentorWorkspaceHash();
+          setMentorAnalysisState("analysed");
+          renderNormalModeAnalysis(data, currentMentorBuggyState, currentMentorAnalysisResult);
+          loadMentorReviewHistory();
 
           const pLabel = rev.provider === "gemini" ? "Google Gemini" : rev.provider === "openai" ? "OpenAI" : "Local Engine";
           showToast(`AI Code Mentor analysis complete (${pLabel}).`, "success");
         } else {
           if (configNotice) configNotice.hidden = false;
-          renderNormalModeAnalysis(data, currentMentorBuggyState);
-          showToast("Educational review generated from local knowledge engine.");
+          setMentorAnalysisState("failed");
+          showToast("Mentor service returned an unexpected empty response.", "warning");
         }
       } catch (err) {
         console.error("[AI MENTOR CLIENT ERROR]:", err);
@@ -9523,8 +13126,8 @@ function normalizeMentorMode(rawMode) {
         if (configText) {
           configText.innerHTML = `<strong>AI Analysis Notice:</strong> ${escapeHTML(actionableMsg)}`;
         }
+        setMentorAnalysisState("failed");
         showToast(actionableMsg, err.status === 403 ? "warning" : "error");
-        renderNormalModeAnalysis(data, currentMentorBuggyState);
       } finally {
         analyzeBtn.disabled = false;
         analyzeBtn.innerHTML = origText;
@@ -9533,49 +13136,7 @@ function normalizeMentorMode(rawMode) {
     });
   }
 
-  // Module 6: Coach & Spaced Repetition Event Bindings
-  const refreshCoachBtn = $("coachRefreshBtn");
-  if (refreshCoachBtn && !refreshCoachBtn.dataset.bound) {
-    refreshCoachBtn.dataset.bound = "true";
-    refreshCoachBtn.addEventListener("click", () => loadMentorLearningJourney(true));
-  }
-
-  document.querySelectorAll(".revision-filter-tab").forEach(tab => {
-    if (!tab.dataset.bound) {
-      tab.dataset.bound = "true";
-      tab.addEventListener("click", () => {
-        document.querySelectorAll(".revision-filter-tab").forEach(t => t.classList.remove("active"));
-        tab.classList.add("active");
-        mentorCoachState.revisionFilter = tab.dataset.revFilter || "due";
-        if (mentorCoachState.profile) {
-          renderRevisionCenter(mentorCoachState.profile.revisionSchedule);
-        }
-      });
-    }
-  });
-
-  const closeTutorBtn = $("closeTutorDrawerBtn");
-  if (closeTutorBtn && !closeTutorBtn.dataset.bound) {
-    closeTutorBtn.dataset.bound = "true";
-    closeTutorBtn.addEventListener("click", () => {
-      const drawer = $("learningTutorDrawer");
-      if (drawer) drawer.hidden = true;
-    });
-  }
-
-  document.querySelectorAll(".tutor-hint-pill").forEach(pill => {
-    if (!pill.dataset.bound) {
-      pill.dataset.bound = "true";
-      pill.addEventListener("click", () => {
-        const hintNum = Number(pill.dataset.hint);
-        openTutorDrawer({
-          type: "progressive_hint",
-          conceptId: mentorCoachState.activeConceptId || "arrays-hashing",
-          hintLevel: hintNum
-        });
-      });
-    }
-  });
+  // Module 6: Dedicated Learning Coach bindings are attached on page initialization via bindLearningCoachEventsOnce()
 
   // 10. Sound Controls for Animatic Mode
   const soundToggle = $("animaticSoundToggle");
@@ -9714,6 +13275,1091 @@ function normalizeMentorMode(rawMode) {
       }
     }
   } catch {}
+
+  if (typeof bindUpgradedAiMentorFeatures === "function") {
+    bindUpgradedAiMentorFeatures();
+  }
+}
+
+/* ==========================================================================
+   AI MENTOR INTELLIGENT WORKSPACE ENGINE (Home, Learning Mode, Adaptive Visuals, A-L Panel)
+   ========================================================================== */
+const MENTOR_LEARNING_STAGES = [
+  { id: "understand", label: "1. Understand" },
+  { id: "concept", label: "2. Concept" },
+  { id: "intuition", label: "3. Intuition" },
+  { id: "first-step", label: "4. First Step" },
+  { id: "hint", label: "5. Hint" },
+  { id: "approach", label: "6. Approach" },
+  { id: "code", label: "7. Code" },
+  { id: "dry-run", label: "8. Dry Run" },
+  { id: "practice", label: "9. Practice" }
+];
+
+const mentorSyncState = {
+  trace: null,
+  currentStep: 0,
+  isPlaying: false,
+  timer: null,
+  learningStage: "understand",
+  learningHintIndex: 0
+};
+
+function getMentorProblemDraftKey(langKey) {
+  const slugOrTitle = currentMentorProblem?.slug || $("mentorProblemTitleInput")?.value?.trim() || currentMentorProblem?.title || "custom";
+  const subPart = currentMentorProblem?.submissionId ? `sub_${currentMentorProblem.submissionId}` : slugOrTitle;
+  return `dsaverse_mentor_draft_v1::${String(subPart).toLowerCase()}::${normalizeMentorLanguage(langKey)}`;
+}
+
+function saveMentorLangDraft(langKey, codeText) {
+  try {
+    const key = getMentorProblemDraftKey(langKey);
+    if (typeof codeText === "string" && codeText.trim()) {
+      localStorage.setItem(key, codeText);
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {}
+}
+
+function restoreMentorLangDraft(langKey) {
+  try {
+    return localStorage.getItem(getMentorProblemDraftKey(langKey)) || "";
+  } catch {
+    return "";
+  }
+}
+
+function syncMentorLangTabs(langKey) {
+  const norm = normalizeMentorLanguage(langKey);
+  document.querySelectorAll(".mentor-lang-tab").forEach(btn => {
+    const active = btn.dataset.langTab === norm;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  const langSelect = $("mentorLangSelect");
+  if (langSelect && langSelect.value !== norm) {
+    langSelect.value = norm;
+  }
+  const badge = $("mentorLangBadge");
+  if (badge) badge.textContent = formatLang(norm);
+}
+
+function stopSyncedMentorPlay() {
+  mentorSyncState.isPlaying = false;
+  if (mentorSyncState.timer) {
+    clearInterval(mentorSyncState.timer);
+    mentorSyncState.timer = null;
+  }
+  const playBtn = $("mentorSyncPlayBtn");
+  if (playBtn) playBtn.textContent = "Play";
+}
+
+function toggleSyncedMentorPlay() {
+  const total = mentorSyncState.trace?.steps?.length || 0;
+  if (total <= 1) return;
+  if (mentorSyncState.isPlaying) {
+    stopSyncedMentorPlay();
+    return;
+  }
+  if (mentorSyncState.currentStep >= total - 1) {
+    renderSyncedMentorStep(0);
+  }
+  mentorSyncState.isPlaying = true;
+  const playBtn = $("mentorSyncPlayBtn");
+  if (playBtn) playBtn.textContent = "Pause";
+  const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  mentorSyncState.timer = setInterval(() => {
+    const next = mentorSyncState.currentStep + 1;
+    if (next >= total) {
+      stopSyncedMentorPlay();
+      return;
+    }
+    renderSyncedMentorStep(next);
+  }, reduced ? 1600 : 1150);
+}
+
+function detectClientAlgorithmPattern(data, analysisResult) {
+  const serverPat = analysisResult?.algorithmVisual?.pattern;
+  if (serverPat) return serverPat;
+  const text = [
+    currentMentorProblem?.title,
+    currentMentorProblem?.slug,
+    $("mentorProblemDescInput")?.value,
+    ...(currentMentorProblem?.topics || []),
+    analysisResult?.studentApproach,
+    analysisResult?.optimalApproach?.title,
+    $("mentorCodeInput")?.value?.slice(0, 800)
+  ].filter(Boolean).join(" ").toLowerCase();
+
+  if (/dijkstra|shortest path.*weight|network delay/i.test(text)) return "dijkstra";
+  if (/binary\s*search|rotated\s*sorted|koko|bisect|mid\s*=.*right/i.test(text)) return "binary-search";
+  if (/sliding\s*window|longest\s*substring|window/i.test(text)) return "sliding-window";
+  if (/two\s*pointer|3sum|container\s*with\s*most\s*water|trapping\s*rain/i.test(text)) return "two-pointers";
+  if (/monotonic\s*stack|daily\s*temperatures|valid\s*parenthes|stack/i.test(text)) return "stack";
+  if (/priority\s*queue|heapq|min[-\s]*heap|max[-\s]*heap|kth\s*largest|top\s*k/i.test(text)) return "heap";
+  if (/linked\s*list|listnode|\.next/i.test(text)) return "linked-list";
+  if (/\bbfs\b|breadth[-\s]*first|level\s*order/i.test(text)) return "bfs";
+  if (/binary\s*tree|\btreenode\b|\bbst\b/i.test(text)) return "tree";
+  if (/\bdfs\b|depth[-\s]*first|islands/i.test(text)) return "dfs";
+  if (/\bgraph\b|course\s*schedule|topological|indegree/i.test(text)) return "graph";
+  if (/dynamic\s*programming|\bmemo\b|house\s*robber|coin\s*change|dp\[/i.test(text)) return "dp";
+  if (/backtrack|subset|permutation|combination|n-queen/i.test(text)) return "backtracking";
+  if (/quicksort|mergesort|sort\s+colors|bubble\s*sort/i.test(text)) return "sorting";
+  if (/\bqueue\b|fifo/i.test(text)) return "queue";
+  if (/recursion|recursive|fibonacci/i.test(text)) return "recursion";
+  return "hash-array";
+}
+
+function buildFrontendFallbackTrace(data, analysisResult) {
+  if (analysisResult?.algorithmVisual?.steps?.length) {
+    return analysisResult.algorithmVisual;
+  }
+  const codeText = $("mentorCodeInput")?.value?.trim()
+    || analysisResult?.solutions?.optimal?.code
+    || analysisResult?.optimalCode
+    || data?.acceptedCodeByLang?.[normalizeMentorLanguage($("mentorLangSelect")?.value)]
+    || "";
+  const codeLines = codeText ? codeText.replace(/\r\n/g, "\n").split("\n") : [];
+  const pattern = detectClientAlgorithmPattern(data, analysisResult);
+  const labelMap = {
+    "binary-search": "Binary Search",
+    "sliding-window": "Sliding Window",
+    "two-pointers": "Two Pointers",
+    "stack": "Stack / Monotonic Stack",
+    "queue": "Queue (FIFO)",
+    "heap": "Priority Queue / Heap",
+    "linked-list": "Linked List",
+    "tree": "Binary Tree",
+    "bfs": "Breadth-First Search",
+    "dfs": "Depth-First Search",
+    "dijkstra": "Dijkstra Shortest Path",
+    "graph": "Graph Traversal",
+    "dp": "Dynamic Programming",
+    "backtracking": "Backtracking",
+    "sorting": "Sorting & Swaps",
+    "recursion": "Recursion & Call Stack",
+    "hash-array": "Array & Hash Lookup"
+  };
+
+  const aiDrySteps = Array.isArray(analysisResult?.dryRunSteps) && analysisResult.dryRunSteps.length
+    ? analysisResult.dryRunSteps
+    : null;
+
+  let steps = [];
+  if (aiDrySteps) {
+    steps = aiDrySteps.slice(0, 8).map((st, idx) => ({
+      step: idx + 1,
+      title: String(st.action || `Step ${idx + 1}`),
+      action: String(st.action || "Execute"),
+      lineIndex: Math.min(idx + 1, Math.max(0, codeLines.length - 1)),
+      explanation: `${st.state || ""} ${st.action || ""}`.trim(),
+      variables: { step: idx + 1, state: String(st.state || "—") },
+      visual: {
+        kind: pattern,
+        items: pattern === "binary-search" ? [4, 5, 6, 7, 0, 1, 2] : [2, 7, 11, 15],
+        current: idx % 4,
+        left: 0,
+        right: Math.max(1, 3 - Math.floor(idx / 2)),
+        mid: Math.min(idx, 3)
+      }
+    }));
+  } else if (pattern === "binary-search") {
+    const arr = /rotated/i.test(currentMentorProblem?.title || "") ? [4, 5, 6, 7, 0, 1, 2] : [1, 4, 7, 11, 18, 23, 31];
+    const target = /rotated/i.test(currentMentorProblem?.title || "") ? 0 : 23;
+    let L = 0, R = arr.length - 1, stepNum = 1;
+    const elim = [];
+    while (L <= R && stepNum <= 5) {
+      const M = Math.floor((L + R) / 2);
+      const found = arr[M] === target;
+      const lineIdx = codeLines.findIndex(l => found ? /return/i.test(l) : /mid|while/i.test(l));
+      steps.push({
+        step: stepNum++,
+        title: found ? `Target Found at Index ${M}` : `Check mid=${M} (arr[${M}]=${arr[M]})`,
+        action: found ? "Found" : "Evaluate Mid",
+        lineIndex: lineIdx >= 0 ? lineIdx : Math.min(2, Math.max(0, codeLines.length - 1)),
+        explanation: found
+          ? `arr[${M}] equals ${target}. Return index ${M}.`
+          : `Compare mid value ${arr[M]} with target ${target} inside [${L}..${R}] to eliminate one half.`,
+        variables: { left: L, right: R, mid: M, "nums[mid]": arr[M], target },
+        visual: { kind: "binary-search", items: arr, left: L, right: R, mid: M, foundIndex: found ? M : -1, target, eliminated: [...elim] }
+      });
+      if (found) break;
+      if (/rotated/i.test(currentMentorProblem?.title || "")) {
+        if (arr[L] <= arr[M]) {
+          if (target >= arr[L] && target < arr[M]) { for (let k = M; k <= R; k++) elim.push(k); R = M - 1; }
+          else { for (let k = L; k <= M; k++) elim.push(k); L = M + 1; }
+        } else {
+          if (target > arr[M] && target <= arr[R]) { for (let k = L; k <= M; k++) elim.push(k); L = M + 1; }
+          else { for (let k = M; k <= R; k++) elim.push(k); R = M - 1; }
+        }
+      } else {
+        if (arr[M] < target) { for (let k = L; k <= M; k++) elim.push(k); L = M + 1; }
+        else { for (let k = M; k <= R; k++) elim.push(k); R = M - 1; }
+      }
+    }
+  } else if (data?.animatic?.steps?.length) {
+    steps = data.animatic.steps.map((st, idx) => ({
+      step: idx + 1,
+      title: st.action || `Step ${idx + 1}`,
+      action: st.action || "Step",
+      lineIndex: Math.min(idx + 1, Math.max(0, codeLines.length - 1)),
+      explanation: st.speech || st.action || "",
+      variables: {
+        ...(st.pointer !== undefined ? { pointer: st.pointer } : {}),
+        ...(st.left !== undefined ? { left: st.left } : {}),
+        ...(st.right !== undefined ? { right: st.right } : {}),
+        ...(st.formula ? { expression: st.formula } : {})
+      },
+      visual: {
+        kind: pattern,
+        items: st.nums || data.animatic.nums || [2, 7, 11, 15],
+        current: st.pointer ?? st.current ?? idx,
+        left: st.left ?? st.windowLeft ?? 0,
+        right: st.right ?? st.windowRight ?? 0,
+        mid: st.mid ?? st.pointer ?? idx
+      }
+    }));
+  }
+
+  return {
+    pattern,
+    label: labelMap[pattern] || "Algorithm Trace",
+    visualKind: pattern,
+    isLiveExecution: Boolean(lastMentorExecutionResult),
+    codeLines,
+    steps
+  };
+}
+
+function renderAdaptiveAlgorithmVisual(step, traceObj) {
+  const stage = $("mentorAdaptiveVisualStage");
+  if (!stage) return;
+  const vis = step?.visual || {};
+  const kind = vis.kind || traceObj?.visualKind || "hash-array";
+
+  if (kind === "binary-search") {
+    const items = Array.isArray(vis.items) ? vis.items : [4, 5, 6, 7, 0, 1, 2];
+    const elim = new Set(vis.eliminated || []);
+    stage.innerHTML = `
+      <div class="vis-array-wrap">
+        <div class="vis-array-label-inline">Array (Target: ${escapeHTML(String(vis.target ?? "?"))})</div>
+        <div class="vis-cells-row">
+          ${items.map((val, i) => {
+            const isMid = i === vis.mid;
+            const isFound = i === vis.foundIndex;
+            const isElim = elim.has(i);
+            const inRange = i >= (vis.left ?? 0) && i <= (vis.right ?? items.length - 1);
+            const ptrTags = [
+              i === vis.left ? '<span class="vis-ptr is-left">L</span>' : "",
+              i === vis.mid ? '<span class="vis-ptr is-mid">MID</span>' : "",
+              i === vis.right ? '<span class="vis-ptr is-right">R</span>' : ""
+            ].filter(Boolean).join("");
+            return `
+              <div class="vis-cell-col">
+                <div class="vis-ptr-slot">${ptrTags || "&nbsp;"}</div>
+                <div class="vis-cell ${isFound ? "is-found" : isMid ? "is-active" : isElim ? "is-dim" : inRange ? "is-range" : ""}">${escapeHTML(String(val))}</div>
+                <div class="vis-idx-label">[${i}]</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+        <div class="vis-legend">
+          <span><i class="vis-swatch is-mid"></i>Midpoint Probe</span>
+          <span><i class="vis-swatch is-range"></i>Active Search Range [${vis.left ?? 0}..${vis.right ?? items.length - 1}]</span>
+          <span><i class="vis-swatch is-dim"></i>Eliminated</span>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (kind === "two-pointers" || kind === "sliding-window" || kind === "hash-array") {
+    const items = Array.isArray(vis.items) ? vis.items : [2, 7, 11, 15];
+    stage.innerHTML = `
+      <div class="vis-array-wrap">
+        <div class="vis-array-label-inline">${kind === "sliding-window" ? `Sliding Window [${vis.left ?? 0}..${vis.right ?? 0}]` : kind === "two-pointers" ? "Two Pointers State" : "Array & Hash Lookup"}</div>
+        <div class="vis-cells-row">
+          ${items.map((val, i) => {
+            const inWin = kind === "sliding-window" && i >= (vis.left ?? 0) && i <= (vis.right ?? 0);
+            const isCurr = i === vis.current || i === vis.left || i === vis.right;
+            const ptrs = [
+              i === vis.left ? '<span class="vis-ptr is-left">L</span>' : "",
+              i === vis.right ? '<span class="vis-ptr is-right">R</span>' : "",
+              i === vis.current && kind === "hash-array" ? '<span class="vis-ptr is-mid">i</span>' : ""
+            ].filter(Boolean).join("");
+            return `
+              <div class="vis-cell-col">
+                <div class="vis-ptr-slot">${ptrs || "&nbsp;"}</div>
+                <div class="vis-cell ${vis.found && isCurr ? "is-found" : inWin || isCurr ? "is-active" : ""}">${escapeHTML(String(val))}</div>
+                <div class="vis-idx-label">[${i}]</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+        ${vis.map ? `<div class="vis-aux-strip"><span class="vis-aux-label">Hash Map:</span>${Object.keys(vis.map).length ? Object.entries(vis.map).map(([k, v]) => `<span class="vis-aux-chip">${escapeHTML(k)} → ${escapeHTML(String(v))}</span>`).join("") : '<span class="mentor-muted-copy">empty</span>'}</div>` : ""}
+      </div>
+    `;
+    return;
+  }
+
+  if (kind === "stack") {
+    const stackItems = Array.isArray(vis.stack) ? vis.stack : [];
+    stage.innerHTML = `
+      <div class="vis-stack-stage">
+        <div class="vis-stack-box">
+          <div class="vis-stack-title">LIFO Stack (Top at Upper Edge)</div>
+          <div class="vis-stack-items">
+            ${stackItems.length
+              ? stackItems.slice().reverse().map((entry, idx) => `<div class="vis-stack-frame ${idx === 0 ? "is-active" : ""}">${escapeHTML(String(entry))}${idx === 0 ? ' <span class="vis-tag-top">TOP</span>' : ""}</div>`).join("")
+              : '<div class="mentor-muted-copy">Stack empty</div>'}
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (kind === "queue") {
+    const queueItems = Array.isArray(vis.queue) ? vis.queue : [];
+    stage.innerHTML = `
+      <div class="vis-array-wrap">
+        <div class="vis-array-label-inline">FIFO Queue (Front → Rear)</div>
+        <div class="vis-cells-row">
+          ${queueItems.length
+            ? queueItems.map((q, idx) => `<div class="vis-cell-col"><div class="vis-ptr-slot">${idx === 0 ? '<span class="vis-ptr is-mid">FRONT</span>' : idx === queueItems.length - 1 ? '<span class="vis-ptr is-left">REAR</span>' : "&nbsp;"}</div><div class="vis-cell ${idx === 0 ? "is-active" : "is-range"}">${escapeHTML(String(q))}</div></div>`).join("")
+            : '<div class="mentor-muted-copy">Queue empty</div>'}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (kind === "linked-list") {
+    const nodes = Array.isArray(vis.items) ? vis.items : [1, 2, 3, 4, 5];
+    stage.innerHTML = `
+      <div class="vis-ll-row">
+        ${nodes.map((val, idx) => `
+          <div class="vis-ll-node ${idx === vis.curr ? "is-active" : idx === vis.prev ? "is-range" : ""}">
+            <small>${idx === vis.curr ? "curr" : idx === vis.prev ? "prev" : `[${idx}]`}</small>
+            <strong>${escapeHTML(String(val))}</strong>
+          </div>
+          <span class="vis-ll-arrow">${idx < nodes.length - 1 ? "→" : "→ null"}</span>
+        `).join("")}
+      </div>
+    `;
+    return;
+  }
+
+  if (kind === "tree" || kind === "heap" || kind === "bfs" || kind === "dfs" || kind === "dijkstra" || kind === "graph") {
+    const isHeap = kind === "heap";
+    const nodes = isHeap ? (vis.heap || [1, 2, 3]) : (vis.nodes || ["0", "1", "2", "3", "4"]);
+    const visitedSet = new Set(vis.visited || []);
+    const coords = [
+      { x: 180, y: 28 }, { x: 95, y: 84 }, { x: 265, y: 84 },
+      { x: 52, y: 140 }, { x: 138, y: 140 }, { x: 265, y: 140 }
+    ];
+    const edgePairs = (kind === "bfs" || kind === "dfs" || kind === "dijkstra" || kind === "graph")
+      ? (vis.edges || [{ from: 0, to: 1 }, { from: 0, to: 2 }, { from: 2, to: 1 }, { from: 1, to: 3 }, { from: 2, to: 4 }])
+      : nodes.slice(1).map((_, idx) => ({ from: Math.floor(idx / 2), to: idx + 1 }));
+
+    stage.innerHTML = `
+      <div class="vis-graph-stage">
+        <svg viewBox="0 0 360 175" class="vis-graph-svg" role="img" aria-label="${escapeHTML(kind)} state diagram">
+          ${edgePairs.filter(e => coords[e.from] && coords[e.to]).map(e => `
+            <line x1="${coords[e.from].x}" y1="${coords[e.from].y}" x2="${coords[e.to].x}" y2="${coords[e.to].y}" stroke="#49433C" stroke-width="2" />
+            ${e.w ? `<text x="${(coords[e.from].x + coords[e.to].x) / 2}" y="${(coords[e.from].y + coords[e.to].y) / 2 - 4}" fill="#A39A8D" font-size="10" text-anchor="middle">${e.w}</text>` : ""}
+          `).join("")}
+          ${nodes.slice(0, coords.length).map((label, i) => {
+            const p = coords[i];
+            const isCurr = vis.current === i || (isHeap && i === 0);
+            const isVis = visitedSet.has(i);
+            return `
+              <g>
+                <circle cx="${p.x}" cy="${p.y}" r="16" fill="${isCurr ? "#FF6A2A" : isVis ? "#4A3122" : "#24221F"}" stroke="${isCurr ? "#FFB000" : isVis ? "#FF8A50" : "#49433C"}" stroke-width="2" />
+                <text x="${p.x}" y="${p.y + 4}" fill="${isCurr ? "#141311" : "#F4EFE7"}" font-size="12" font-weight="700" text-anchor="middle">${escapeHTML(String(label))}</text>
+              </g>
+            `;
+          }).join("")}
+        </svg>
+        ${vis.distances ? `<div class="vis-aux-strip"><span class="vis-aux-label">Distances:</span>${Object.entries(vis.distances).map(([k, v]) => `<span class="vis-aux-chip">d[${escapeHTML(k)}]=${escapeHTML(String(v))}</span>`).join("")}</div>` : ""}
+      </div>
+    `;
+    return;
+  }
+
+  if (kind === "dp") {
+    const dp = Array.isArray(vis.dp) ? vis.dp : [];
+    const total = Math.max(vis.totalLen || dp.length || 5, dp.length);
+    const deps = new Set(vis.deps || []);
+    stage.innerHTML = `
+      <div class="vis-array-wrap">
+        <div class="vis-array-label-inline">DP Table State Transitions</div>
+        <div class="vis-cells-row">
+          ${Array.from({ length: total }, (_, i) => {
+            const val = i < dp.length ? dp[i] : "·";
+            const isCurr = i === vis.current;
+            const isDep = deps.has(i);
+            return `<div class="vis-cell-col"><div class="vis-ptr-slot">${isCurr ? '<span class="vis-ptr is-mid">dp[i]</span>' : isDep ? '<span class="vis-ptr is-range">dep</span>' : "&nbsp;"}</div><div class="vis-cell ${isCurr ? "is-active" : isDep ? "is-range" : i < dp.length ? "is-done-cell" : "is-dim"}">${escapeHTML(String(val))}</div><div class="vis-idx-label">[${i}]</div></div>`;
+          }).join("")}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (kind === "sorting") {
+    const items = Array.isArray(vis.items) ? vis.items : [5, 1, 4, 2, 8];
+    const maxVal = Math.max(1, ...items.map(n => Math.abs(Number(n)) || 1));
+    const sorted = new Set(vis.sorted || []);
+    stage.innerHTML = `
+      <div class="vis-sort-bars">
+        ${items.map((n, i) => {
+          const pct = Math.max(18, Math.round((Math.abs(Number(n)) / maxVal) * 100));
+          const active = i === vis.compareA || i === vis.compareB;
+          const isSorted = sorted.has(i);
+          return `<div class="vis-bar-col"><div class="vis-bar ${active ? "is-active" : isSorted ? "is-done-cell" : ""}" style="height:${pct}%"><span>${escapeHTML(String(n))}</span></div><small>[${i}]</small></div>`;
+        }).join("")}
+      </div>
+    `;
+    return;
+  }
+
+  // Backtracking / Recursion decision path frames
+  const pathItems = Array.isArray(vis.path) ? vis.path : [];
+  stage.innerHTML = `
+    <div class="vis-aux-strip">
+      <span class="vis-aux-label">Call Depth ${escapeHTML(String(vis.depth ?? 0))}:</span>
+      <span class="vis-aux-chip ${vis.undo ? "is-undo" : ""}">path = [${pathItems.map(x => escapeHTML(String(x))).join(", ")}]</span>
+      ${vis.undo ? '<span class="vis-aux-chip is-undo">Backtracking / Undo</span>' : '<span class="vis-aux-chip">Exploring Branch</span>'}
+    </div>
+  `;
+}
+
+function renderSyncedMentorStep(stepIdx) {
+  const trace = mentorSyncState.trace;
+  const steps = trace?.steps || [];
+  const total = steps.length;
+  const prevBtn = $("mentorSyncPrevBtn");
+  const nextBtn = $("mentorSyncNextBtn");
+  const playBtn = $("mentorSyncPlayBtn");
+  const resetBtn = $("mentorSyncResetBtn");
+  const scrubber = $("mentorSyncScrubber");
+  const labelEl = $("mentorSyncStepLabel");
+  const varsEl = $("mentorSyncVariables");
+  const explainEl = $("mentorSyncExplanation");
+  const syncedCodeCard = $("mentorSyncedCodeCard");
+  const syncedCodeLines = $("mentorSyncedCodeLines");
+  const syncedLinePill = $("mentorSyncedLinePill");
+
+  if (!total) {
+    if (prevBtn) prevBtn.disabled = true;
+    if (nextBtn) nextBtn.disabled = true;
+    if (playBtn) playBtn.disabled = true;
+    if (resetBtn) resetBtn.disabled = true;
+    if (scrubber) { scrubber.disabled = true; scrubber.max = "0"; scrubber.value = "0"; }
+    if (labelEl) labelEl.textContent = "Step 0 of 0";
+    if (syncedCodeCard) syncedCodeCard.hidden = true;
+    return;
+  }
+
+  const safeIdx = Math.max(0, Math.min(Number(stepIdx) || 0, total - 1));
+  mentorSyncState.currentStep = safeIdx;
+  const step = steps[safeIdx];
+
+  if (prevBtn) prevBtn.disabled = safeIdx === 0;
+  if (nextBtn) nextBtn.disabled = safeIdx === total - 1;
+  if (playBtn) playBtn.disabled = total <= 1;
+  if (resetBtn) resetBtn.disabled = false;
+  if (scrubber) {
+    scrubber.disabled = false;
+    scrubber.max = String(total - 1);
+    scrubber.value = String(safeIdx);
+  }
+  if (labelEl) labelEl.textContent = `Step ${safeIdx + 1} of ${total}`;
+
+  // 1. Sync Variables
+  if (varsEl) {
+    const entries = Object.entries(step.variables || {});
+    varsEl.innerHTML = entries.length
+      ? entries.map(([k, v]) => `<div class="sync-var-row"><span class="sync-var-name">${escapeHTML(k)}</span><code class="sync-var-val">${escapeHTML(String(v))}</code></div>`).join("")
+      : '<span class="mentor-muted-copy">No scalar variables in this step.</span>';
+  }
+
+  // 2. Sync Explanation
+  if (explainEl) {
+    explainEl.innerHTML = `<strong>${escapeHTML(step.title || `Step ${safeIdx + 1}`)}</strong><p>${escapeHTML(step.explanation || step.action || "")}</p>`;
+  }
+
+  // 3. Sync Adaptive Visual Stage
+  renderAdaptiveAlgorithmVisual(step, trace);
+
+  // 4. Sync Active Code Line Viewer
+  const lines = trace.codeLines || [];
+  if (syncedCodeCard && syncedCodeLines && lines.length) {
+    const activeLine = Math.max(0, Math.min(Number(step.lineIndex) || 0, lines.length - 1));
+    syncedCodeCard.hidden = false;
+    if (syncedLinePill) syncedLinePill.textContent = `Line ${activeLine + 1}`;
+    syncedCodeLines.innerHTML = lines.map((lineText, lineNo) => `
+      <div class="synced-code-line ${lineNo === activeLine ? "is-active-line" : ""}">
+        <span class="synced-line-no">${lineNo + 1}</span>
+        <code>${escapeHTML(lineText || " ")}</code>
+      </div>
+    `).join("");
+  } else if (syncedCodeCard) {
+    syncedCodeCard.hidden = true;
+  }
+}
+
+function setupSyncedMentorTrace(traceObj) {
+  stopSyncedMentorPlay();
+  mentorSyncState.trace = traceObj || null;
+  mentorSyncState.currentStep = 0;
+
+  const patBadge = $("mentorVisualPatternBadge");
+  const truthBadge = $("mentorVisualTruthBadge");
+  if (patBadge) patBadge.textContent = traceObj?.label || "Algorithm Trace";
+  if (truthBadge) {
+    truthBadge.textContent = traceObj?.isLiveExecution ? "Execution Matched" : "Conceptual Trace";
+    truthBadge.className = `badge-tag ${traceObj?.isLiveExecution ? "badge-exec-passed" : "badge-exec-grey"}`;
+  }
+
+  // Also keep Tab 4 dry-run table synchronized cleanly
+  const dryTbody = $("mentorDryRunTbody");
+  const dryCard = $("mentorDryRunCard");
+  if (dryTbody && traceObj?.steps?.length) {
+    if (dryCard) dryCard.hidden = false;
+    dryTbody.innerHTML = traceObj.steps.map(st => `
+      <tr>
+        <td>${escapeHTML(String(st.step))}</td>
+        <td><code>Line ${Number(st.lineIndex || 0) + 1}</code></td>
+        <td><code>${escapeHTML(Object.entries(st.variables || {}).slice(0, 2).map(([k, v]) => `${k}=${v}`).join(", "))}</code></td>
+        <td>${escapeHTML(st.title || st.action)}</td>
+        <td>${escapeHTML(st.explanation || "")}</td>
+      </tr>
+    `).join("");
+  }
+  renderSyncedMentorStep(0);
+}
+
+function populateMentorAccordionPanel(data, analysisResult, traceObj) {
+  const codePresent = Boolean($("mentorCodeInput")?.value?.trim());
+  const selectedLang = normalizeMentorLanguage($("mentorLangSelect")?.value || "python3");
+
+  const lead = $("mentorPanelLeadSummary");
+  if (lead) {
+    lead.textContent = analysisResult?.summary
+      || (data?.hasLocalSolution ? data.keyObservation : "")
+      || (codePresent ? "Click Review with AI Mentor for a line-accurate analysis tailored to your code." : "No code detected — Learning Mode is ready to guide you step by step.");
+  }
+
+  const understandEl = $("mentorAccUnderstand");
+  if (understandEl) {
+    understandEl.textContent = analysisResult?.problemUnderstanding?.whatItAsks
+      || (data?.hasLocalSolution ? (data.whatItAsks || data.description) : "")
+      || $("mentorProblemDescInput")?.value?.trim()
+      || "Provide a problem title or description to review its input, output, and constraints.";
+  }
+
+  const approachEl = $("mentorAccApproach");
+  if (approachEl) {
+    approachEl.textContent = !codePresent
+      ? "No student code provided — switched to Learning Mode guidance (use the Learning Mode panel to get progressive hints)."
+      : (analysisResult?.studentApproach || "Submit with Review with AI Mentor to evaluate your intended approach.");
+  }
+
+  const mistakeEl = $("mentorAccMistake");
+  if (mistakeEl) {
+    const md = analysisResult?.mistakeDiagnosis;
+    if (!codePresent) {
+      mistakeEl.textContent = "Write or paste code to check for logic bugs or boundary issues.";
+    } else if (md?.hasMistake) {
+      mistakeEl.innerHTML = `<p><strong>${escapeHTML(md.title || "Issue Detected")}</strong></p><p>${escapeHTML(md.detail || "")}</p>${md.counterExample ? `<p><em>Failing Case:</em> <code>${escapeHTML(md.counterExample)}</code></p>` : ""}${md.suggestedFix ? `<p><em>Fix:</em> ${escapeHTML(md.suggestedFix)}</p>` : ""}`;
+    } else if (analysisResult) {
+      mistakeEl.textContent = "No genuine correctness bugs reported for your submission.";
+    } else {
+      mistakeEl.textContent = "Run Code or click Find Mistake to check for edge-case or logic bugs.";
+    }
+  }
+
+  const intuitionEl = $("mentorAccIntuition");
+  if (intuitionEl) {
+    intuitionEl.textContent = analysisResult?.optimalApproach?.whyItWorks
+      || analysisResult?.problemUnderstanding?.keyObservation
+      || (data?.hasLocalSolution ? data.keyObservation : "")
+      || "Notice how problem constraints eliminate unnecessary repeated scans.";
+  }
+
+  const bfEl = $("mentorAccBruteForce");
+  if (bfEl) {
+    bfEl.textContent = analysisResult?.bruteForce?.algorithm
+      || analysisResult?.bruteForce?.explanation
+      || (data?.hasLocalSolution ? data.bruteForceExplain : "")
+      || "Exhaustive baseline checks all valid candidate pairs or paths first.";
+  }
+
+  const optEl = $("mentorAccOptimal");
+  if (optEl) {
+    optEl.textContent = analysisResult?.optimalApproach?.algorithm
+      || (data?.hasLocalSolution ? data.optimalExplain : "")
+      || "Optimal approach leverages problem structure to eliminate redundant states.";
+  }
+
+  const codeEl = $("mentorAccCode");
+  if (codeEl) {
+    const codeSnippet = analysisResult?.solutions?.optimal?.code || analysisResult?.optimalCode || (data?.hasLocalSolution ? (data.acceptedCodeByLang?.[selectedLang] || data.optimalCode) : "");
+    codeEl.innerHTML = codeSnippet
+      ? `<pre class="mentor-acc-code-pre"><code>${escapeHTML(codeSnippet)}</code></pre>`
+      : "Code appears once problem context is analysed or solution is requested.";
+  }
+
+  const lineEl = $("mentorAccLineByLine");
+  if (lineEl) {
+    const lbl = Array.isArray(analysisResult?.lineByLineExplanation) ? analysisResult.lineByLineExplanation : [];
+    lineEl.innerHTML = lbl.length
+      ? `<ul class="mentor-acc-ul">${lbl.slice(0, 8).map(item => `<li><code>L${escapeHTML(String(item.line || ""))}</code>: ${escapeHTML(item.explanation || item.code || "")}</li>`).join("")}</ul>`
+      : "Line-by-line code walkthrough populates after AI analysis.";
+  }
+
+  const dryEl = $("mentorAccDryRun");
+  if (dryEl) {
+    const steps = traceObj?.steps || [];
+    dryEl.innerHTML = steps.length
+      ? `<p>Synchronized with ${steps.length} interactive steps in the workspace stepper.</p><div class="mentor-acc-step-btns">${steps.map((s, idx) => `<button type="button" class="mentor-btn-ghost mentor-btn-compact mentor-acc-jump-btn" data-jump-step="${idx}">Step ${idx + 1}</button>`).join("")}</div>`
+      : "No trace generated yet.";
+    dryEl.querySelectorAll(".mentor-acc-jump-btn").forEach(btn => {
+      btn.addEventListener("click", () => renderSyncedMentorStep(Number(btn.dataset.jumpStep) || 0));
+    });
+  }
+
+  const compEl = $("mentorAccComplexity");
+  if (compEl) {
+    const t = analysisResult?.studentComplexity?.timeComplexity || analysisResult?.optimalComplexity?.timeComplexity || (data?.hasLocalSolution ? data.optimalTime : "—");
+    const s = analysisResult?.studentComplexity?.spaceComplexity || analysisResult?.optimalComplexity?.auxiliarySpace || (data?.hasLocalSolution ? data.optimalSpace : "—");
+    compEl.innerHTML = `<p><strong>Time:</strong> <code>${escapeHTML(t || "—")}</code> &middot; <strong>Auxiliary Space:</strong> <code>${escapeHTML(s || "—")}</code></p>`;
+  }
+
+  const edgeEl = $("mentorAccEdgeCases");
+  if (edgeEl) {
+    const cases = analysisResult?.edgeCases || (data?.hasLocalSolution ? data.edgeCases : []) || [];
+    edgeEl.innerHTML = cases.length
+      ? `<ul class="mentor-acc-ul">${cases.slice(0, 5).map(c => `<li><strong>${escapeHTML(c.caseName || c.title || "Case")}:</strong> ${escapeHTML(c.explanation || c.input || "")}</li>`).join("")}</ul>`
+      : "Empty input, single element, boundary values, and duplicate handling.";
+  }
+
+  const relEl = $("mentorAccRelated");
+  if (relEl) {
+    const concepts = analysisResult?.concepts || currentMentorProblem?.topics || [];
+    relEl.textContent = concepts.length ? concepts.join(" · ") : "Arrays · Invariants · Complexity Analysis";
+  }
+}
+
+function syncMentorWorkspaceVisuals(data, analysisResult) {
+  const trace = buildFrontendFallbackTrace(data, analysisResult);
+  setupSyncedMentorTrace(trace);
+  populateMentorAccordionPanel(data, analysisResult, trace);
+  if (typeof syncLearningModeAutoVisibility === "function") {
+    syncLearningModeAutoVisibility(false);
+  }
+}
+
+function syncLearningModeAutoVisibility(forceOpen = false) {
+  const card = $("mentorLearningModeCard");
+  if (!card) return;
+  const hasCode = Boolean($("mentorCodeInput")?.value?.trim());
+  const toggleBtn = $("mentorToggleLearningWorkspaceBtn");
+  const stagesBar = $("mentorLearningStagesBar");
+  if (stagesBar) {
+    stagesBar.innerHTML = MENTOR_LEARNING_STAGES.map(st => `<span class="learning-stage-chip ${st.id === mentorSyncState.learningStage ? "active" : ""}" role="listitem">${escapeHTML(st.label)}</span>`).join("");
+  }
+  const show = Boolean(forceOpen || (!hasCode && !$("mentorReviewContent")?.hidden === false) || (!hasCode && currentMentorProblem?.startLearningMode));
+  card.hidden = !show;
+  if (toggleBtn) toggleBtn.classList.toggle("active", !card.hidden);
+}
+
+async function runMentorLearningAction(action = "overview", overrideStage = null) {
+  const card = $("mentorLearningModeCard");
+  const bodyEl = $("mentorLearningBody");
+  const headEl = $("mentorLearningHeading");
+  const patEl = $("mentorLearningPatternTag");
+  const revealWrap = $("mentorLearningRevealedCodeWrap");
+  const revealCode = $("mentorLearningRevealedCode");
+  if (card) card.hidden = false;
+
+  if (action === "hint") {
+    mentorSyncState.learningHintIndex = Math.min(3, (mentorSyncState.learningHintIndex || 0) + 1);
+    mentorSyncState.learningStage = "hint";
+  } else if (action === "next-step") {
+    const order = ["understand", "concept", "intuition", "first-step", "hint", "approach"];
+    const i = order.indexOf(mentorSyncState.learningStage);
+    mentorSyncState.learningStage = order[Math.min(order.length - 1, i + 1)];
+  } else if (action === "reveal-solution") {
+    mentorSyncState.learningStage = "code";
+  } else if (overrideStage) {
+    mentorSyncState.learningStage = overrideStage;
+  }
+
+  const title = $("mentorProblemTitleInput")?.value?.trim() || currentMentorProblem?.title || "";
+  const desc = $("mentorProblemDescInput")?.value?.trim() || currentMentorProblem?.description || "";
+  if (!title && !currentMentorProblem?.slug && desc.length < 10) {
+    if (bodyEl) bodyEl.innerHTML = "<p>Enter a problem title or description above to start Learning Mode.</p>";
+    return;
+  }
+
+  try {
+    if (bodyEl) bodyEl.innerHTML = "<p>Preparing interactive learning step…</p>";
+    const guide = await apiRequest("/api/ai-code-mentor/learning-guide", {
+      method: "POST",
+      body: JSON.stringify({
+        action,
+        stage: mentorSyncState.learningStage,
+        hintIndex: mentorSyncState.learningHintIndex || 1,
+        problem: currentMentorProblem || {},
+        problemTitle: title || "DSA Problem",
+        problemSlug: currentMentorProblem?.slug || "",
+        problemDescription: desc,
+        language: normalizeMentorLanguage($("mentorLangSelect")?.value || "python3"),
+        sourceCode: $("mentorCodeInput")?.value || ""
+      })
+    });
+    if (headEl) headEl.textContent = guide.heading || "Guided Step-by-Step Tutor";
+    if (patEl) patEl.textContent = guide.patternLabel || "Pattern Guidance";
+    if (bodyEl) {
+      bodyEl.innerHTML = `
+        <p>${escapeHTML(guide.guidance || "")}</p>
+        ${guide.followUp ? `<p class="mentor-learning-followup"><strong>Next Check:</strong> ${escapeHTML(guide.followUp)}</p>` : ""}
+      `;
+    }
+    if (guide.revealedCode && action === "reveal-solution" && revealWrap && revealCode) {
+      revealWrap.hidden = false;
+      revealCode.textContent = guide.revealedCode;
+    } else if (revealWrap && action !== "reveal-solution") {
+      revealWrap.hidden = true;
+    }
+    if (guide.trace?.steps?.length) {
+      setupSyncedMentorTrace(guide.trace);
+    }
+    syncLearningModeAutoVisibility(true);
+  } catch (err) {
+    if (bodyEl) bodyEl.innerHTML = `<p class="mentor-error-inline">Learning Mode error: ${escapeHTML(err?.message || "Unable to reach service.")}</p>`;
+  }
+}
+
+let mentorHomeCachedReviews = [];
+let mentorHomeHistFilterMode = "all";
+let mentorHomeHistSearchQuery = "";
+
+function renderMentorHomeHistoryGrid() {
+  const historyGrid = $("mentorHomeHistoryGrid");
+  const countBadge = $("mentorHomeHistoryCountBadge");
+  const reviews = Array.isArray(mentorHomeCachedReviews) ? mentorHomeCachedReviews : [];
+
+  if (countBadge) {
+    countBadge.textContent = `${reviews.length} saved`;
+  }
+  if (!historyGrid) return;
+
+  const q = String(mentorHomeHistSearchQuery || "").trim().toLowerCase();
+  const filtered = reviews.filter(rev => {
+    const isAccepted = String(rev.verdict || "").toLowerCase() === "accepted" || rev.analysis?.correctnessStatus === "correct";
+    if (mentorHomeHistFilterMode === "accepted" && !isAccepted) return false;
+    if (mentorHomeHistFilterMode === "needs_fix" && isAccepted) return false;
+    if (q && !String(rev.problemTitle || "").toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (!reviews.length) {
+    historyGrid.innerHTML = '<div class="mentor-empty-center">No saved analyses yet. Analyse a solution or use Manual Problem Entry to save your first review.</div>';
+    return;
+  }
+  if (!filtered.length) {
+    historyGrid.innerHTML = '<div class="mentor-empty-center">No saved analyses match the active filter.</div>';
+    return;
+  }
+
+  historyGrid.innerHTML = filtered.map(rev => {
+    const revId = rev.id || rev._id || "";
+    const isAccepted = String(rev.verdict || "").toLowerCase() === "accepted" || rev.analysis?.correctnessStatus === "correct";
+    const statusCls = isAccepted ? "status-accepted" : "status-attempted";
+    const cx = rev.analysis?.studentComplexity?.timeComplexity || rev.analysis?.optimalComplexity?.timeComplexity || "—";
+    return `
+      <div class="mentor-home-rev-row">
+        <div class="mentor-home-rev-info">
+          <strong>${escapeHTML(rev.problemTitle || "DSA Review")}</strong>
+          <span>${escapeHTML(formatLang(rev.language || "python3"))} &middot; <span class="badge-status ${statusCls}">${escapeHTML(rev.verdict || "Reviewed")}</span> &middot; ${escapeHTML(cx)}</span>
+        </div>
+        <div class="mentor-home-rev-btns">
+          <button type="button" class="mentor-btn-secondary mentor-btn-compact mentor-home-load-rev" data-rev-id="${escapeHTML(revId)}">View Analysis</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  historyGrid.querySelectorAll(".mentor-home-load-rev").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const targetId = btn.dataset.revId;
+      const item = reviews.find(r => (r.id || r._id || "") === targetId);
+      if (!item) return;
+      const loadBtn = document.querySelector(`.mentor-history-load-btn[data-review-id="${CSS.escape(targetId)}"]`);
+      if (loadBtn) {
+        switchMentorLearningTab("normal");
+        loadBtn.click();
+      } else {
+        await openAiCodeMentorWorkspace({
+          slug: item.problemSlug || "",
+          title: item.problemTitle || "Saved Review",
+          language: item.language || "python3",
+          status: item.verdict || "",
+          code: item.sourceCode || "",
+          skipHome: true
+        });
+      }
+    });
+  });
+}
+
+async function loadMentorHomeData() {
+  const todayGrid = $("mentorHomeTodayGrid");
+  const todayMeta = $("mentorHomeTodayMeta");
+  const historyGrid = $("mentorHomeHistoryGrid");
+
+  if (todayGrid) {
+    todayGrid.innerHTML = '<div class="mentor-empty-center">Loading your Daily Workspace questions…</div>';
+  }
+
+  let reviews = [];
+  try {
+    const revRes = await apiRequest("/api/ai-code-mentor/reviews?limit=30");
+    reviews = Array.isArray(revRes?.reviews) ? revRes.reviews : [];
+  } catch {}
+  mentorHomeCachedReviews = reviews;
+  renderMentorHomeHistoryGrid();
+
+  if (todayGrid) {
+    try {
+      const ws = await apiRequest("/api/daily-workspace/current");
+      const questions = Array.isArray(ws?.questions) ? ws.questions : (Array.isArray(ws?.submissions) ? ws.submissions : []);
+      if (todayMeta) {
+        todayMeta.textContent = ws?.connection?.username
+          ? `Synced with Daily Workspace (${ws.connection.username}) for ${ws.activityDate || "today"}. Only real submissions appear below.`
+          : "Connect your LeetCode username in Daily Workspace to auto-load today's submissions, or use Manual Problem Entry.";
+      }
+      if (!questions.length) {
+        todayGrid.innerHTML = '<div class="mentor-empty-center">No Daily Workspace questions recorded for today yet. Start immediately with Manual Problem Entry on the right.</div>';
+        return;
+      }
+      const reviewBySlug = new Map(reviews.filter(r => r.problemSlug).map(r => [r.problemSlug, r]));
+      todayGrid.innerHTML = questions.map((q, idx) => {
+        const slug = q.problemSlug || q.titleSlug || "";
+        const title = q.problemTitle || q.title || "Problem";
+        const num = q.questionFrontendId || q.number || "";
+        const diff = q.difficulty || "Medium";
+        const lang = q.language ? formatLang(q.language) : "Not submitted";
+        const verdict = q.verdict || q.statusDisplay || "No Verdict";
+        const existingRev = reviewBySlug.get(slug);
+        const analysisState = existingRev ? "Analysed" : (q.sourceCode ? "Ready to Analyse" : "No Code Yet");
+        const stateBadgeCls = existingRev ? "state-analysed" : (q.sourceCode ? "state-outdated" : "state-not-analysed");
+        return `
+          <div class="mentor-today-card">
+            <div class="mentor-today-top">
+              <span class="badge-difficulty badge-${escapeHTML(String(diff).toLowerCase())}">${escapeHTML(diff)}</span>
+              <span class="badge-analysis-state ${stateBadgeCls}">${escapeHTML(analysisState)}</span>
+            </div>
+            <h3 class="mentor-today-title">${num ? `#${escapeHTML(String(num))} ` : ""}${escapeHTML(title)}</h3>
+            <p class="mentor-today-meta">${escapeHTML(lang)} &middot; ${escapeHTML(verdict)}</p>
+            <div class="mentor-today-actions">
+              ${existingRev ? `<button type="button" class="mentor-btn-primary mentor-btn-compact mentor-today-view-btn" data-slug="${escapeHTML(slug)}">View Analysis</button>` : ""}
+              <button type="button" class="${existingRev ? "mentor-btn-outline" : "mentor-btn-primary"} mentor-btn-compact mentor-today-open-btn" data-q-idx="${idx}" data-mode="analyse">${existingRev ? "Retry" : (q.sourceCode ? "Analyse" : "Open Workspace")}</button>
+              <button type="button" class="mentor-btn-ghost mentor-btn-compact mentor-today-open-btn" data-q-idx="${idx}" data-mode="learn">Learning Mode</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      todayGrid.querySelectorAll(".mentor-today-open-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const q = questions[Number(btn.dataset.qIdx)];
+          if (!q) return;
+          const isLearn = btn.dataset.mode === "learn";
+          openAiCodeMentorWorkspace({
+            slug: q.problemSlug || q.titleSlug || "",
+            title: q.problemTitle || q.title || "Problem",
+            difficulty: q.difficulty || "Medium",
+            status: q.verdict || q.statusDisplay || "",
+            language: q.language || "python3",
+            frontendId: q.questionFrontendId || q.number || "",
+            submissionId: q.submissionId || q._id || null,
+            code: q.sourceCode || "",
+            skipHome: true,
+            startLearningMode: isLearn
+          });
+        });
+      });
+
+      todayGrid.querySelectorAll(".mentor-today-view-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const rev = reviewBySlug.get(btn.dataset.slug);
+          const loadBtn = rev && document.querySelector(`.mentor-history-load-btn[data-review-id="${CSS.escape(rev.id || rev._id || "")}"]`);
+          if (loadBtn) {
+            switchMentorLearningTab("normal");
+            loadBtn.click();
+          }
+        });
+      });
+    } catch {
+      todayGrid.innerHTML = '<div class="mentor-empty-center">Daily Workspace questions unavailable right now. Use Manual Problem Entry to start learning anytime.</div>';
+    }
+  }
+}
+
+function bindUpgradedAiMentorFeatures() {
+  const openHomeBtn = $("mentorOpenHomeTabBtn");
+  const teachModeBtn = $("mentorModeTeachBtn");
+  if (openHomeBtn && !openHomeBtn.dataset.boundUp) {
+    openHomeBtn.dataset.boundUp = "true";
+    openHomeBtn.addEventListener("click", () => switchMentorLearningTab("home"));
+  }
+  if (teachModeBtn && !teachModeBtn.dataset.boundUp) {
+    teachModeBtn.dataset.boundUp = "true";
+    teachModeBtn.addEventListener("click", () => switchMentorLearningTab("teach"));
+  }
+  const goWsBtn = $("mentorHomeGoWorkspaceBtn");
+  if (goWsBtn && !goWsBtn.dataset.boundUp) {
+    goWsBtn.dataset.boundUp = "true";
+    goWsBtn.addEventListener("click", () => switchMentorLearningTab("normal"));
+  }
+  const refToday = $("mentorHomeRefreshTodayBtn");
+  if (refToday && !refToday.dataset.boundUp) {
+    refToday.dataset.boundUp = "true";
+    refToday.addEventListener("click", () => loadMentorHomeData());
+  }
+  const refHist = $("mentorHomeRefreshHistoryBtn");
+  if (refHist && !refHist.dataset.boundUp) {
+    refHist.dataset.boundUp = "true";
+    refHist.addEventListener("click", () => loadMentorHomeData());
+  }
+
+  document.querySelectorAll(".mentor-hist-filter-pill[data-hist-filter]").forEach(pill => {
+    if (!pill.dataset.boundUp) {
+      pill.dataset.boundUp = "true";
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".mentor-hist-filter-pill[data-hist-filter]").forEach(p => p.classList.remove("active"));
+        pill.classList.add("active");
+        mentorHomeHistFilterMode = pill.dataset.histFilter || "all";
+        renderMentorHomeHistoryGrid();
+      });
+    }
+  });
+  const histSearch = $("mentorHomeHistoryFilterInput");
+  if (histSearch && !histSearch.dataset.boundUp) {
+    histSearch.dataset.boundUp = "true";
+    histSearch.addEventListener("input", () => {
+      mentorHomeHistSearchQuery = histSearch.value || "";
+      renderMentorHomeHistoryGrid();
+    });
+  }
+
+  // Manual Entry actions
+  async function launchFromManualEntry(learnMode) {
+    const title = $("mentorHomeManualTitle")?.value?.trim() || "Custom DSA Problem";
+    const desc = $("mentorHomeManualDesc")?.value?.trim() || "";
+    const lang = $("mentorHomeManualLang")?.value || "python3";
+    const code = $("mentorHomeManualCode")?.value || "";
+    await openAiCodeMentorWorkspace({
+      isStandalone: true,
+      skipHome: true,
+      title,
+      problemDescription: desc,
+      language: lang,
+      code: code.trim() ? code : "",
+      blankEditor: !code.trim(),
+      startLearningMode: learnMode || !code.trim()
+    });
+    if ($("mentorProblemDescInput")) $("mentorProblemDescInput").value = desc;
+    if ($("mentorProblemTitleInput")) $("mentorProblemTitleInput").value = title;
+    if ($("mentorProblemTitle")) $("mentorProblemTitle").textContent = title;
+    updateMentorContextStatusUI();
+    if (!learnMode && code.trim()) {
+      $("mentorAnalyzeBtn")?.click();
+    }
+  }
+
+  const startLearnBtn = $("mentorHomeStartLearningBtn");
+  if (startLearnBtn && !startLearnBtn.dataset.boundUp) {
+    startLearnBtn.dataset.boundUp = "true";
+    startLearnBtn.addEventListener("click", () => launchFromManualEntry(true));
+  }
+  const openWsBtn = $("mentorHomeOpenWorkspaceBtn");
+  if (openWsBtn && !openWsBtn.dataset.boundUp) {
+    openWsBtn.dataset.boundUp = "true";
+    openWsBtn.addEventListener("click", () => launchFromManualEntry(false));
+  }
+
+  // Language tabs with per-language draft preservation
+  const codeInput = $("mentorCodeInput");
+  if (codeInput && !codeInput.dataset.draftBound) {
+    codeInput.dataset.draftBound = "true";
+    codeInput.addEventListener("input", () => {
+      saveMentorLangDraft($("mentorLangSelect")?.value || "python3", codeInput.value);
+    });
+  }
+
+  document.querySelectorAll(".mentor-lang-tab").forEach(tab => {
+    if (!tab.dataset.boundUp) {
+      tab.dataset.boundUp = "true";
+      tab.addEventListener("click", () => {
+        const langSelect = $("mentorLangSelect");
+        const prevLang = normalizeMentorLanguage(langSelect?.value || "python3");
+        const nextLang = normalizeMentorLanguage(tab.dataset.langTab);
+        if (prevLang === nextLang) return;
+        if (codeInput) saveMentorLangDraft(prevLang, codeInput.value);
+        syncMentorLangTabs(nextLang);
+        if (codeInput) {
+          const saved = restoreMentorLangDraft(nextLang);
+          if (saved) codeInput.value = saved;
+          updateMentorLineNumbers();
+        }
+        langSelect?.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    }
+  });
+
+  // Toggle Learning Mode inside Workspace
+  const toggleLearnWsBtn = $("mentorToggleLearningWorkspaceBtn");
+  if (toggleLearnWsBtn && !toggleLearnWsBtn.dataset.boundUp) {
+    toggleLearnWsBtn.dataset.boundUp = "true";
+    toggleLearnWsBtn.addEventListener("click", () => {
+      switchMentorLearningTab("teach");
+    });
+  }
+
+  // Learning Mode buttons
+  const learnMap = [
+    ["mentorLearnHintBtn", () => runMentorLearningAction("hint")],
+    ["mentorLearnSimplerBtn", () => runMentorLearningAction("simpler", "intuition")],
+    ["mentorLearnExampleBtn", () => runMentorLearningAction("example", "dry-run")],
+    ["mentorLearnNextStepBtn", () => runMentorLearningAction("next-step")],
+    ["mentorLearnRevealBtn", () => runMentorLearningAction("reveal-solution", "code")]
+  ];
+  learnMap.forEach(([id, fn]) => {
+    const el = $(id);
+    if (el && !el.dataset.boundUp) {
+      el.dataset.boundUp = "true";
+      el.addEventListener("click", fn);
+    }
+  });
+
+  // Live Synchronized Stepper controls
+  const sPrev = $("mentorSyncPrevBtn");
+  const sNext = $("mentorSyncNextBtn");
+  const sPlay = $("mentorSyncPlayBtn");
+  const sReset = $("mentorSyncResetBtn");
+  const sScrub = $("mentorSyncScrubber");
+  if (sPrev && !sPrev.dataset.boundUp) { sPrev.dataset.boundUp = "true"; sPrev.addEventListener("click", () => { stopSyncedMentorPlay(); renderSyncedMentorStep(mentorSyncState.currentStep - 1); }); }
+  if (sNext && !sNext.dataset.boundUp) { sNext.dataset.boundUp = "true"; sNext.addEventListener("click", () => { stopSyncedMentorPlay(); renderSyncedMentorStep(mentorSyncState.currentStep + 1); }); }
+  if (sPlay && !sPlay.dataset.boundUp) { sPlay.dataset.boundUp = "true"; sPlay.addEventListener("click", toggleSyncedMentorPlay); }
+  if (sReset && !sReset.dataset.boundUp) { sReset.dataset.boundUp = "true"; sReset.addEventListener("click", () => { stopSyncedMentorPlay(); renderSyncedMentorStep(0); }); }
+  if (sScrub && !sScrub.dataset.boundUp) { sScrub.dataset.boundUp = "true"; sScrub.addEventListener("input", () => { stopSyncedMentorPlay(); renderSyncedMentorStep(Number(sScrub.value)); }); }
 }
 
 
@@ -10516,6 +15162,8 @@ const visualizerState = {
   activeCategory: "ALL",
   searchQuery: "",
   currentTab: "explore",
+  codeLang: "python",
+  dsItems: null,
   dryRunAlgoId: "binary-search",
   dryRunTrace: null,
   dryRunIndex: 0,
@@ -10557,6 +15205,7 @@ const MENTOR_TO_VISUALIZER_MAP = {
 
 function openVisualizerFromMentor(problemTitleOrSlug) {
   // If in mentor workspace, hide it and switch to visualizer
+  document.body?.classList?.remove("is-aimentor-active");
   const mentorPage = $("aiMentorPage");
   if (mentorPage) mentorPage.hidden = true;
   const memberHome = $("memberHome");
@@ -10583,28 +15232,189 @@ function openVisualizerFromMentor(problemTitleOrSlug) {
   }
 }
 
+const videoLibraryState = {
+  initialized: false,
+  activeVideoId: null,
+  savedScrollY: 0
+};
+
+function getVideoLibraryCatalog() {
+  return typeof APPROVED_LAB_VIDEOS !== "undefined" ? Object.values(APPROVED_LAB_VIDEOS) : [];
+}
+
 async function initVisualizerPage() {
-  if (!visualizerState.initialized) {
-    setupVisualizerEvents();
-    visualizerState.initialized = true;
+  if (!videoLibraryState.initialized) {
+    $("visBackToLibraryBtn")?.addEventListener("click", closeVisualizerVideo);
+    videoLibraryState.initialized = true;
   }
-  renderVisualizerLibrary();
-  populateAlgorithmDropdowns();
-  await fetchVisualizerAlgorithms();
-  renderVisualizerLibrary();
-  populateAlgorithmDropdowns();
+  renderVisualizerVideoLibrary();
+  if (!videoLibraryState.activeVideoId) {
+    if ($("visLibraryView")) $("visLibraryView").hidden = false;
+    if ($("visVideoPlayerView")) $("visVideoPlayerView").hidden = true;
+  }
+}
+
+function renderVisualizerVideoLibrary() {
+  const grid = $("visVideoLibraryGrid");
+  const countBadge = $("visVideoCountBadge");
+  if (!grid) return;
+
+  const list = getVideoLibraryCatalog();
+  if (countBadge) {
+    countBadge.textContent = `${list.length} ${list.length === 1 ? "Video" : "Videos"}`;
+  }
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="vis-empty-state">Video unavailable</div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(v => {
+    const hasUrl = Boolean(v && v.url);
+    const dur = formatVideoDurationLabel(v.durationSeconds);
+    return `
+      <button type="button" class="vis-video-card ${hasUrl ? "" : "is-unavailable"}" data-video-id="${escapeHtml(v.id)}" ${hasUrl ? "" : "aria-disabled=\"true\""}>
+        <div class="vis-video-thumb">
+          ${hasUrl
+            ? (v.coverUrl
+              ? `<img class="vis-video-thumb-media" src="${escapeHtml(v.coverUrl)}" alt="${escapeHtml(v.title)} algorithm cover"><div class="vis-video-fallback" hidden aria-hidden="true"><span class="vis-fallback-cat">${escapeHtml(v.category || "DSA")}</span></div>`
+              : `<div class="vis-video-fallback" aria-hidden="true"><span class="vis-fallback-cat">${escapeHtml(v.category || "DSA")}</span></div>`)
+            : `<div class="vis-video-unavailable-box">Video unavailable</div>`}
+          <span class="vis-play-badge" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><polygon points="6 4 16 10 6 16 6 4"/></svg>
+          </span>
+          ${dur ? `<span class="vis-duration-badge">${escapeHtml(dur)}</span>` : ""}
+        </div>
+        <div class="vis-video-card-info">
+          ${v.category ? `<span class="vis-cat-pill">${escapeHtml(v.category)}</span>` : ""}
+          <h3 class="vis-video-card-title">${escapeHtml(v.title)}</h3>
+          ${hasUrl ? "" : `<span class="vis-unavailable-label">Video unavailable</span>`}
+        </div>
+      </button>
+    `;
+  }).join("");
+
+  grid.querySelectorAll(".vis-video-thumb-media").forEach(img => {
+    img.addEventListener("error", () => {
+      img.hidden = true;
+      const fallback = img.parentElement?.querySelector(".vis-video-fallback");
+      if (fallback) fallback.hidden = false;
+    });
+  });
+
+  grid.querySelectorAll(".vis-video-card").forEach(card => {
+    card.addEventListener("click", () => {
+      const id = card.dataset.videoId;
+      const entry = getVideoLibraryCatalog().find(item => item.id === id);
+      if (entry && entry.url) {
+        openVisualizerVideo(entry.id);
+      } else {
+        openUnavailableVisualizerVideo(entry?.title || id);
+      }
+    });
+  });
+}
+
+function openVisualizerVideo(videoId) {
+  const entry = getVideoLibraryCatalog().find(v => v.id === videoId);
+  if (!entry || !entry.url) {
+    openUnavailableVisualizerVideo(entry?.title || videoId);
+    return;
+  }
+
+  videoLibraryState.savedScrollY = window.scrollY || window.pageYOffset || 0;
+  videoLibraryState.activeVideoId = entry.id;
+
+  if ($("visLibraryView")) $("visLibraryView").hidden = true;
+  if ($("visVideoPlayerView")) $("visVideoPlayerView").hidden = false;
+
+  if ($("visPlayerTitle")) $("visPlayerTitle").textContent = entry.title;
+  const catEl = $("visPlayerCategoryBadge");
+  if (catEl) {
+    if (entry.category) {
+      catEl.hidden = false;
+      catEl.textContent = entry.category;
+    } else {
+      catEl.hidden = true;
+    }
+  }
+  const durEl = $("visPlayerDurationBadge");
+  const dur = formatVideoDurationLabel(entry.durationSeconds);
+  if (durEl) {
+    if (dur) {
+      durEl.hidden = false;
+      durEl.textContent = dur;
+    } else {
+      durEl.hidden = true;
+    }
+  }
+
+  const mountEl = $("visPlayerMount");
+  if (mountEl) {
+    pauseAllLearningVideos();
+    mountEl.innerHTML = `
+      <div class="dsaverse-video-frame vis-player-frame">
+        <video class="dsaverse-video-player" controls preload="metadata" playsinline controlsList="nodownload">
+          <source src="${escapeHtml(entry.url)}" type="video/mp4">
+          Your browser does not support HTML5 video playback.
+        </video>
+      </div>
+      <div id="visPlayerUnavailableNotice" class="vis-empty-state" hidden>Video unavailable</div>
+    `;
+    const videoEl = mountEl.querySelector("video");
+    const errEl = mountEl.querySelector("#visPlayerUnavailableNotice");
+    if (videoEl) {
+      videoEl.addEventListener("error", () => {
+        if (errEl) errEl.hidden = false;
+      });
+      videoEl.play().catch(() => {});
+    }
+  }
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+function openUnavailableVisualizerVideo(label) {
+  videoLibraryState.savedScrollY = window.scrollY || window.pageYOffset || 0;
+  videoLibraryState.activeVideoId = "unavailable";
+
+  if ($("visLibraryView")) $("visLibraryView").hidden = true;
+  if ($("visVideoPlayerView")) $("visVideoPlayerView").hidden = false;
+  if ($("visPlayerTitle")) $("visPlayerTitle").textContent = String(label || "Algorithm Video");
+  if ($("visPlayerCategoryBadge")) $("visPlayerCategoryBadge").hidden = true;
+  if ($("visPlayerDurationBadge")) $("visPlayerDurationBadge").hidden = true;
+
+  const mountEl = $("visPlayerMount");
+  if (mountEl) {
+    pauseAllLearningVideos();
+    mountEl.innerHTML = `<div class="vis-empty-state">Video unavailable</div>`;
+  }
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+function closeVisualizerVideo() {
+  pauseAllLearningVideos();
+  videoLibraryState.activeVideoId = null;
+  if ($("visPlayerMount")) $("visPlayerMount").innerHTML = "";
+  if ($("visVideoPlayerView")) $("visVideoPlayerView").hidden = true;
+  if ($("visLibraryView")) $("visLibraryView").hidden = false;
+  const restoreY = videoLibraryState.savedScrollY || 0;
+  window.scrollTo({ top: restoreY, behavior: "instant" });
 }
 
 async function fetchVisualizerAlgorithms() {
-  if (visualizerState.algorithms.length > 0) return visualizerState.algorithms;
+  let baseList = [...BUILTIN_ALGORITHMS];
   try {
     const res = await apiRequest("/api/algorithm-visualizer/algorithms");
-    if (res && res.algorithms && res.algorithms.length > 0) {
-      visualizerState.algorithms = res.algorithms;
+    if (res && Array.isArray(res.algorithms) && res.algorithms.length > 0) {
+      baseList = res.algorithms;
     }
   } catch (err) {
-    console.warn("Failed to fetch algorithms from API, using fallback:", err);
+    console.warn("Failed to fetch algorithms from API, using builtin catalog:", err);
   }
+  const existingIds = new Set(baseList.map(a => a.id));
+  const extraList = (typeof EXTENDED_LAB_ALGORITHMS !== "undefined" ? EXTENDED_LAB_ALGORITHMS : [])
+    .filter(a => !existingIds.has(a.id));
+  visualizerState.algorithms = [...baseList, ...extraList];
   return visualizerState.algorithms;
 }
 
@@ -10823,6 +15633,9 @@ function switchVisualizerTab(tabId) {
   });
 
   // Trigger tab-specific loaders
+  if (tabId !== "canvas") {
+    pauseAllLearningVideos();
+  }
   if (tabId === "canvas" && (!visualizerState.currentSteps || visualizerState.currentSteps.length === 0)) {
     loadAlgorithmIntoCanvas(visualizerState.currentAlgorithmId);
   } else if (tabId === "dryrun") {
@@ -10834,6 +15647,35 @@ function switchVisualizerTab(tabId) {
   }
 }
 
+function getVisCategoryGlyph(category) {
+  const map = {
+    Searching: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    Sorting: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18h4M4 13h9M4 8h14M18 16v5m0 0-2.5-2.5M18 21l2.5-2.5"/></svg>',
+    "Two Pointers": '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M5 12l4-4M5 12l4 4M19 12l-4-4M19 12l-4 4"/></svg>',
+    "Sliding Window": '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="10" height="12" rx="2"/><path d="M16 12h5m0 0-2-2m2 2-2 2"/></svg>',
+    Hashing: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></svg>',
+    Stacks: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="15" width="14" height="4" rx="1"/><rect x="5" y="9" width="14" height="4" rx="1"/><rect x="5" y="3" width="14" height="4" rx="1"/></svg>',
+    Queues: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="5" height="8" rx="1"/><rect x="10" y="8" width="5" height="8" rx="1"/><path d="M17 12h4m0 0-2-2m2 2-2 2"/></svg>',
+    "Linked Lists": '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 12h6m-2-2 2 2-2 2"/></svg>',
+    Trees: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M10.5 7 7.2 14.5M13.5 7l3.3 7.5"/></svg>',
+    Graphs: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7.2 8.2l3.8 7.6M16.8 8.2 13 15.8"/></svg>',
+    Recursion: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+    "Dynamic Programming": '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>'
+  };
+  return map[category] || map.Hashing;
+}
+
+function matchesVisCategory(algo, filterCat) {
+  if (!filterCat || filterCat === "ALL") return true;
+  if (filterCat === "Arrays") {
+    return ["Hashing", "Prefix Sum", "Arrays"].includes(algo.category);
+  }
+  if (filterCat === "Recursion") {
+    return ["Recursion", "Backtracking"].includes(algo.category);
+  }
+  return algo.category === filterCat;
+}
+
 function renderVisualizerLibrary() {
   const grid = $("visAlgorithmsGrid");
   if (!grid) return;
@@ -10843,13 +15685,13 @@ function renderVisualizerLibrary() {
   const q = visualizerState.searchQuery;
 
   const filtered = algos.filter(a => {
-    const matchCat = cat === "ALL" || a.category === cat;
+    const matchCat = matchesVisCategory(a, cat);
     const matchQ = !q || a.name.toLowerCase().includes(q) || a.category.toLowerCase().includes(q) || (a.description && a.description.toLowerCase().includes(q));
     return matchCat && matchQ;
   });
 
   if (filtered.length === 0) {
-    grid.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1; padding: 2.5rem; text-align: center; color: #64748b;">
+    grid.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1; padding: 2.5rem; text-align: center; color: #A39A8D;">
       No algorithms found matching your search. Try adjusting category or keywords.
     </div>`;
     return;
@@ -10857,33 +15699,43 @@ function renderVisualizerLibrary() {
 
   grid.innerHTML = filtered.map(algo => {
     const diffClass = (algo.difficulty || "Medium").toLowerCase();
+    const hasVideo = Array.isArray(ALGORITHM_VIDEO_MAP[algo.id]) && ALGORITHM_VIDEO_MAP[algo.id].length > 0;
     return `
       <div class="vis-algo-card" data-algo-id="${algo.id}">
         <div class="vis-algo-top">
-          <div class="vis-card-badges">
-            <span class="vis-badge vis-badge-cat">${escapeHtml(algo.category)}</span>
-            <span class="vis-badge vis-badge-diff ${diffClass}">${escapeHtml(algo.difficulty || "Medium")}</span>
-            <span class="vis-badge vis-badge-time">${escapeHtml(algo.timeComplexity || "O(N)")}</span>
-            <span class="vis-badge vis-badge-space">${escapeHtml(algo.spaceComplexity || "O(1)")}</span>
+          <div class="vis-card-icon-row">
+            <span class="vis-card-glyph" aria-hidden="true">${getVisCategoryGlyph(algo.category)}</span>
+            <div class="vis-card-badges">
+              <span class="vis-badge vis-badge-cat">${escapeHtml(algo.category)}</span>
+              <span class="vis-badge vis-badge-diff ${diffClass}">${escapeHtml(algo.difficulty || "Medium")}</span>
+              <span class="vis-badge vis-badge-time">${escapeHtml(algo.timeComplexity || "O(N)")}</span>
+              ${hasVideo ? `<span class="vis-badge vis-badge-video">Video</span>` : ""}
+            </div>
           </div>
           <h3 class="vis-card-title">${escapeHtml(algo.name)}</h3>
           <p class="vis-card-desc">${escapeHtml(algo.description || "")}</p>
         </div>
         <div class="vis-card-actions">
-          <button class="btn-vis-action primary" onclick="startVisualizingAlgo('${algo.id}')">
+          <button type="button" class="btn-vis-action primary vis-card-explore-btn" data-algo-id="${escapeHtml(algo.id)}">
             <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13"><polygon points="5 3 17 10 5 17 5 3"/></svg>
-            Visualize
+            Explore Lab
           </button>
-          <button class="btn-vis-action secondary" onclick="startDryRunAlgo('${algo.id}')">
-            Dry Run
-          </button>
-          <button class="btn-vis-action secondary" onclick="startCompareAlgo('${algo.id}')">
-            Compare
-          </button>
+          <button type="button" class="btn-vis-action secondary vis-card-dryrun-btn" data-algo-id="${escapeHtml(algo.id)}">Dry Run</button>
+          <button type="button" class="btn-vis-action secondary vis-card-compare-btn" data-algo-id="${escapeHtml(algo.id)}">Compare</button>
         </div>
       </div>
     `;
   }).join("");
+
+  grid.querySelectorAll(".vis-card-explore-btn").forEach(b => {
+    b.addEventListener("click", () => startVisualizingAlgo(b.dataset.algoId));
+  });
+  grid.querySelectorAll(".vis-card-dryrun-btn").forEach(b => {
+    b.addEventListener("click", () => startDryRunAlgo(b.dataset.algoId));
+  });
+  grid.querySelectorAll(".vis-card-compare-btn").forEach(b => {
+    b.addEventListener("click", () => startCompareAlgo(b.dataset.algoId));
+  });
 }
 
 window.startVisualizingAlgo = function(algoId) {
@@ -10942,6 +15794,16 @@ function populateCompareDropdowns(preselectA = null) {
   }
 }
 
+function renderLabCodeForCurrentAlgo(algo) {
+  const lang = visualizerState.codeLang || "python";
+  const multi = (typeof LAB_MULTI_LANG_CODE !== "undefined" && LAB_MULTI_LANG_CODE[algo?.id]) || null;
+  if (multi && multi[lang]) {
+    renderPseudocodeBox(multi[lang]);
+  } else {
+    renderPseudocodeBox(algo?.pseudocode || []);
+  }
+}
+
 async function loadAlgorithmIntoCanvas(algorithmId, customInput = null) {
   visPause();
   visualizerState.currentAlgorithmId = algorithmId;
@@ -10955,30 +15817,72 @@ async function loadAlgorithmIntoCanvas(algorithmId, customInput = null) {
     if ($("visCategoryBadge")) $("visCategoryBadge").textContent = algo.category;
     if ($("visDifficultyBadge")) {
       $("visDifficultyBadge").textContent = algo.difficulty || "Medium";
-      $("visDifficultyBadge").className = `vis-badge vis-badge-diff ${(algo.difficulty || 'medium').toLowerCase()}`;
+      $("visDifficultyBadge").className = `vis-badge vis-badge-diff ${(algo.difficulty || "medium").toLowerCase()}`;
     }
-    if ($("visTimeBadge")) $("visTimeBadge").textContent = `Time: ${algo.timeComplexity || 'O(N)'}`;
-    if ($("visSpaceBadge")) $("visSpaceBadge").textContent = `Space: ${algo.spaceComplexity || 'O(1)'}`;
+    if ($("visTimeBadge")) $("visTimeBadge").textContent = `Time: ${algo.timeComplexity || "O(N)"}`;
+    if ($("visSpaceBadge")) $("visSpaceBadge").textContent = `Space: ${algo.spaceComplexity || "O(1)"}`;
   }
 
-  // Render pseudocode container
-  renderPseudocodeBox(algo?.pseudocode || []);
+  // Show Data Structure Direct Controls for Stack / Queue / PQ / Linked List
+  const isDsAlgo = ["stack-operations", "queue-operations", "priority-queue", "linked-list-traversal"].includes(algorithmId);
+  const dsBar = $("visDsControlsBar");
+  if (dsBar) dsBar.hidden = !isDsAlgo;
+  if (isDsAlgo && (!visualizerState.dsItems || customInput === null)) {
+    visualizerState.dsItems = algorithmId === "priority-queue" ? [5, 12, 8, 20] : [10, 20, 30];
+  }
 
-  try {
-    let payload = { algorithmId };
-    if (customInput) {
-      // Parse custom input if valid JSON or comma separated
-      try {
-        payload.input = JSON.parse(customInput);
-      } catch {
-        // Fallback: array or string
-        if (customInput.includes(",")) {
-          payload.input = { arr: customInput.split(",").map(x => isNaN(Number(x.trim())) ? x.trim() : Number(x.trim())) };
-        } else {
-          payload.input = { val: customInput };
-        }
+  // Record actual exploration history cleanly
+  if (typeof recordVisitedLabAlgo === "function" && algo) {
+    recordVisitedLabAlgo(algo);
+  }
+
+  // Render code in selected language
+  renderLabCodeForCurrentAlgo(algo);
+
+  // Mount approved explanation video if available for this algorithm
+  mountDsaverseVideoPanel({
+    cardEl: $("visVideoSection"),
+    headingEl: $("visVideoHeading"),
+    switcherEl: $("visVideoSwitcher"),
+    mountEl: $("visVideoMount"),
+    videos: ALGORITHM_VIDEO_MAP[algorithmId] || [],
+    contextTitle: algo?.name || algorithmId
+  });
+
+  // Check if handled by client extended virtual lab generator first
+  const targetFieldVal = $("visTargetInput")?.value?.trim();
+  let parsedInputObj = {};
+  if (customInput && typeof customInput === "object") {
+    parsedInputObj = customInput;
+  } else if (typeof customInput === "string" && customInput.trim()) {
+    try {
+      const p = JSON.parse(customInput);
+      parsedInputObj = Array.isArray(p) ? { arr: p, array: p } : p;
+    } catch {
+      if (customInput.includes(",")) {
+        const nums = customInput.split(",").map(x => isNaN(Number(x.trim())) ? x.trim() : Number(x.trim()));
+        parsedInputObj = { arr: nums, array: nums, nodes: nums };
+      } else {
+        parsedInputObj = { target: Number(customInput) || customInput, val: customInput };
       }
     }
+  }
+  if (targetFieldVal && !Number.isNaN(Number(targetFieldVal))) {
+    parsedInputObj.target = Number(targetFieldVal);
+  }
+
+  if (algo && typeof algo.localGenerator === "function") {
+    const extRes = algo.localGenerator(parsedInputObj);
+    visualizerState.currentSteps = extRes.steps || [];
+    visualizerState.currentStepIndex = 0;
+    updateTimelineSliderMax(visualizerState.currentSteps.length);
+    renderCurrentVisualizerStep(0);
+    return;
+  }
+
+  try {
+    const payload = { algorithmId };
+    if (Object.keys(parsedInputObj).length > 0) payload.input = parsedInputObj;
 
     const res = await apiRequest("/api/algorithm-visualizer/generate", {
       method: "POST",
@@ -11023,6 +15927,31 @@ function renderPseudocodeBox(pseudocodeLines) {
   }).join("");
 }
 
+function computeStepMetrics(steps, idx, algo) {
+  const slice = steps.slice(0, idx + 1);
+  let comparisons = 0;
+  let swaps = 0;
+  let visited = 0;
+  slice.forEach(s => {
+    const op = String(s.operation || "").toLowerCase();
+    if (op === "compare") comparisons++;
+    if (op === "swap") swaps++;
+    if (op === "node_visit") visited++;
+  });
+  const cat = algo?.category || "";
+  const metrics = [`<span class="vis-metric-pill">Step <strong>${idx + 1} / ${steps.length}</strong></span>`];
+  if (["Sorting", "Searching"].includes(cat)) {
+    metrics.push(`<span class="vis-metric-pill">Comparisons <strong>${comparisons}</strong></span>`);
+  }
+  if (cat === "Sorting") {
+    metrics.push(`<span class="vis-metric-pill">Swaps <strong>${swaps}</strong></span>`);
+  }
+  if (["Trees", "Graphs", "Linked Lists"].includes(cat)) {
+    metrics.push(`<span class="vis-metric-pill">Visited <strong>${visited}</strong></span>`);
+  }
+  return metrics.join("");
+}
+
 function renderCurrentVisualizerStep(stepIndex) {
   const steps = visualizerState.currentSteps;
   if (!steps || steps.length === 0) return;
@@ -11030,9 +15959,11 @@ function renderCurrentVisualizerStep(stepIndex) {
   visualizerState.currentStepIndex = idx;
   const step = steps[idx];
 
-  // 1. Update Status Banner
+  // 1. Update Status Banner & Metrics
   if ($("visStepOperation")) $("visStepOperation").textContent = (step.operation || "STEP").toUpperCase();
   if ($("visStepExplanation")) $("visStepExplanation").textContent = step.explanation || step.narrative || "Executing algorithm step.";
+  const metricsEl = $("visMetricsStrip");
+  if (metricsEl) metricsEl.innerHTML = computeStepMetrics(steps, idx, visualizerState.currentAlgorithm);
 
   // 2. Update Timeline Slider & Counter
   const slider = $("visTimelineSlider");
@@ -11043,20 +15974,21 @@ function renderCurrentVisualizerStep(stepIndex) {
     $("visProgressPercent").textContent = `${percent}%`;
   }
 
-  // 3. Highlight Pseudocode Line
+  // 3. Highlight Code Execution Line (handles both lineExecuted and pseudocodeLine)
+  const totalCodeLines = document.querySelectorAll(".vis-pseudo-line").length;
+  const rawLine = Number(step.lineExecuted || step.pseudocodeLine || 1);
+  const clampedLine = Math.max(1, Math.min(rawLine, totalCodeLines || 1));
   document.querySelectorAll(".vis-pseudo-line").forEach(l => l.classList.remove("active-line"));
-  if (step.lineExecuted) {
-    const activeLineEl = $(`visPseudoLine-${step.lineExecuted}`);
-    if (activeLineEl) {
-      activeLineEl.classList.add("active-line");
-      activeLineEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }
+  const activeLineEl = $(`visPseudoLine-${clampedLine}`);
+  if (activeLineEl) {
+    activeLineEl.classList.add("active-line");
+    activeLineEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   // 4. Update Variable Watch Table
   renderWatchTable(step.variables || {});
 
-  // 5. Render Memory Canvas
+  // 5. Render Algorithm-Specific Structure Visualization
   renderMemoryCanvas(step);
 }
 
@@ -11065,7 +15997,7 @@ function renderWatchTable(variables) {
   if (!tbody) return;
   const entries = Object.entries(variables || {});
   if (entries.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: #94a3b8;">No variables in scope</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: #A39A8D;">No variables in scope</td></tr>`;
     return;
   }
   tbody.innerHTML = entries.map(([name, val]) => {
@@ -11073,8 +16005,8 @@ function renderWatchTable(variables) {
     const type = typeof val;
     return `<tr>
       <td><strong>${escapeHtml(name)}</strong></td>
-      <td style="color: #4f46e5; font-family: monospace;">${escapeHtml(formatted)}</td>
-      <td style="color: #64748b;">${escapeHtml(type)}</td>
+      <td style="color: #FF8A50; font-family: monospace;">${escapeHtml(formatted)}</td>
+      <td style="color: #A39A8D;">${escapeHtml(type)}</td>
     </tr>`;
   }).join("");
 }
@@ -11083,8 +16015,172 @@ function renderMemoryCanvas(step) {
   const stage = $("visMemoryStage");
   if (!stage) return;
   stage.innerHTML = "";
+  const algoId = visualizerState.currentAlgorithmId || "";
+  const algoCat = visualizerState.currentAlgorithm?.category || "";
 
-  // 1. Array representation
+  // Special Structure 1: Graph Topology (BFS, DFS, Dijkstra)
+  if (step.graphVisual || ["graph-bfs", "graph-dfs", "dijkstra-shortest-path"].includes(algoId)) {
+    const gv = step.graphVisual || {};
+    const nodes = gv.nodes || ["0", "1", "2", "3", "4", "5"];
+    const coords = [
+      { x: 185, y: 28 }, { x: 95, y: 85 }, { x: 275, y: 85 },
+      { x: 52, y: 148 }, { x: 142, y: 148 }, { x: 275, y: 148 }
+    ];
+    const isDfs = algoId === "graph-dfs";
+    const edges = gv.edges || (isDfs
+      ? [{ f: 0, t: 1 }, { f: 0, t: 2 }, { f: 1, t: 3 }, { f: 1, t: 4 }, { f: 2, t: 5 }]
+      : [{ f: 0, t: 1, w: 4 }, { f: 0, t: 2, w: 1 }, { f: 2, t: 4, w: 5 }, { f: 1, t: 3, w: 1 }, { f: 1, t: 4, w: 2 }, { f: 4, t: 5, w: 3 }]);
+    const visitedArr = Array.isArray(step.array) ? step.array.map(String) : [];
+    const visitedSet = new Set(gv.visited || visitedArr);
+    const activeNode = String(gv.current ?? (step.variables?.currentNode ?? step.variables?.visitedNode ?? visitedArr[visitedArr.length - 1] ?? ""));
+
+    const wrap = document.createElement("div");
+    wrap.className = "vis-struct-wrap";
+    wrap.innerHTML = `
+      <svg viewBox="0 0 365 180" class="vis-svg-diagram" role="img" aria-label="Graph traversal state">
+        ${edges.map(e => {
+          const a = coords[e.f];
+          const b = coords[e.t];
+          if (!a || !b) return "";
+          const lit = visitedSet.has(String(e.f)) && visitedSet.has(String(e.t));
+          return `
+            <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${lit ? "#FF8A50" : "#49433C"}" stroke-width="${lit ? 2.6 : 1.8}" />
+            ${algoId === "dijkstra-shortest-path" && e.w ? `<text x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2 - 4}" fill="#FFB000" font-size="10" text-anchor="middle">${e.w}</text>` : ""}
+          `;
+        }).join("")}
+        ${nodes.slice(0, coords.length).map((label, i) => {
+          const p = coords[i];
+          const idStr = String(label);
+          const isCurr = activeNode === idStr;
+          const isVis = visitedSet.has(idStr);
+          return `
+            <g>
+              <circle cx="${p.x}" cy="${p.y}" r="16" fill="${isCurr ? "#FF6A2A" : isVis ? "#4A3022" : "#24221F"}" stroke="${isCurr ? "#FFB000" : isVis ? "#FF8A50" : "#49433C"}" stroke-width="2" />
+              <text x="${p.x}" y="${p.y + 4}" fill="${isCurr ? "#141311" : "#F4EFE7"}" font-size="12" font-weight="700" text-anchor="middle">${escapeHtml(idStr)}</text>
+            </g>
+          `;
+        }).join("")}
+      </svg>
+      <div class="vis-struct-meta">
+        <span><strong>Traversal Order:</strong> ${visitedArr.length ? escapeHtml(visitedArr.join(" → ")) : "(initializing)"}</span>
+        ${Array.isArray(step.queue) ? `<span><strong>BFS Queue:</strong> [${escapeHtml(step.queue.join(", "))}]</span>` : ""}
+        ${Array.isArray(step.stack) ? `<span><strong>Call Stack:</strong> [${escapeHtml(step.stack.join(", "))}]</span>` : ""}
+        ${gv.distances ? `<span><strong>Distances:</strong> ${Object.entries(gv.distances).map(([k, v]) => `d[${escapeHtml(k)}]=${escapeHtml(String(v))}`).join(" ")}</span>` : ""}
+      </div>
+    `;
+    stage.appendChild(wrap);
+    return;
+  }
+
+  // Special Structure 2: Binary Tree / BST / Priority Queue Min-Heap
+  if (step.treeVisual || ["tree-inorder-traversal", "tree-level-order", "binary-search-tree", "priority-queue"].includes(algoId)) {
+    const isLevel = algoId === "tree-level-order";
+    const tv = step.treeVisual || {};
+    const nodeVals = tv.nodes || (isLevel ? [3, 9, 20, null, null, 15, 7] : [1, 2, 3, 4, 5]);
+    const coords = [
+      { x: 180, y: 26 },
+      { x: 95, y: 80 }, { x: 265, y: 80 },
+      { x: 52, y: 138 }, { x: 138, y: 138 }, { x: 222, y: 138 }, { x: 308, y: 138 }
+    ];
+    const visitedVals = new Set((step.array || []).map(String));
+    const currVal = String(tv.current ?? step.variables?.visited ?? step.variables?.current ?? "");
+    const wrap = document.createElement("div");
+    wrap.className = "vis-struct-wrap";
+    wrap.innerHTML = `
+      <svg viewBox="0 0 360 168" class="vis-svg-diagram" role="img" aria-label="Binary tree visualization">
+        ${nodeVals.map((v, i) => {
+          if (i === 0 || v === null || v === undefined) return "";
+          const parentIdx = Math.floor((i - 1) / 2);
+          if (!coords[i] || !coords[parentIdx]) return "";
+          return `<line x1="${coords[parentIdx].x}" y1="${coords[parentIdx].y}" x2="${coords[i].x}" y2="${coords[i].y}" stroke="#49433C" stroke-width="2" />`;
+        }).join("")}
+        ${nodeVals.map((v, i) => {
+          if (v === null || v === undefined || !coords[i]) return "";
+          const p = coords[i];
+          const isCurr = currVal === String(v);
+          const isVis = visitedVals.has(String(v));
+          return `
+            <g>
+              <circle cx="${p.x}" cy="${p.y}" r="16" fill="${isCurr ? "#FF6A2A" : isVis ? "#4A3022" : "#24221F"}" stroke="${isCurr ? "#FFB000" : isVis ? "#FF8A50" : "#49433C"}" stroke-width="2" />
+              <text x="${p.x}" y="${p.y + 4}" fill="${isCurr ? "#141311" : "#F4EFE7"}" font-size="12" font-weight="700" text-anchor="middle">${escapeHtml(String(v))}</text>
+            </g>
+          `;
+        }).join("")}
+      </svg>
+      <div class="vis-struct-meta">
+        <span><strong>${algoId === "priority-queue" ? "Heap Array" : "Sequence"}:</strong> [${escapeHtml((step.array || []).join(", "))}]</span>
+        ${Array.isArray(step.queue) ? `<span><strong>Level Queue:</strong> [${escapeHtml(step.queue.join(", "))}]</span>` : ""}
+      </div>
+    `;
+    stage.appendChild(wrap);
+    return;
+  }
+
+  // Special Structure 3: Linked List (Nodes + Directional Links + Pointers)
+  if (["linked-list-traversal", "reverse-linked-list"].includes(algoId) && Array.isArray(step.array)) {
+    const ptrs = step.pointers || {};
+    const activeSet = new Set(step.activeIndices || []);
+    const wrap = document.createElement("div");
+    wrap.className = "vis-ll-stage-row";
+    wrap.innerHTML = step.array.map((val, i) => {
+      const labels = Object.entries(ptrs).filter(([, idx]) => idx === i).map(([k]) => k);
+      const isAct = activeSet.has(i) || labels.includes("curr");
+      return `
+        <div class="vis-ll-stage-col">
+          <div class="vis-ll-ptr-tags">${labels.length ? labels.map(l => `<span class="vis-pointer-marker">${escapeHtml(l)}</span>`).join("") : "&nbsp;"}</div>
+          <div class="vis-ll-stage-node ${isAct ? "state-active" : ""}">
+            <span class="vis-ll-val">${escapeHtml(String(val))}</span>
+            <span class="vis-ll-next">next</span>
+          </div>
+          <span class="vis-cell-index">[${i}]</span>
+        </div>
+        <span class="vis-ll-stage-arrow">${i < step.array.length - 1 ? "→" : "→ null"}</span>
+      `;
+    }).join("");
+    stage.appendChild(wrap);
+    return;
+  }
+
+  // Special Structure 4: Recursion Call Stack & Backtracking Branch Path
+  if (step.recursionVisual || ["recursion-factorial", "backtracking-subsets"].includes(algoId)) {
+    const rv = step.recursionVisual || {};
+    const frames = rv.frames || [];
+    const wrap = document.createElement("div");
+    wrap.className = "vis-struct-wrap";
+    wrap.innerHTML = `
+      <div class="vis-recursion-frames">
+        ${frames.map((fr, idx) => `<div class="vis-recursion-frame ${idx === frames.length - 1 ? "is-active" : ""}"><code>${escapeHtml(fr)}</code></div>`).join("")}
+      </div>
+      ${rv.path ? `<div class="vis-struct-meta"><span><strong>Current Path:</strong> [${escapeHtml(rv.path.join(", "))}]</span><span><strong>Subsets Recorded:</strong> ${escapeHtml(String(rv.count ?? 0))}</span></div>` : ""}
+    `;
+    stage.appendChild(wrap);
+    return;
+  }
+
+  // Special Structure 5: Sorting Proportional Vertical Bars
+  if (algoCat === "Sorting" && Array.isArray(step.array)) {
+    const maxVal = Math.max(1, ...step.array.map(v => Math.abs(Number(v)) || 1));
+    const comparing = new Set(step.comparing || []);
+    const swapping = new Set(step.swapping || []);
+    const sorted = new Set(step.sorted || []);
+    const active = new Set(step.activeIndices || []);
+    const wrap = document.createElement("div");
+    wrap.className = "vis-sort-bars-stage";
+    wrap.innerHTML = step.array.map((val, i) => {
+      const hPct = Math.max(18, Math.round((Math.abs(Number(val)) / maxVal) * 100));
+      const cls = swapping.has(i) ? "state-swapping" : comparing.has(i) ? "state-comparing" : sorted.has(i) ? "state-sorted" : active.has(i) ? "state-active" : "";
+      return `
+        <div class="vis-sort-bar-col">
+          <div class="vis-sort-bar ${cls}" style="height: ${hPct}%"><span>${escapeHtml(String(val))}</span></div>
+          <span class="vis-cell-index">[${i}]</span>
+        </div>
+      `;
+    }).join("");
+    stage.appendChild(wrap);
+    return;
+  }
+
+  // 1. Array representation (Searching, Two Pointers, Sliding Window, Prefix Sum, Hashing)
   if (Array.isArray(step.array)) {
     const tray = document.createElement("div");
     tray.className = "vis-array-tray";
@@ -11280,11 +16376,13 @@ function renderMemoryCanvas(step) {
   }
 }
 
-// Playback Methods
+// Playback Methods (respects prefers-reduced-motion)
 function visPlay() {
   if (visualizerState.isPlaying) return;
   visualizerState.isPlaying = true;
   updatePlayButtonUI(true);
+  const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const intervalMs = reduced ? Math.max(visualizerState.playbackSpeed, 1100) : visualizerState.playbackSpeed;
 
   visualizerState.playbackTimer = setInterval(() => {
     if (visualizerState.currentStepIndex >= visualizerState.currentSteps.length - 1) {
@@ -11292,7 +16390,7 @@ function visPlay() {
     } else {
       visNextStep();
     }
-  }, visualizerState.playbackSpeed);
+  }, intervalMs);
 }
 
 function visPause() {
@@ -11632,6 +16730,619 @@ window.deleteHistoryItem = async function(id) {
   }
 };
 
+/* ==========================================================================
+   ALGORITHM LAB VIRTUAL PLAYGROUND EXTENSIONS (Multi-Language Code, 11 Videos, Extra Sims, Integrations)
+   ========================================================================== */
+const VIDEO_TO_ALGO_ID = {
+  "vid-basic-sorting": "bubble-sort",
+  "vid-binary-search": "binary-search",
+  "vid-graph-traversal": "graph-bfs",
+  "vid-hashmap": "two-sum",
+  "vid-linked-lists": "linked-list-traversal",
+  "vid-merge-sort": "merge-sort",
+  "vid-queue": "queue-operations",
+  "vid-quick-sort": "quick-sort",
+  "vid-stack": "stack-operations",
+  "vid-trees-fundamentals": "tree-inorder-traversal",
+  "vid-tree-traversal": "tree-level-order"
+};
+
+const LAB_MULTI_LANG_CODE = {
+  "binary-search": {
+    python: [
+      "def binary_search(nums, target):",
+      "    low, high = 0, len(nums) - 1",
+      "    while low <= high:",
+      "        mid = low + (high - low) // 2",
+      "        if nums[mid] == target:",
+      "            return mid",
+      "        elif nums[mid] < target:",
+      "            low = mid + 1",
+      "        else:",
+      "            high = mid - 1",
+      "    return -1"
+    ],
+    java: [
+      "int binarySearch(int[] nums, int target) {",
+      "    int low = 0, high = nums.length - 1;",
+      "    while (low <= high) {",
+      "        int mid = low + (high - low) / 2;",
+      "        if (nums[mid] == target) return mid;",
+      "        else if (nums[mid] < target) low = mid + 1;",
+      "        else high = mid - 1;",
+      "    }",
+      "    return -1;",
+      "}"
+    ],
+    cpp: [
+      "int binarySearch(vector<int>& nums, int target) {",
+      "    int low = 0, high = (int)nums.size() - 1;",
+      "    while (low <= high) {",
+      "        int mid = low + (high - low) / 2;",
+      "        if (nums[mid] == target) return mid;",
+      "        else if (nums[mid] < target) low = mid + 1;",
+      "        else high = mid - 1;",
+      "    }",
+      "    return -1;",
+      "}"
+    ]
+  },
+  "bubble-sort": {
+    python: [
+      "def bubble_sort(arr):",
+      "    n = len(arr)",
+      "    for i in range(n - 1):",
+      "        for j in range(n - 1 - i):",
+      "            if arr[j] > arr[j + 1]:",
+      "                arr[j], arr[j + 1] = arr[j + 1], arr[j]"
+    ],
+    java: [
+      "void bubbleSort(int[] arr) {",
+      "    for (int i = 0; i < arr.length - 1; i++) {",
+      "        for (int j = 0; j < arr.length - 1 - i; j++) {",
+      "            if (arr[j] > arr[j + 1]) {",
+      "                int tmp = arr[j]; arr[j] = arr[j + 1]; arr[j + 1] = tmp;",
+      "            }",
+      "        }",
+      "    }",
+      "}"
+    ],
+    cpp: [
+      "void bubbleSort(vector<int>& arr) {",
+      "    for (size_t i = 0; i + 1 < arr.size(); i++) {",
+      "        for (size_t j = 0; j + 1 < arr.size() - i; j++) {",
+      "            if (arr[j] > arr[j + 1]) swap(arr[j], arr[j + 1]);",
+      "        }",
+      "    }",
+      "}"
+    ]
+  },
+  "quick-sort": {
+    python: [
+      "def quick_sort(arr, low, high):",
+      "    if low < high:",
+      "        pi = partition(arr, low, high)",
+      "        quick_sort(arr, low, pi - 1)",
+      "        quick_sort(arr, pi + 1, high)"
+    ],
+    java: [
+      "void quickSort(int[] arr, int low, int high) {",
+      "    if (low < high) {",
+      "        int pi = partition(arr, low, high);",
+      "        quickSort(arr, low, pi - 1);",
+      "        quickSort(arr, pi + 1, high);",
+      "    }",
+      "}"
+    ],
+    cpp: [
+      "void quickSort(vector<int>& arr, int low, int high) {",
+      "    if (low < high) {",
+      "        int pi = partition(arr, low, high);",
+      "        quickSort(arr, low, pi - 1);",
+      "        quickSort(arr, pi + 1, high);",
+      "    }",
+      "}"
+    ]
+  },
+  "graph-bfs": {
+    python: [
+      "def bfs(graph, start):",
+      "    visited, queue = {start}, deque([start])",
+      "    while queue:",
+      "        node = queue.popleft()",
+      "        for nxt in graph[node]:",
+      "            if nxt not in visited:",
+      "                visited.add(nxt); queue.append(nxt)"
+    ],
+    java: [
+      "void bfs(Map<Integer, List<Integer>> g, int start) {",
+      "    Set<Integer> vis = new HashSet<>(List.of(start));",
+      "    Queue<Integer> q = new ArrayDeque<>(List.of(start));",
+      "    while (!q.isEmpty()) {",
+      "        int node = q.poll();",
+      "        for (int nxt : g.get(node))",
+      "            if (vis.add(nxt)) q.offer(nxt);",
+      "    }",
+      "}"
+    ],
+    cpp: [
+      "void bfs(vector<vector<int>>& g, int start) {",
+      "    unordered_set<int> vis{start}; queue<int> q({start});",
+      "    while (!q.empty()) {",
+      "        int node = q.front(); q.pop();",
+      "        for (int nxt : g[node])",
+      "            if (vis.insert(nxt).second) q.push(nxt);",
+      "    }",
+      "}"
+    ]
+  }
+};
+
+const EXTENDED_LAB_ALGORITHMS = [
+  {
+    id: "priority-queue",
+    name: "Priority Queue (Min-Heap)",
+    title: "Priority Queue (Min-Heap)",
+    category: "Queues",
+    difficulty: "Medium",
+    timeComplexity: "O(log N)",
+    spaceComplexity: "O(N)",
+    description: "Maintains elements in a binary min-heap so minimum extraction and insertion stay O(log N).",
+    pseudocode: [
+      "heap = []",
+      "for val in nums: push & siftUp(heap, val)",
+      "root = heap[0] // minimum priority",
+      "popMin(heap) & siftDown(0)"
+    ],
+    defaultInput: { nodes: [5, 12, 8, 20] },
+    localGenerator(input = {}) {
+      const nums = Array.isArray(input.nodes) && input.nodes.length ? [...input.nodes] : (Array.isArray(input.arr) ? [...input.arr] : [18, 5, 12, 3, 9]);
+      const heap = [];
+      const steps = [];
+      nums.forEach((v, i) => {
+        heap.push(Number(v));
+        heap.sort((a, b) => a - b);
+        steps.push({
+          stepIndex: steps.length,
+          operation: "heap_push",
+          pseudocodeLine: 2,
+          explanation: `Push ${v} into Min-Heap and sift up to maintain parent <= child invariant. Current root = ${heap[0]}.`,
+          array: [...heap],
+          treeVisual: { nodes: [...heap], current: heap[0] },
+          variables: { inserted: v, heapRoot: heap[0], size: heap.length }
+        });
+      });
+      const popped = heap.shift();
+      steps.push({
+        stepIndex: steps.length,
+        operation: "heap_pop",
+        pseudocodeLine: 4,
+        explanation: `Extracted minimum root ${popped}; restored min-heap property on remaining [${heap.join(", ")}].`,
+        array: [...heap],
+        treeVisual: { nodes: [...heap], current: heap[0] },
+        variables: { poppedMin: popped, nextRoot: heap[0] ?? "empty", size: heap.length }
+      });
+      return { steps };
+    }
+  },
+  {
+    id: "binary-search-tree",
+    name: "Binary Search Tree (Search & Insert)",
+    title: "Binary Search Tree",
+    category: "Trees",
+    difficulty: "Medium",
+    timeComplexity: "O(H)",
+    spaceComplexity: "O(H)",
+    description: "Explores left subtree when target < node and right subtree when target > node.",
+    pseudocode: [
+      "curr = root",
+      "while curr:",
+      "  if target == curr.val: return curr",
+      "  curr = target < curr.val ? curr.left : curr.right"
+    ],
+    defaultInput: { target: 7 },
+    localGenerator(input = {}) {
+      const bstNodes = [8, 4, 12, 2, 7, 10, 14];
+      const tgt = input.target !== undefined ? Number(input.target) : 7;
+      const path = [8, tgt < 8 ? 4 : 12];
+      if (tgt < 8) path.push(tgt < 4 ? 2 : 7);
+      else if (tgt > 8) path.push(tgt < 12 ? 10 : 14);
+      const visited = [];
+      const steps = path.map((val, i) => {
+        visited.push(val);
+        const found = val === tgt;
+        return {
+          stepIndex: i,
+          operation: found ? "complete" : "node_visit",
+          pseudocodeLine: found ? 3 : 4,
+          explanation: found
+            ? `Found target ${tgt} at BST node ${val}!`
+            : `${tgt} ${tgt < val ? "<" : ">"} ${val}: branch ${tgt < val ? "left" : "right"}.`,
+          array: [...visited],
+          treeVisual: { nodes: bstNodes, current: val },
+          variables: { curr: val, target: tgt, branch: found ? "match" : tgt < val ? "left" : "right" }
+        };
+      });
+      return { steps };
+    }
+  },
+  {
+    id: "dijkstra-shortest-path",
+    name: "Dijkstra Shortest Path",
+    title: "Dijkstra Shortest Path",
+    category: "Graphs",
+    difficulty: "Medium",
+    timeComplexity: "O((V + E) log V)",
+    spaceComplexity: "O(V + E)",
+    description: "Finds minimum weighted path lengths from source node 0 using greedy edge relaxation.",
+    pseudocode: [
+      "dist = {0: 0, ...: inf}; pq = [(0, 0)]",
+      "while pq:",
+      "  d, u = heappop(pq)",
+      "  for v, w in adj[u]: relax dist[v]"
+    ],
+    defaultInput: { startNode: 0 },
+    localGenerator() {
+      const seq = [
+        { u: "0", vis: ["0"], dist: { 0: 0, 1: 4, 2: 1, 3: "∞", 4: "∞" }, exp: "Settle source 0 (dist=0); relax edges 0→1 (4) and 0→2 (1)." },
+        { u: "2", vis: ["0", "2"], dist: { 0: 0, 1: 4, 2: 1, 3: "∞", 4: 6 }, exp: "Pop smallest unsettled node 2 (dist=1); relax edge 2→4 (dist=6)." },
+        { u: "1", vis: ["0", "2", "1"], dist: { 0: 0, 1: 4, 2: 1, 3: 5, 4: 6 }, exp: "Pop node 1 (dist=4); relax edge 1→3 (dist=5)." },
+        { u: "3", vis: ["0", "2", "1", "3"], dist: { 0: 0, 1: 4, 2: 1, 3: 5, 4: 6 }, exp: "Settle node 3 (dist=5). Check outgoing neighbors." },
+        { u: "4", vis: ["0", "2", "1", "3", "4"], dist: { 0: 0, 1: 4, 2: 1, 3: 5, 4: 6 }, exp: "Shortest path tree settled! dist=[0, 4, 1, 5, 6]." }
+      ];
+      return {
+        steps: seq.map((s, idx) => ({
+          stepIndex: idx,
+          operation: idx === seq.length - 1 ? "complete" : "node_visit",
+          pseudocodeLine: idx === 0 ? 1 : 4,
+          explanation: s.exp,
+          array: s.vis,
+          graphVisual: { nodes: ["0", "1", "2", "3", "4"], current: s.u, visited: s.vis, distances: s.dist },
+          variables: { current: s.u, settled: s.vis.length, ...s.dist }
+        }))
+      };
+    }
+  },
+  {
+    id: "recursion-factorial",
+    name: "Recursion & Call Stack",
+    title: "Recursion & Call Stack",
+    category: "Recursion",
+    difficulty: "Easy",
+    timeComplexity: "O(N)",
+    spaceComplexity: "O(N)",
+    description: "Visualizes recursive function call frames winding down to base case n <= 1 and unwinding returns.",
+    pseudocode: [
+      "def fact(n):",
+      "  if n <= 1: return 1",
+      "  return n * fact(n - 1)"
+    ],
+    defaultInput: { n: 4 },
+    localGenerator(input = {}) {
+      const n = Math.max(2, Math.min(6, Number(input.target || input.n || 4)));
+      const steps = [];
+      const frames = [];
+      for (let k = n; k >= 1; k--) {
+        frames.push(`fact(${k})`);
+        steps.push({
+          stepIndex: steps.length,
+          operation: k === 1 ? "base_case" : "push_frame",
+          pseudocodeLine: k === 1 ? 2 : 3,
+          explanation: k === 1 ? "Reached base case fact(1) -> return 1." : `Push call frame fact(${k}), waiting on fact(${k - 1}).`,
+          recursionVisual: { frames: [...frames] },
+          variables: { n: k, stackDepth: frames.length, returning: k === 1 ? 1 : "pending" }
+        });
+      }
+      let prod = 1;
+      for (let k = 2; k <= n; k++) {
+        prod *= k;
+        frames.pop();
+        steps.push({
+          stepIndex: steps.length,
+          operation: k === n ? "complete" : "unwind_return",
+          pseudocodeLine: 3,
+          explanation: `Unwind frame fact(${k}): compute ${k} * ${prod / k} = ${prod}.`,
+          recursionVisual: { frames: [...frames] },
+          variables: { n: k, returnValue: prod, stackDepth: frames.length }
+        });
+      }
+      return { steps };
+    }
+  },
+  {
+    id: "backtracking-subsets",
+    name: "Backtracking (Subsets)",
+    title: "Backtracking (Subsets)",
+    category: "Recursion",
+    difficulty: "Medium",
+    timeComplexity: "O(N · 2^N)",
+    spaceComplexity: "O(N)",
+    description: "Explore Choose → Explore → Undo decision paths recursively across subsets.",
+    pseudocode: [
+      "def dfs(i, path):",
+      "  ans.append(list(path))",
+      "  for j in range(i, len(nums)):",
+      "    path.append(nums[j]); dfs(j + 1, path); path.pop()"
+    ],
+    defaultInput: { arr: [1, 2] },
+    localGenerator() {
+      const snapshots = [
+        { frames: ["dfs(0, [])"], path: [], count: 1, exp: "Record empty subset [].", line: 2, op: "record" },
+        { frames: ["dfs(0, [])", "dfs(1, [1])"], path: [1], count: 2, exp: "Choose 1 -> path [1]; record [1].", line: 4, op: "choose" },
+        { frames: ["dfs(0, [])", "dfs(1, [1])", "dfs(2, [1,2])"], path: [1, 2], count: 3, exp: "Choose 2 -> path [1, 2]; record [1, 2].", line: 4, op: "choose" },
+        { frames: ["dfs(0, [])"], path: [], count: 3, exp: "Backtrack & pop 2 then 1 back to root [].", line: 4, op: "backtrack" },
+        { frames: ["dfs(0, [])", "dfs(2, [2])"], path: [2], count: 4, exp: "Choose 2 from root -> record [2]. All 4 subsets explored.", line: 4, op: "complete" }
+      ];
+      return {
+        steps: snapshots.map((s, idx) => ({
+          stepIndex: idx,
+          operation: s.op,
+          pseudocodeLine: s.line,
+          explanation: s.exp,
+          recursionVisual: { frames: s.frames, path: s.path, count: s.count },
+          variables: { depth: s.frames.length, path: `[${s.path.join(",")}]`, subsetsCount: s.count }
+        }))
+      };
+    }
+  }
+];
+
+function recordVisitedLabAlgo(algo) {
+  if (!algo?.id) return;
+  try {
+    const raw = localStorage.getItem("dsaverse_vis_recent_v1");
+    const prev = raw ? JSON.parse(raw) : [];
+    const next = [
+      { id: algo.id, name: algo.name, category: algo.category, timeComplexity: algo.timeComplexity, at: Date.now() },
+      ...(Array.isArray(prev) ? prev.filter(x => x.id !== algo.id) : [])
+    ].slice(0, 6);
+    localStorage.setItem("dsaverse_vis_recent_v1", JSON.stringify(next));
+    renderRecentlyExploredSection();
+  } catch {}
+}
+
+function renderRecentlyExploredSection() {
+  const sec = $("visRecentlyExploredSection");
+  const grid = $("visRecentlyExploredGrid");
+  if (!sec || !grid) return;
+  let items = [];
+  try {
+    const raw = localStorage.getItem("dsaverse_vis_recent_v1");
+    items = raw ? JSON.parse(raw) : [];
+  } catch {}
+  if (!Array.isArray(items) || items.length === 0) {
+    sec.hidden = true;
+    grid.innerHTML = "";
+    return;
+  }
+  sec.hidden = false;
+  grid.innerHTML = items.map(item => `
+    <button type="button" class="vis-recent-chip" data-recent-algo="${escapeHtml(item.id)}">
+      <strong>${escapeHtml(item.name)}</strong>
+      <span>${escapeHtml(item.category)} &middot; ${escapeHtml(item.timeComplexity || "O(N)")}</span>
+    </button>
+  `).join("");
+  grid.querySelectorAll(".vis-recent-chip").forEach(btn => {
+    btn.addEventListener("click", () => startVisualizingAlgo(btn.dataset.recentAlgo));
+  });
+}
+
+function playVirtualVideo(videoId) {
+  const entry = Object.values(APPROVED_LAB_VIDEOS).find(v => v.id === videoId);
+  if (!entry) return;
+  const drawer = $("visVirtualVideoDrawer");
+  const mountEl = $("visVirtualVideoMount");
+  const titleEl = $("visVirtualPlayerTitle");
+  const topicEl = $("visVirtualPlayerTopic");
+  const launchBtn = $("visVirtualPlayerLaunchSimBtn");
+  const matchedAlgoId = VIDEO_TO_ALGO_ID[entry.id] || null;
+
+  if (titleEl) titleEl.textContent = entry.title;
+  if (topicEl) topicEl.textContent = `${entry.brandLabel || "DSAverse"} · ${entry.brandSublabel || "Visual Learning"}${entry.durationSeconds ? " · " + formatVideoDurationLabel(entry.durationSeconds) : ""}`;
+  if (launchBtn) {
+    if (matchedAlgoId) {
+      launchBtn.hidden = false;
+      launchBtn.onclick = () => {
+        pauseAllLearningVideos();
+        if (drawer) drawer.hidden = true;
+        startVisualizingAlgo(matchedAlgoId);
+      };
+    } else {
+      launchBtn.hidden = true;
+    }
+  }
+  if (drawer) drawer.hidden = false;
+  if (mountEl) {
+    pauseAllLearningVideos();
+    mountEl.innerHTML = `
+      <div class="dsaverse-video-frame">
+        <video class="dsaverse-video-player" controls preload="metadata" playsinline controlsList="nodownload">
+          <source src="${escapeHtml(entry.url)}" type="video/mp4">
+          Your browser does not support HTML5 video playback.
+        </video>
+      </div>
+    `;
+    const vid = mountEl.querySelector("video");
+    if (vid) vid.play().catch(() => {});
+  }
+  drawer?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+window.playVirtualVideo = playVirtualVideo;
+
+function renderVirtualVideoCatalog() {
+  const grid = $("visVirtualVideoGrid");
+  if (!grid || typeof APPROVED_LAB_VIDEOS === "undefined") return;
+  const list = Object.values(APPROVED_LAB_VIDEOS);
+  grid.innerHTML = list.map(v => {
+    const linkedAlgo = VIDEO_TO_ALGO_ID[v.id] || "";
+    const dur = formatVideoDurationLabel(v.durationSeconds);
+    return `
+      <div class="vis-virtual-video-card" data-video-id="${escapeHtml(v.id)}">
+        <div class="vis-virtual-thumb-wrap">
+          <video class="vis-virtual-thumb-video" src="${escapeHtml(v.url)}#t=1.2" muted preload="metadata" playsinline aria-hidden="true"></video>
+          ${dur ? `<span class="vis-virtual-duration">${escapeHtml(dur)}</span>` : ""}
+        </div>
+        <div class="vis-virtual-card-body">
+          <h4 class="vis-virtual-title">${escapeHtml(v.title)}</h4>
+          <p class="vis-virtual-meta">${escapeHtml(v.brandLabel || "DSAverse")} &middot; MP4 Explanation</p>
+          <div class="vis-virtual-actions">
+            <button type="button" class="btn btn-primary btn-sm vis-play-vid-btn" data-video-id="${escapeHtml(v.id)}">Play Video</button>
+            ${linkedAlgo ? `<button type="button" class="btn btn-light btn-sm vis-open-lab-vid-btn" data-algo-id="${escapeHtml(linkedAlgo)}">Open Lab</button>` : ""}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  grid.querySelectorAll(".vis-play-vid-btn").forEach(btn => {
+    btn.addEventListener("click", () => playVirtualVideo(btn.dataset.videoId));
+  });
+  grid.querySelectorAll(".vis-open-lab-vid-btn").forEach(btn => {
+    btn.addEventListener("click", () => startVisualizingAlgo(btn.dataset.algoId));
+  });
+}
+
+function bindAlgorithmLabVirtualFeatures() {
+  const featBtn = $("visFeaturedExploreBtn");
+  if (featBtn && !featBtn.dataset.boundLab) {
+    featBtn.dataset.boundLab = "true";
+    featBtn.addEventListener("click", () => startVisualizingAlgo("binary-search"));
+  }
+  const backLibBtn = $("visBackToLibraryBtn");
+  if (backLibBtn && !backLibBtn.dataset.boundLab) {
+    backLibBtn.dataset.boundLab = "true";
+    backLibBtn.addEventListener("click", () => switchVisualizerTab("explore"));
+  }
+  const closeVidBtn = $("visVirtualPlayerCloseBtn");
+  if (closeVidBtn && !closeVidBtn.dataset.boundLab) {
+    closeVidBtn.dataset.boundLab = "true";
+    closeVidBtn.addEventListener("click", () => {
+      pauseAllLearningVideos();
+      const d = $("visVirtualVideoDrawer");
+      if (d) d.hidden = true;
+    });
+  }
+
+  // Size slider + Random Array generator
+  const sizeInput = $("visArraySizeInput");
+  const sizeVal = $("visArraySizeVal");
+  if (sizeInput && !sizeInput.dataset.boundLab) {
+    sizeInput.dataset.boundLab = "true";
+    sizeInput.addEventListener("input", () => {
+      if (sizeVal) sizeVal.textContent = sizeInput.value;
+    });
+  }
+  const randBtn = $("visRandomArrayBtn");
+  if (randBtn && !randBtn.dataset.boundLab) {
+    randBtn.dataset.boundLab = "true";
+    randBtn.addEventListener("click", () => {
+      const sz = Math.max(5, Math.min(12, Number($("visArraySizeInput")?.value) || 7));
+      const nums = Array.from({ length: sz }, () => Math.floor(Math.random() * 45) + 3);
+      if (visualizerState.currentAlgorithm?.category === "Searching" || visualizerState.currentAlgorithmId === "two-pointers") {
+        nums.sort((a, b) => a - b);
+      }
+      if ($("visCustomInput")) $("visCustomInput").value = JSON.stringify(nums);
+      if ($("visTargetInput")) $("visTargetInput").value = String(nums[Math.floor(sz / 2)]);
+      loadAlgorithmIntoCanvas(visualizerState.currentAlgorithmId, JSON.stringify({ array: nums, arr: nums, target: nums[Math.floor(sz / 2)] }));
+    });
+  }
+
+  // Direct Stack / Queue / PQ / Linked List Operations
+  const dsPush = $("visDsPushBtn");
+  const dsPop = $("visDsPopBtn");
+  const dsPeek = $("visDsPeekBtn");
+  if (dsPush && !dsPush.dataset.boundLab) {
+    dsPush.dataset.boundLab = "true";
+    dsPush.addEventListener("click", () => {
+      const val = Number($("visDsValInput")?.value) || Math.floor(Math.random() * 50) + 10;
+      const items = Array.isArray(visualizerState.dsItems) ? [...visualizerState.dsItems] : [10, 20, 30];
+      items.push(val);
+      visualizerState.dsItems = items;
+      loadAlgorithmIntoCanvas(visualizerState.currentAlgorithmId, { nodes: items, operations: ["push:" + val] });
+    });
+  }
+  if (dsPop && !dsPop.dataset.boundLab) {
+    dsPop.dataset.boundLab = "true";
+    dsPop.addEventListener("click", () => {
+      const items = Array.isArray(visualizerState.dsItems) ? [...visualizerState.dsItems] : [10, 20, 30];
+      if (items.length > 1) {
+        if (visualizerState.currentAlgorithmId === "queue-operations" || visualizerState.currentAlgorithmId === "priority-queue") items.shift();
+        else items.pop();
+      }
+      visualizerState.dsItems = items;
+      loadAlgorithmIntoCanvas(visualizerState.currentAlgorithmId, { nodes: items });
+    });
+  }
+  if (dsPeek && !dsPeek.dataset.boundLab) {
+    dsPeek.dataset.boundLab = "true";
+    dsPeek.addEventListener("click", () => {
+      const val = Number($("visDsValInput")?.value) || 20;
+      const items = Array.isArray(visualizerState.dsItems) ? [...visualizerState.dsItems] : [10, 20, 30];
+      loadAlgorithmIntoCanvas(visualizerState.currentAlgorithmId, { nodes: items, target: val });
+    });
+  }
+
+  // Code Language Switcher (Python / Java / C++)
+  document.querySelectorAll(".vis-code-lang-btn").forEach(btn => {
+    if (!btn.dataset.boundLab) {
+      btn.dataset.boundLab = "true";
+      btn.addEventListener("click", () => {
+        const lang = btn.dataset.visLang || "python";
+        visualizerState.codeLang = lang;
+        document.querySelectorAll(".vis-code-lang-btn").forEach(b => b.classList.toggle("active", b === btn));
+        renderLabCodeForCurrentAlgo(visualizerState.currentAlgorithm);
+        renderCurrentVisualizerStep(visualizerState.currentStepIndex);
+      });
+    }
+  });
+
+  // Module Integrations (AI Mentor, Learning Coach, DSA Library, Practice)
+  const askMentor = $("visAskMentorBtn");
+  if (askMentor && !askMentor.dataset.boundLab) {
+    askMentor.dataset.boundLab = "true";
+    askMentor.addEventListener("click", () => {
+      const algo = visualizerState.currentAlgorithm || {};
+      const lines = Array.from(document.querySelectorAll("#visPseudocodeBox .vis-pseudo-line span:last-child")).map(el => el.textContent).join("\n");
+      openAiCodeMentorWorkspace({
+        isStandalone: true,
+        skipHome: true,
+        title: algo.name || "Algorithm Study",
+        problemDescription: algo.description || "",
+        language: visualizerState.codeLang === "python" ? "python3" : (visualizerState.codeLang || "python3"),
+        code: lines
+      });
+    });
+  }
+  const openCoach = $("visOpenCoachBtn");
+  if (openCoach && !openCoach.dataset.boundLab) {
+    openCoach.dataset.boundLab = "true";
+    openCoach.addEventListener("click", () => {
+      navigatePage("coach");
+    });
+  }
+  const saveNote = $("visSaveNoteBtn");
+  if (saveNote && !saveNote.dataset.boundLab) {
+    saveNote.dataset.boundLab = "true";
+    saveNote.addEventListener("click", () => {
+      const algo = visualizerState.currentAlgorithm || {};
+      navigatePage("library");
+      setTimeout(() => {
+        if ($("libSubmitBtn")) $("libSubmitBtn").click();
+        if ($("libTitleInput")) $("libTitleInput").value = `${algo.name || "Algorithm"} Study Note`;
+        if ($("libBodyInput")) $("libBodyInput").value = `${algo.description || ""}\n\nTime Complexity: ${algo.timeComplexity || ""}\nSpace Complexity: ${algo.spaceComplexity || ""}`;
+      }, 150);
+    });
+  }
+  const practiceBtn = $("visPracticeArenaBtn");
+  if (practiceBtn && !practiceBtn.dataset.boundLab) {
+    practiceBtn.dataset.boundLab = "true";
+    practiceBtn.addEventListener("click", () => {
+      navigatePage("coach");
+      setTimeout(() => switchCoachSubTab?.("practice"), 150);
+    });
+  }
+}
+
 
 /* ==========================================================================
    MODULE 9: COMMUNITY DSA LIBRARY CLIENT CONTROLLER
@@ -11709,15 +17420,17 @@ function initLibraryPage() {
   // 1. Subnavigation Tabs
   document.querySelectorAll(".lib-subnav-btn").forEach(btn => {
     btn.addEventListener("click", () => {
-      const panel = btn.dataset.panel || "browse";
+      const panel = btn.dataset.libTab || btn.dataset.panel || "browse";
       switchLibraryPanel(panel);
     });
   });
 
   // Check admin visibility for moderation tab
-  const modNav = document.querySelector('.lib-subnav-btn[data-panel="moderation"]');
+  const modNav = document.querySelector('.lib-subnav-btn[data-lib-tab="moderation"], .lib-subnav-btn[data-panel="moderation"]');
   if (modNav) {
-    modNav.style.display = (typeof isAdmin !== "undefined" && isAdmin) ? "flex" : "none";
+    const showMod = typeof isAdmin !== "undefined" && isAdmin;
+    modNav.hidden = !showMod;
+    modNav.style.display = showMod ? "flex" : "none";
   }
 
   // 2. Search & Filters
@@ -11753,8 +17466,12 @@ function initLibraryPage() {
 
   const topicFilter = $("libTopicFilter");
   if (topicFilter) {
-    topicFilter.addEventListener("change", (e) => {
-      libraryState.topic = e.target.value;
+    topicFilter.addEventListener("click", (e) => {
+      const pill = e.target?.closest?.(".lib-topic-pill");
+      if (!pill) return;
+      topicFilter.querySelectorAll(".lib-topic-pill").forEach(b => b.classList.toggle("active", b === pill));
+      const chosen = pill.dataset.topic || "ALL";
+      libraryState.topic = chosen === "ALL" ? "" : chosen;
       libraryState.page = 1;
       fetchBrowseResources();
     });
@@ -11791,9 +17508,11 @@ function initLibraryPage() {
   if (resetBtn) {
     resetBtn.addEventListener("click", () => {
       if (searchInput) searchInput.value = "";
-      if (topicFilter) topicFilter.value = "";
-      if (diffFilter) diffFilter.value = "";
-      if (typeFilter) typeFilter.value = "";
+      if (topicFilter) {
+        topicFilter.querySelectorAll(".lib-topic-pill").forEach(b => b.classList.toggle("active", b.dataset.topic === "ALL"));
+      }
+      if (diffFilter) diffFilter.value = "ALL";
+      if (typeFilter) typeFilter.value = "ALL";
       if (sortSelect) sortSelect.value = "newest";
       libraryState.searchQuery = "";
       libraryState.topic = "";
@@ -12060,7 +17779,9 @@ function switchLibraryPanel(panel) {
   libraryState.activePanel = panel;
 
   document.querySelectorAll(".lib-subnav-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.panel === panel);
+    const isMatch = (btn.dataset.libTab || btn.dataset.panel) === panel;
+    btn.classList.toggle("active", isMatch);
+    btn.setAttribute("aria-selected", String(isMatch));
   });
 
   const panels = {
@@ -12073,7 +17794,11 @@ function switchLibraryPanel(panel) {
   };
 
   Object.entries(panels).forEach(([pKey, pEl]) => {
-    if (pEl) pEl.style.display = (pKey === panel) ? "block" : "none";
+    if (!pEl) return;
+    const isActive = pKey === panel;
+    pEl.hidden = !isActive;
+    pEl.classList.toggle("active", isActive);
+    pEl.style.display = isActive ? "block" : "none";
   });
 
   loadActiveLibraryPanel();
@@ -14101,6 +19826,472 @@ window.quickMatchRace = quickMatchRace;
 window.openCreateRaceModal = openCreateRaceModal;
 window.joinRaceRoom = joinRaceRoom;
 window.selectRaceProblem = selectRaceProblem;
+
+/* ==========================================================================
+   HOME DASHBOARD: INTERACTIVE 3D BINARY SEARCH ENGINE (Three.js v0.170)
+   ========================================================================== */
+const overviewHero3DState = {
+  initializing: false,
+  initialized: false,
+  running: false,
+  rafId: null,
+  currentStep: 0,
+  applyStep: null,
+  resetView: null,
+  renderer: null,
+  resizeObserver: null
+};
+
+function pauseOverviewHero3D() {
+  overviewHero3DState.running = false;
+  if (overviewHero3DState.rafId !== null && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(overviewHero3DState.rafId);
+    overviewHero3DState.rafId = null;
+  }
+}
+
+async function initOverviewHero3D() {
+  if (typeof WebGLRenderingContext === "undefined") return;
+  const shell = $("overviewHero3DShell");
+  const canvas = $("overviewThreeCanvas");
+  const readoutEl = $("overview3DStepReadout");
+  if (!shell || !canvas) return;
+
+  if (overviewHero3DState.initialized) {
+    if (typeof overviewHero3DState.resizeRenderer === "function") {
+      overviewHero3DState.resizeRenderer();
+    }
+    if (!overviewHero3DState.running) {
+      overviewHero3DState.running = true;
+      if (typeof overviewHero3DState.tick === "function" && overviewHero3DState.rafId === null) {
+        overviewHero3DState.tick();
+      }
+    }
+    return;
+  }
+  if (overviewHero3DState.initializing) return;
+  overviewHero3DState.initializing = true;
+
+  const start2DFallbackBoard = () => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const vals = [2, 5, 8, 11, 14, 18, 23, 31];
+    const steps = [
+      { low: 0, high: 7, mid: 3, found: false, text: "Step 1/3: low=0, high=7, mid=3 → arr[3]=11 < 23" },
+      { low: 4, high: 7, mid: 5, found: false, text: "Step 2/3: low=4, high=7, mid=5 → arr[5]=18 < 23" },
+      { low: 6, high: 7, mid: 6, found: true, text: "Step 3/3: mid=6 → arr[6]==23 (TARGET FOUND)" }
+    ];
+    const draw = stepIdx => {
+      const w = Math.max(300, shell.clientWidth || 540);
+      const h = Math.max(240, shell.clientHeight || 276);
+      canvas.width = w;
+      canvas.height = h;
+      const st = steps[stepIdx % steps.length];
+      overviewHero3DState.currentStep = stepIdx % steps.length;
+      if (readoutEl) readoutEl.textContent = st.text;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.54);
+      ctx.transform(1, 0.14, -0.32, 0.88, 0, 0);
+      ctx.fillStyle = "#1E1B18";
+      ctx.strokeStyle = "#FF6A2A";
+      ctx.lineWidth = 3;
+      ctx.fillRect(-195, -78, 390, 156);
+      ctx.strokeRect(-195, -78, 390, 156);
+
+      vals.forEach((v, i) => {
+        const x = -178 + i * 45;
+        const isMid = i === st.mid;
+        const inRange = i >= st.low && i <= st.high;
+        const y = isMid ? -66 : -54;
+        ctx.fillStyle = isMid ? "#FF6A2A" : (inRange ? "#2E2A24" : "#171513");
+        ctx.strokeStyle = isMid ? "#FFD584" : "#554E45";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(x, y, 38, 36);
+        ctx.strokeRect(x, y, 38, 36);
+        ctx.fillStyle = "#F7F3EC";
+        ctx.font = "700 13px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(String(v), x + 19, y + 23);
+      });
+
+      ctx.fillStyle = "#141311";
+      ctx.strokeStyle = "#3E3932";
+      ctx.fillRect(-175, 4, 195, 58);
+      ctx.strokeRect(-175, 4, 195, 58);
+      ctx.fillStyle = "#FFB000";
+      ctx.font = "600 10px monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("int mid = low + (high - low) / 2;", -165, 28);
+      ctx.fillStyle = "#FF7B3D";
+      ctx.fillText("if (arr[mid] == target) return mid;", -165, 46);
+
+      const nodes = [[95, 8], [62, 34], [128, 34], [46, 56], [78, 56], [112, 56], [144, 56]];
+      const edges = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6]];
+      edges.forEach(([a, b]) => {
+        ctx.beginPath();
+        ctx.moveTo(nodes[a][0], nodes[a][1]);
+        ctx.lineTo(nodes[b][0], nodes[b][1]);
+        ctx.strokeStyle = "#FFB000";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+      nodes.forEach(([nx, ny], idx) => {
+        ctx.beginPath();
+        ctx.arc(nx, ny, 7, 0, Math.PI * 2);
+        ctx.fillStyle = idx === 0 || idx === 2 ? "#FFB000" : "#35322D";
+        ctx.fill();
+      });
+      ctx.restore();
+    };
+    draw(0);
+    $("btnOverviewStep3D")?.addEventListener("click", e => {
+      e.stopPropagation();
+      draw((overviewHero3DState.currentStep + 1) % steps.length);
+    });
+    $("btnOverviewReset3D")?.addEventListener("click", e => {
+      e.stopPropagation();
+      draw(0);
+    });
+    overviewHero3DState.initialized = true;
+    overviewHero3DState.running = true;
+  };
+
+  try {
+    const THREE = await import("/vendor/three.module.min.js");
+    if (!THREE || typeof THREE.WebGLRenderer !== "function") {
+      start2DFallbackBoard();
+      return;
+    }
+
+    const width = Math.max(300, shell.clientWidth || 540);
+    const height = Math.max(240, shell.clientHeight || 280);
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+    camera.position.set(0, 4.35, 8.65);
+    camera.lookAt(0, 0.15, 0);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height, false);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.24;
+    overviewHero3DState.renderer = renderer;
+
+    const ambientLight = new THREE.AmbientLight(0xFFF2E2, 0.78);
+    scene.add(ambientLight);
+    const keyLight = new THREE.DirectionalLight(0xFFE5C4, 1.45);
+    keyLight.position.set(5, 9, 6);
+    scene.add(keyLight);
+    const emberPointLight = new THREE.PointLight(0xFF6A2A, 2.7, 16);
+    emberPointLight.position.set(0, 2.2, 1.4);
+    scene.add(emberPointLight);
+    const rimLight = new THREE.DirectionalLight(0xFFB000, 0.85);
+    rimLight.position.set(-6, 4, -5);
+    scene.add(rimLight);
+
+    const boardRoot = new THREE.Group();
+    const DEFAULT_ROT = { x: 0.16, y: -0.34, z: 0.10 };
+    boardRoot.rotation.set(DEFAULT_ROT.x, DEFAULT_ROT.y, DEFAULT_ROT.z);
+    scene.add(boardRoot);
+
+    const rimMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(7.36, 0.14, 4.36),
+      new THREE.MeshStandardMaterial({ color: 0xFF6A2A, emissive: 0xFF5510, emissiveIntensity: 0.72, roughness: 0.35, metalness: 0.2 })
+    );
+    rimMesh.position.y = -0.14;
+    boardRoot.add(rimMesh);
+
+    const slabMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(7.2, 0.22, 4.2),
+      new THREE.MeshStandardMaterial({ color: 0x22201D, roughness: 0.55, metalness: 0.25 })
+    );
+    boardRoot.add(slabMesh);
+
+    function makeCubeTopTexture(valueStr, idxStr, stateKind) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      if (stateKind === "found") ctx.fillStyle = "#E56318";
+      else if (stateKind === "mid") ctx.fillStyle = "#FF6A2A";
+      else if (stateKind === "dim") ctx.fillStyle = "#171513";
+      else ctx.fillStyle = "#2D2A25";
+      ctx.fillRect(0, 0, 256, 256);
+
+      ctx.strokeStyle = (stateKind === "mid" || stateKind === "found") ? "#FFD584" : (stateKind === "dim" ? "#2E2A25" : "#554E45");
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, 246, 246);
+
+      ctx.fillStyle = (stateKind === "mid" || stateKind === "found") ? "#FFF3D6" : (stateKind === "dim" ? "#575149" : "#A39A8D");
+      ctx.font = "700 30px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`[${idxStr}]`, 128, 60);
+
+      ctx.fillStyle = stateKind === "dim" ? "#625B52" : "#FFFFFF";
+      ctx.font = "800 88px monospace";
+      ctx.fillText(valueStr, 128, 174);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const values = [1, 4, 7, 11, 14, 18, 23, 31];
+    const cubeMeshes = [];
+    const cubeGroup = new THREE.Group();
+    cubeGroup.position.set(-2.94, 0.36, -1.12);
+    boardRoot.add(cubeGroup);
+
+    const sideMatNormal = new THREE.MeshStandardMaterial({ color: 0x1E1C19, roughness: 0.6 });
+    const sideMatDim = new THREE.MeshStandardMaterial({ color: 0x141311, roughness: 0.78 });
+    const sideMatActive = new THREE.MeshStandardMaterial({ color: 0xD9480F, emissive: 0xFF5510, emissiveIntensity: 0.5, roughness: 0.35 });
+
+    values.forEach((val, idx) => {
+      const geo = new THREE.BoxGeometry(0.72, 0.56, 0.72);
+      const topMatNormal = new THREE.MeshStandardMaterial({ map: makeCubeTopTexture(String(val), String(idx), "normal"), roughness: 0.45 });
+      const topMatDim = new THREE.MeshStandardMaterial({ map: makeCubeTopTexture(String(val), String(idx), "dim"), roughness: 0.7 });
+      const topMatMid = new THREE.MeshStandardMaterial({ map: makeCubeTopTexture(String(val), String(idx), "mid"), emissive: 0xFF6A2A, emissiveIntensity: 0.38, roughness: 0.28 });
+      const topMatFound = new THREE.MeshStandardMaterial({ map: makeCubeTopTexture(String(val), String(idx), "found"), emissive: 0xFFB000, emissiveIntensity: 0.52, roughness: 0.25 });
+
+      const mesh = new THREE.Mesh(geo, [sideMatNormal, sideMatNormal, topMatNormal, sideMatNormal, sideMatNormal, sideMatNormal]);
+      mesh.position.x = idx * 0.84;
+      mesh.userData = { idx, val, topMatNormal, topMatDim, topMatMid, topMatFound, targetY: 0, targetScale: 1 };
+      cubeGroup.add(mesh);
+      cubeMeshes.push(mesh);
+    });
+
+    function makeCodePlateTexture() {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 300;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#151412";
+      ctx.fillRect(0, 0, 640, 300);
+      ctx.strokeStyle = "#3E3932";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, 634, 294);
+      const lines = [
+        { text: "public int binarySearch(int[] arr, int target) {", color: "#FFB000" },
+        { text: "    int mid = low + (high - low) / 2;", color: "#E8E1D7" },
+        { text: "    if (arr[mid] == target) return mid;", color: "#FF7B3D" },
+        { text: "    else if (arr[mid] < target) low = mid + 1;", color: "#C5BDB0" },
+        { text: "    else high = mid - 1;", color: "#C5BDB0" },
+        { text: "}", color: "#FFB000" }
+      ];
+      ctx.font = "600 21px monospace";
+      lines.forEach((ln, i) => {
+        ctx.fillStyle = ln.color;
+        ctx.fillText(ln.text, 24, 52 + i * 42);
+      });
+      return new THREE.CanvasTexture(c);
+    }
+
+    const codePlate = new THREE.Mesh(
+      new THREE.BoxGeometry(4.15, 0.08, 1.92),
+      [sideMatNormal, sideMatNormal, new THREE.MeshStandardMaterial({ map: makeCodePlateTexture(), roughness: 0.5 }), sideMatNormal, sideMatNormal, sideMatNormal]
+    );
+    codePlate.position.set(-1.18, 0.14, 0.78);
+    boardRoot.add(codePlate);
+
+    const treeGroup = new THREE.Group();
+    treeGroup.position.set(2.15, 0.56, 0.72);
+    boardRoot.add(treeGroup);
+    const nodeCoords = [
+      { x: 0, y: 0.95, z: -0.55 },
+      { x: -0.62, y: 0.45, z: 0.0 },
+      { x: 0.62, y: 0.45, z: 0.0 },
+      { x: -0.95, y: 0.0, z: 0.55 },
+      { x: -0.28, y: 0.0, z: 0.55 },
+      { x: 0.32, y: 0.0, z: 0.55 },
+      { x: 0.95, y: 0.0, z: 0.55 }
+    ];
+    const edges = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6]];
+    const sphereGeo = new THREE.SphereGeometry(0.16, 18, 18);
+    const litNodeMat = new THREE.MeshStandardMaterial({ color: 0xFFB000, emissive: 0xFF6A2A, emissiveIntensity: 0.85, roughness: 0.25 });
+    const darkNodeMat = new THREE.MeshStandardMaterial({ color: 0x35322D, roughness: 0.5 });
+
+    const treeNodes = nodeCoords.map(n => {
+      const m = new THREE.Mesh(sphereGeo, darkNodeMat);
+      m.position.set(n.x, n.y, n.z);
+      treeGroup.add(m);
+      return m;
+    });
+    const edgeMatLit = new THREE.LineBasicMaterial({ color: 0xFFB000 });
+    const edgeMatDim = new THREE.LineBasicMaterial({ color: 0x575148 });
+    const treeEdges = edges.map(([a, b]) => {
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(nodeCoords[a].x, nodeCoords[a].y, nodeCoords[a].z),
+          new THREE.Vector3(nodeCoords[b].x, nodeCoords[b].y, nodeCoords[b].z)
+        ]),
+        edgeMatDim
+      );
+      treeGroup.add(line);
+      return { a, b, line };
+    });
+
+    const sparkCount = 40;
+    const sparkPos = new Float32Array(sparkCount * 3);
+    for (let i = 0; i < sparkCount; i++) {
+      sparkPos[i * 3] = (Math.random() - 0.5) * 8.0;
+      sparkPos[i * 3 + 1] = (Math.random() - 0.2) * 3.0;
+      sparkPos[i * 3 + 2] = (Math.random() - 0.5) * 5.0;
+    }
+    const sparkGeo = new THREE.BufferGeometry();
+    sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
+    const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: 0xFFB000, size: 0.09 }));
+    boardRoot.add(sparks);
+
+    const searchSteps = [
+      { low: 0, high: 7, mid: 3, found: false, litNodes: [0], text: "Step 1/3: low=0, high=7, mid=3 → arr[3]=11 < 23" },
+      { low: 4, high: 7, mid: 5, found: false, litNodes: [0, 2], text: "Step 2/3: low=4, high=7, mid=5 → arr[5]=18 < 23" },
+      { low: 6, high: 7, mid: 6, found: true, litNodes: [0, 2, 6], text: "Step 3/3: mid=6 → arr[6]==23 (TARGET FOUND)" }
+    ];
+
+    function applyStep(stepIdx) {
+      const st = searchSteps[stepIdx % searchSteps.length];
+      overviewHero3DState.currentStep = stepIdx % searchSteps.length;
+      if (readoutEl) readoutEl.textContent = st.text;
+
+      cubeMeshes.forEach(m => {
+        const i = m.userData.idx;
+        const isMid = i === st.mid;
+        const inRange = i >= st.low && i <= st.high;
+
+        m.userData.targetY = isMid ? 0.36 : (inRange ? 0.06 : -0.10);
+        m.userData.targetScale = isMid ? 1.12 : (inRange ? 1.0 : 0.90);
+
+        const topMat = isMid
+          ? (st.found ? m.userData.topMatFound : m.userData.topMatMid)
+          : (inRange ? m.userData.topMatNormal : m.userData.topMatDim);
+        const sideMat = isMid ? sideMatActive : (inRange ? sideMatNormal : sideMatDim);
+        m.material = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
+
+        if (isMid) emberPointLight.position.x = -2.94 + i * 0.84;
+      });
+
+      const litSet = new Set(st.litNodes);
+      treeNodes.forEach((nodeMesh, idx) => { nodeMesh.material = litSet.has(idx) ? litNodeMat : darkNodeMat; });
+      treeEdges.forEach(({ a, b, line }) => { line.material = (litSet.has(a) && litSet.has(b)) ? edgeMatLit : edgeMatDim; });
+    }
+
+    overviewHero3DState.applyStep = applyStep;
+    applyStep(0);
+
+    let isDragging = false;
+    let prevX = 0;
+    let prevY = 0;
+    let targetRotX = DEFAULT_ROT.x;
+    let targetRotY = DEFAULT_ROT.y;
+    let targetZoomZ = 8.65;
+
+    $("btnOverviewStep3D")?.addEventListener("click", e => {
+      e.stopPropagation();
+      applyStep((overviewHero3DState.currentStep + 1) % searchSteps.length);
+    });
+
+    const resetAll = () => {
+      targetRotX = DEFAULT_ROT.x;
+      targetRotY = DEFAULT_ROT.y;
+      targetZoomZ = 8.65;
+      applyStep(0);
+    };
+    overviewHero3DState.resetView = resetAll;
+
+    $("btnOverviewReset3D")?.addEventListener("click", e => {
+      e.stopPropagation();
+      resetAll();
+    });
+
+    shell.addEventListener("pointerdown", e => {
+      if (e.target.closest("button")) return;
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      try { shell.setPointerCapture(e.pointerId); } catch {}
+    });
+    shell.addEventListener("pointermove", e => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX;
+      const dy = e.clientY - prevY;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      targetRotY += dx * 0.0085;
+      targetRotX = Math.max(-0.55, Math.min(0.85, targetRotX + dy * 0.0075));
+    });
+    shell.addEventListener("pointerup", () => { isDragging = false; });
+    shell.addEventListener("pointercancel", () => { isDragging = false; });
+    shell.addEventListener("wheel", e => {
+      e.preventDefault();
+      targetZoomZ = Math.max(5.8, Math.min(11.5, targetZoomZ + e.deltaY * 0.004));
+    }, { passive: false });
+
+    const resizeRenderer = () => {
+      const w = shell.clientWidth;
+      const h = shell.clientHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+      renderer.render(scene, camera);
+    };
+    overviewHero3DState.resizeRenderer = resizeRenderer;
+    window.addEventListener("resize", resizeRenderer);
+    if (typeof ResizeObserver !== "undefined") {
+      overviewHero3DState.resizeObserver = new ResizeObserver(resizeRenderer);
+      overviewHero3DState.resizeObserver.observe(shell);
+    }
+
+    canvas.addEventListener("webglcontextlost", e => {
+      e.preventDefault();
+      pauseOverviewHero3D();
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      resizeRenderer();
+      overviewHero3DState.running = true;
+      if (typeof overviewHero3DState.tick === "function" && overviewHero3DState.rafId === null) {
+        overviewHero3DState.tick();
+      }
+    });
+
+    const reducedMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clock = new THREE.Clock();
+    overviewHero3DState.initialized = true;
+    overviewHero3DState.running = true;
+
+    const tick = () => {
+      if (!overviewHero3DState.running) return;
+      overviewHero3DState.rafId = requestAnimationFrame(tick);
+      const t = clock.getElapsedTime();
+      if (!reducedMotion) {
+        boardRoot.position.y = Math.sin(t * 1.5) * 0.07;
+        treeGroup.rotation.y = Math.sin(t * 0.9) * 0.16;
+        sparks.rotation.y = t * 0.12;
+      }
+      boardRoot.rotation.x += (targetRotX - boardRoot.rotation.x) * 0.12;
+      boardRoot.rotation.y += ((reducedMotion ? targetRotY : targetRotY + Math.sin(t * 0.65) * 0.035) - boardRoot.rotation.y) * 0.12;
+      camera.position.z += (targetZoomZ - camera.position.z) * 0.12;
+
+      cubeMeshes.forEach(m => {
+        m.position.y += (m.userData.targetY - m.position.y) * 0.16;
+        const s = m.scale.x + (m.userData.targetScale - m.scale.x) * 0.16;
+        m.scale.set(s, s, s);
+      });
+      renderer.render(scene, camera);
+    };
+    overviewHero3DState.tick = tick;
+    resizeRenderer();
+    tick();
+  } catch (err) {
+    console.warn("3D Binary Search hero fallback:", err?.message || err);
+    start2DFallbackBoard();
+  } finally {
+    overviewHero3DState.initializing = false;
+  }
+}
 
 initializeAiCodeMentor();
 initializeApp();

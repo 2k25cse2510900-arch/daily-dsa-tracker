@@ -27,4 +27,41 @@
 
   if (typeof module !== "undefined" && module.exports) module.exports = { effectiveActivityDate, addActivityDays, nextActivityBoundaryMs, BOUNDARY_MINUTES };
   else Object.assign(root, { effectiveActivityDate, addActivityDays, nextActivityBoundaryMs });
+
+  // Apply persisted or OS-preferred theme synchronously before CSS/body paint to prevent FOUC.
+  if (typeof document !== "undefined" && document.documentElement) {
+    const THEME_KEY = "dsaverse_theme";
+    const resolveTheme = () => {
+      try {
+        const saved = typeof localStorage !== "undefined" ? localStorage.getItem(THEME_KEY) : null;
+        if (saved === "dark" || saved === "light") return saved;
+      } catch (_) {}
+      return "dark";
+    };
+    const applyTheme = (theme, persist = false) => {
+      const next = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      document.documentElement.style.colorScheme = next;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", next === "dark" ? "#0D0C0B" : "#F6F2EA");
+      if (persist) {
+        try {
+          if (typeof localStorage !== "undefined") localStorage.setItem(THEME_KEY, next);
+        } catch (_) {}
+      }
+      document.querySelectorAll("[data-theme-toggle]").forEach(btn => {
+        btn.setAttribute("aria-pressed", String(next === "dark"));
+        btn.setAttribute("aria-label", next === "dark" ? "Switch to light mode" : "Switch to dark mode");
+        btn.setAttribute("title", next === "dark" ? "Switch to light mode" : "Switch to dark mode");
+      });
+      return next;
+    };
+    applyTheme(resolveTheme(), false);
+    root.dsaTheme = {
+      get: () => document.documentElement.getAttribute("data-theme") || resolveTheme(),
+      set: (theme) => applyTheme(theme, true),
+      toggle: () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark", true),
+      syncButtons: () => applyTheme(document.documentElement.getAttribute("data-theme") || resolveTheme(), false)
+    };
+  }
 })(globalThis);
