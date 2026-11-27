@@ -24423,3 +24423,298 @@ body.is-coach-active .app-footer {
   border-left: 3px solid #b87949;
   background: linear-gradient(90deg, rgba(184, 121, 73, 0.14), var(--ds-bg-surface) 55%);
 }
+
+
+/* ==========================================================================
+   FOCUSED UI CLEANUP — DAILY SUMMATION, WEEKLY CONCEPTS & WEEKLY REPORT
+   ========================================================================== */
+/* 1. Daily Summation (#dailyPage) */
+#dailyPage .panel,
+#dailyPage .phase-tracker,
+#dailyPage .leetcode-activity-panel {
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border);
+  color: var(--ds-text-primary);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+#dailyPage .phase-tracker {
+  margin-top: 18px;
+}
+
+#dailyPage .phase-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#dailyPage .phase-schedule-note {
+  margin: 8px 0 0;
+  color: var(--ds-text-secondary);
+  font-size: 13px;
+}
+
+#dailyPage .tracker-wrap,
+#conceptsPage .tracker-wrap {
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border);
+}
+
+#dailyPage .tracker-table th,
+#conceptsPage .tracker-table th {
+  background: var(--ds-bg-raised);
+  color: var(--ds-text-secondary);
+  border-color: var(--ds-border);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#dailyPage .tracker-table td,
+#conceptsPage .tracker-table td {
+  color: var(--ds-text-primary);
+  border-color: var(--ds-border);
+  font-size: 13.5px;
+}
+
+#dailyPage .tracker-table tbody tr,
+#conceptsPage .tracker-table tbody tr {
+  background: var(--ds-bg-surface);
+}
+
+#dailyPage .tracker-table tbody tr:nth-child(even),
+#conceptsPage .tracker-table tbody tr:nth-child(even) {
+  background: var(--ds-bg-subtle);
+}
+
+#dailyPage .tracker-table tbody tr:hover,
+#conceptsPage .tracker-table tbody tr:hover {
+  background: var(--ds-bg-hover);
+}
+
+#dailyPage .tracker-table td:first-child,
+#conceptsPage .tracker-table td:first-child {
+  color: var(--ds-text-primary);
+  font-weight: 700;
+}
+
+/* 2. Weekly Concepts (#conceptsPage) */
+#conceptsPage .concepts-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#conceptsPage .concepts-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#conceptsPage .requirement-pill {
+  background: var(--ds-gold-soft);
+  border: 1px solid rgba(217, 155, 67, 0.42);
+  color: var(--ds-gold);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+#conceptsPage .concepts-info-foot {
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--ds-text-secondary);
+  font-size: 13px;
+}
+
+/* 3. Weekly Report (#reportPage) — Zero Blue, Full Ember & Gold / Warm Ivory */
+#reportPage .print-report {
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border);
+  color: var(--ds-text-primary);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+#reportPage .report-header {
+  border-bottom: 2px solid var(--ds-primary);
+}
+
+#reportPage .report-brand {
+  color: var(--ds-gold);
+}
+
+#reportPage .report-header h2,
+#reportPage .report-date strong,
+#reportPage .report-section h3 {
+  color: var(--ds-text-primary);
+}
+
+#reportPage .report-header p,
+#reportPage .report-date {
+  color: var(--ds-text-secondary);
+}
+
+#reportPage .report-section h3 {
+  border-bottom-color: var(--ds-border);
+}
+
+#reportPage .report-stat,
+#reportPage .report-stat:nth-child(2),
+#reportPage .report-stat:nth-child(3),
+#reportPage .report-stat:nth-child(4) {
+  background: var(--ds-bg-subtle);
+  border: 1px solid var(--ds-border);
+  border-top: 3px solid var(--ds-primary);
+}
+
+#reportPage .report-stat:nth-child(2) { border-top-color: var(--ds-gold); }
+#reportPage .report-stat:nth-child(3) { border-top-color: var(--ds-primary); }
+#reportPage .report-stat:nth-child(4) { border-top-color: var(--ds-success); }
+
+#reportPage .report-stat span {
+  color: var(--ds-text-secondary);
+}
+
+#reportPage .report-stat strong,
+#reportPage .report-stat:nth-child(1) strong,
+#reportPage .report-stat:nth-child(2) strong,
+#reportPage .report-stat:nth-child(3) strong,
+#reportPage .report-stat:nth-child(4) strong {
+  color: var(--ds-text-primary);
+}
+
+#reportPage .report-table th {
+  background: var(--ds-bg-raised);
+  color: var(--ds-text-secondary);
+  border-color: var(--ds-border);
+}
+
+#reportPage .report-table td {
+  color: var(--ds-text-primary);
+  border-color: var(--ds-border);
+}
+
+#reportPage .report-table tbody tr {
+  background: var(--ds-bg-surface);
+}
+
+#reportPage .report-table tbody tr:nth-child(even) {
+  background: var(--ds-bg-subtle);
+}
+
+#reportPage .report-table tbody tr:hover {
+  background: var(--ds-bg-hover);
+}
+
+#reportPage .report-table .report-perfect-row {
+  background: var(--ds-gold-soft);
+}
+
+#reportPage .report-progress {
+  background: var(--ds-bg-raised);
+  border: 1px solid var(--ds-border);
+}
+
+#reportPage .report-progress > span {
+  background: linear-gradient(90deg, var(--ds-primary), var(--ds-gold));
+}
+
+#reportPage .report-bottom-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+@media (max-width: 600px) {
+  #reportPage .report-bottom-actions {
+    justify-content: stretch;
+  }
+
+  #reportPage .report-bottom-actions .btn {
+    width: 100%;
+  }
+}
+
+@media print {
+  #reportPage .report-bottom-actions {
+    display: none !important;
+  }
+}
+
+/* Override cell-level (td) and legacy purple/blue rules on Daily Summation & Weekly Report */
+#dailyPage .tracker-table tbody tr td,
+#conceptsPage .tracker-table tbody tr td,
+#reportPage .report-table tbody tr td {
+  background: var(--ds-bg-surface);
+  color: var(--ds-text-primary);
+  border-color: var(--ds-border);
+}
+
+#dailyPage .tracker-table tbody tr:nth-child(even) td,
+#conceptsPage .tracker-table tbody tr:nth-child(even) td,
+#reportPage .report-table tbody tr:nth-child(even) td {
+  background: var(--ds-bg-subtle);
+}
+
+#dailyPage .tracker-table tbody tr:hover td,
+#conceptsPage .tracker-table tbody tr:hover td,
+#reportPage .report-table tbody tr:hover td {
+  background: var(--ds-bg-hover);
+}
+
+#dailyPage .member-avatar,
+#conceptsPage .member-avatar {
+  background: var(--ds-gold-soft);
+  border: 1px solid rgba(217, 155, 67, 0.38);
+  color: var(--ds-gold);
+}
+
+#dailyPage .member-cell-info strong,
+#conceptsPage .member-cell-info strong {
+  color: var(--ds-text-primary);
+}
+
+#dailyPage .member-cell-info small,
+#conceptsPage .member-cell-info small {
+  color: var(--ds-text-secondary);
+}
+
+#dailyPage .leetcode-activity-summary {
+  background: var(--ds-bg-subtle);
+  border-color: var(--ds-border);
+  color: var(--ds-text-secondary);
+}
+
+#dailyPage .leetcode-activity-summary > strong,
+#dailyPage .leetcode-activity-summary li strong {
+  color: var(--ds-text-primary);
+}
+
+#dailyPage .leetcode-activity-summary li {
+  background: var(--ds-bg-surface);
+  border-color: var(--ds-border);
+}
+
+#reportPage .report-header {
+  background: var(--ds-bg-subtle);
+  background-image: none;
+  border: 1px solid var(--ds-border);
+  border-bottom: 2px solid var(--ds-primary);
+  color: var(--ds-text-primary);
+  box-shadow: none;
+}
+
+#reportPage .report-stat:first-child {
+  background: var(--ds-bg-subtle);
+  border-color: var(--ds-border);
+  border-top: 3px solid var(--ds-primary);
+}
+
+#reportPage .report-table tbody tr.report-perfect-row td {
+  background: var(--ds-gold-soft);
+}

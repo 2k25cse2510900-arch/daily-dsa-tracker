@@ -330,16 +330,34 @@
 
       <!-- DAILY TRACKER -->
       <section id="dailyPage" class="page">
-        <div class="section-intro">
-          <div>
-            <h2>Daily submission tracker</h2>
-            <p>Review a selected week or date. Sundays, exam break, and future dates are not markable.</p>
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Weekly DSA progress</h3>
+              <p id="selectedWeekLabel">Week 1 · dates loading</p>
+            </div>
+            <div class="daily-week-controls"><button class="btn btn-light" id="previousWeekBtn" type="button" aria-label="Previous week">Previous Week</button><button class="btn btn-light" id="nextWeekBtn" type="button" aria-label="Next week">Next Week</button><button class="btn btn-light admin-only" id="clearDailyBtn" type="button" hidden>Reset week</button></div>
           </div>
-          <button class="btn btn-primary phase-toggle" id="phaseToggle" type="button" aria-expanded="false" aria-controls="phaseContent">📅 Open Phase Calendar</button>
-        </div>
+          <div class="leetcode-activity-panel admin-only" hidden><div id="leetcodeActivitySummary" class="leetcode-activity-summary" role="status" aria-live="polite"></div><button class="btn btn-light admin-only" id="refreshLeetCodeActivityBtn" type="button" hidden>Refresh LeetCode Activity</button></div>
+          <div id="dailyAchievements" class="achievement-list"></div>
+          <div class="table-wrap tracker-wrap">
+            <table class="tracker-table" id="dailyTable"></table>
+          </div>
+          <div class="table-foot">
+            <span id="dailyCount"></span>
+            <span>Blank means the status has not been marked yet.</span>
+          </div>
+        </section>
 
         <section class="phase-tracker" id="phaseTracker" aria-label="DSA phase tracker">
-          <div class="phase-tracker-head"><div><span class="phase-kicker">DSA PHASE TRACKER</span><strong id="phaseSummary">Loading schedule…</strong><small id="phaseToday"></small></div><span class="phase-selected-summary" id="phaseSelectionSummary"></span></div>
+          <div class="phase-tracker-head">
+            <div><span class="phase-kicker">EXAM BREAK &amp; SCHEDULE</span><strong id="phaseSummary">Loading schedule…</strong><small id="phaseToday"></small></div>
+            <div class="phase-head-actions">
+              <span class="phase-selected-summary" id="phaseSelectionSummary"></span>
+              <button class="btn btn-primary phase-toggle" id="phaseToggle" type="button" aria-expanded="false" aria-controls="phaseContent">📅 Open Phase Calendar</button>
+            </div>
+          </div>
+          <p class="phase-schedule-note">Review a selected week or date. Sundays, exam break, and future dates are not markable.</p>
           <div id="phaseContent" class="phase-content" hidden>
             <div class="phase-list" id="phaseList"></div>
             <div class="phase-calendar" id="phaseCalendar" hidden>
@@ -352,42 +370,15 @@
             </div>
           </div>
         </section>
-
-        <section class="panel">
-          <div class="panel-heading">
-            <div>
-              <h3>Weekly DSA progress</h3>
-              <p id="selectedWeekLabel">Week 1 · dates loading</p>
-            </div>
-            <div class="daily-week-controls"><button class="btn btn-light" id="previousWeekBtn" type="button" aria-label="Previous week">Previous Week</button><button class="btn btn-light" id="nextWeekBtn" type="button" aria-label="Next week">Next Week</button><button class="btn btn-light admin-only" id="clearDailyBtn" type="button" hidden>Reset week</button></div>
-          </div>
-          <div class="leetcode-activity-panel"><div id="leetcodeActivitySummary" class="leetcode-activity-summary" role="status" aria-live="polite"></div><button class="btn btn-light admin-only" id="refreshLeetCodeActivityBtn" type="button" hidden>Refresh LeetCode Activity</button></div>
-          <div id="dailyAchievements" class="achievement-list"></div>
-          <div class="table-wrap tracker-wrap">
-            <table class="tracker-table" id="dailyTable"></table>
-          </div>
-          <div class="table-foot">
-            <span id="dailyCount"></span>
-            <span>Blank means the status has not been marked yet.</span>
-          </div>
-        </section>
       </section>
 
       <!-- CONCEPTS TRACKER -->
       <section id="conceptsPage" class="page">
-        <div class="section-intro">
-          <div>
-            <h2>Weekly concepts tracker</h2>
-            <p>Track written notes or proof for the two weekly concepts.</p>
-          </div>
-          <span class="requirement-pill">2 CONCEPTS REQUIRED</span>
-        </div>
-
         <section class="panel">
-          <div class="panel-heading">
-            <div>
+          <div class="panel-heading concepts-heading-row">
+            <div class="concepts-title-group">
               <h3>Concept proof submissions</h3>
-              <p>Click a status box to cycle through Done → Not submitted → Not marked.</p>
+              <span class="requirement-pill">2 CONCEPTS REQUIRED</span>
             </div>
             <button class="btn btn-light admin-only" id="clearConceptsBtn" type="button" hidden>Reset concepts</button>
           </div>
@@ -395,9 +386,9 @@
           <div class="table-wrap tracker-wrap">
             <table class="tracker-table" id="conceptTable"></table>
           </div>
-          <div class="table-foot">
+          <div class="table-foot concepts-info-foot">
             <span id="conceptCount"></span>
-            <span>Concept proof is tracked separately from daily coding.</span>
+            <span>Track written notes or proof for the two weekly concepts. Click a status box to cycle through Done → Not submitted → Not marked.</span>
           </div>
         </section>
       </section>
@@ -906,14 +897,10 @@
 
       <!-- REPORT -->
       <section id="reportPage" class="page">
-        <div class="section-intro">
-          <div>
-            <h2>Weekly report</h2>
-            <p>Use Print / Save PDF to save the selected week's report.</p>
-          </div>
+        <div id="printReport" class="print-report"></div>
+        <div class="report-bottom-actions">
           <button class="btn btn-primary" id="reportPrintBtn" type="button">Print / Save PDF</button>
         </div>
-        <div id="printReport" class="print-report"></div>
       </section>
 
             <!-- MODULE 8: AI ALGORITHM VISUALIZER -->
