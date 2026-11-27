@@ -2186,8 +2186,10 @@ function renderViewerLeaderboard(data) {
     <div class="leaderboard-stat"><span>QUALIFIED</span><strong>${data.qualified}</strong></div>`;
   const qualified = data.members.filter(member => member.qualified && member.rank <= 3);
   const podium = $("leaderboardPodium");
+  const podiumSection = $("leaderboardPodiumSection");
+  if (podiumSection) podiumSection.classList.toggle("is-empty", qualified.length === 0);
   podium.dataset.podiumKey = qualified.length ? `leaderboard:${data.week}:${qualified.map(member => `${member.rank}:${member.name}:${member.score}`).join("|")}` : "";
-  podium.innerHTML = qualified.map(member => podiumCard(member, member.rank, member.score)).join("") || `<div class="leaderboard-empty">No members have qualified yet. Complete at least 75% of scheduled tasks to appear on the podium.</div>`;
+  podium.innerHTML = qualified.map(member => podiumCard(member, member.rank, member.score)).join("") || `<div class="leaderboard-empty">No members have reached the 75% qualification threshold yet this week.</div>`;
   mountLeaderboardPodiumAvatars(qualified);
   $("leaderboardRows").innerHTML = data.members.map(member => {
     const rankCell = member.qualified ? rankBadgeMarkup(member.rank) : `<span class="leaderboard-unqualified">Keep Going</span>`;
@@ -2234,15 +2236,18 @@ function renderLeaderboard() {
     <div class="leaderboard-stat"><span>QUALIFIED</span><strong>${eligible.length}</strong></div>
   `;
 
+  const podiumSection = $("leaderboardPodiumSection");
   if (!participants) {
+    if (podiumSection) podiumSection.classList.add("is-empty");
     podium.innerHTML = `<div class="leaderboard-empty">No members yet. Add members from the Members page to start the rankings.</div>`;
     tbody.innerHTML = `<tr><td colspan="6">No members yet.</td></tr>`;
     return;
   }
 
   const podiumMembers = eligible.filter(member => member.rank <= 3);
+  if (podiumSection) podiumSection.classList.toggle("is-empty", podiumMembers.length === 0);
   podium.dataset.podiumKey = podiumMembers.length ? `leaderboard:${currentWeek}:${podiumMembers.map(member => `${member.rank}:${member.name}:${member.overallDone}`).join("|")}` : "";
-  podium.innerHTML = podiumMembers.map(member => podiumCard(member, member.rank, member.overallDone)).join("") || `<div class="leaderboard-empty">No members have qualified yet. Complete at least 75% of scheduled tasks to appear on the podium.</div>`;
+  podium.innerHTML = podiumMembers.map(member => podiumCard(member, member.rank, member.overallDone)).join("") || `<div class="leaderboard-empty">No members have reached the 75% qualification threshold yet this week.</div>`;
   mountLeaderboardPodiumAvatars(podiumMembers);
 
   tbody.innerHTML = rankings.map(member => {

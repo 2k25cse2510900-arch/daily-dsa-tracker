@@ -23944,3 +23944,482 @@ body.is-coach-active .app-footer {
 :root[data-theme="light"] #overviewPage .ring-center-label strong {
   color: var(--ds-text-primary);
 }
+
+
+/* ==========================================================================
+   GLOBAL UI/UX AUDIT, OVERFLOW FIX, TYPOGRAPHY, LEADERBOARD & WARM LIGHT
+   ========================================================================== */
+.main-content {
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.page,
+#overviewPage .dash-hero-grid,
+#overviewPage .dash-comparison-grid,
+#overviewPage .overview-3d-shell {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#overviewPage .overview-3d-shell {
+  overflow: hidden;
+}
+
+.table-wrap,
+.tracker-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Balanced Typography Scale */
+.topbar h1 {
+  font-size: clamp(22px, 2.2vw, 27px);
+  line-height: 1.2;
+}
+
+.section-intro h2,
+#overviewPage .welcome-copy h2,
+#leaderboardPage .leaderboard-hero h2 {
+  font-size: clamp(20px, 1.9vw, 24px);
+  line-height: 1.25;
+}
+
+.panel-heading h3,
+#leaderboardPage .leaderboard-section-heading h3 {
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.panel-heading p,
+#leaderboardPage .leaderboard-section-heading p,
+#leaderboardPage .leaderboard-month-note {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+#leaderboardPage .leaderboard-stat span,
+#leaderboardPage .leaderboard-table td:last-child small {
+  font-size: 11.5px;
+}
+
+/* Member Names Always Visible (No Hover Dependency) */
+.summary-table td strong,
+.tracker-table td strong,
+.report-table td strong,
+.member-summary-name,
+.managed-member strong,
+#leaderboardPage .leaderboard-table td strong {
+  color: var(--ds-text-primary);
+  font-weight: 700;
+}
+
+/* Leaderboard Dual-Theme Fix (No Pale Row Bleed, No Purple/Blue Clash, Compact Empty State) */
+#leaderboardPage .leaderboard-hero {
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+#leaderboardPage .leaderboard-summary .leaderboard-stat {
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border);
+  border-top: 3px solid var(--ds-primary);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+#leaderboardPage .leaderboard-summary .leaderboard-stat:nth-child(2) {
+  border-top-color: var(--ds-gold);
+}
+
+#leaderboardPage .leaderboard-summary .leaderboard-stat:nth-child(3) {
+  border-top-color: var(--ds-success);
+}
+
+#leaderboardPage .podium-section {
+  padding: 16px 18px;
+  border: 1px solid var(--ds-border);
+  border-radius: 14px;
+  background: var(--ds-bg-surface);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+#leaderboardPage .podium-section.is-empty {
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+
+#leaderboardPage .podium-section.is-empty .leaderboard-podium {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+#leaderboardPage .leaderboard-section-heading h3 {
+  color: var(--ds-text-primary);
+}
+
+#leaderboardPage .leaderboard-section-heading p {
+  color: var(--ds-text-secondary);
+}
+
+#leaderboardPage .leaderboard-empty {
+  padding: 12px 14px;
+  border: 1px dashed var(--ds-border-strong);
+  border-radius: 10px;
+  background: var(--ds-bg-subtle);
+  color: var(--ds-text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+#leaderboardPage .leaderboard-panel {
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+#leaderboardPage .leaderboard-table th {
+  background: var(--ds-bg-raised);
+  color: var(--ds-text-secondary);
+  border-color: var(--ds-border);
+  font-size: 11.5px;
+}
+
+#leaderboardPage .leaderboard-table td {
+  color: var(--ds-text-primary);
+  border-color: var(--ds-border);
+  font-size: 13.5px;
+}
+
+#leaderboardPage .leaderboard-table tbody tr {
+  background: var(--ds-bg-surface);
+}
+
+#leaderboardPage .leaderboard-table tbody tr:nth-child(even) {
+  background: var(--ds-bg-subtle);
+}
+
+#leaderboardPage .leaderboard-table tbody tr:hover {
+  background: var(--ds-bg-hover);
+}
+
+#leaderboardPage .winner-card {
+  background: var(--ds-bg-raised);
+  border: 1px solid var(--ds-border);
+  color: var(--ds-text-primary);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+#leaderboardPage .winner-card h4 {
+  color: var(--ds-text-primary);
+}
+
+#leaderboardPage .winner-card.winner-rank-1 {
+  background: linear-gradient(155deg, rgba(217, 155, 67, 0.16), var(--ds-bg-surface) 70%);
+  border-color: rgba(217, 155, 67, 0.55);
+  border-top: 4px solid var(--ds-gold);
+}
+
+#leaderboardPage .winner-card.winner-rank-2 {
+  background: linear-gradient(155deg, rgba(255, 106, 42, 0.12), var(--ds-bg-surface) 70%);
+  border-color: rgba(255, 106, 42, 0.42);
+  border-top: 4px solid var(--ds-primary);
+}
+
+#leaderboardPage .winner-card.winner-rank-3 {
+  background: linear-gradient(155deg, rgba(184, 121, 73, 0.14), var(--ds-bg-surface) 70%);
+  border-color: rgba(184, 121, 73, 0.42);
+  border-top: 4px solid #b87949;
+}
+
+/* ==========================================================================
+   WARM IVORY & AMBER LIGHT THEME — COMPLETE PARITY (ZERO DARK BLEED)
+   ========================================================================== */
+:root[data-theme="light"] {
+  --ds-bg-page: #FBF8F1;
+  --ds-bg-surface: #FFFFFF;
+  --ds-bg-raised: #F5EFE4;
+  --ds-bg-subtle: #F8F4EB;
+  --ds-bg-hover: #EFE6D6;
+  --ds-bg-sidebar: #EFE7D8;
+  --ds-bg-sidebar-hover: rgba(217, 90, 27, 0.08);
+  --ds-bg-sidebar-active: #FFFFFF;
+  --ds-text-primary: #231C16;
+  --ds-text-secondary: #5F5347;
+  --ds-text-muted: #7C6F61;
+  --ds-text-sidebar: #574B3F;
+  --ds-text-sidebar-active: #231C16;
+  --ds-border: #E2D7C5;
+  --ds-border-strong: #CBBBA2;
+  --ds-border-sidebar: #DFD3BF;
+  --ds-primary: #D95A1B;
+  --ds-primary-btn: #C84E12;
+  --ds-primary-hover: #B2430D;
+  --ds-primary-soft: rgba(217, 90, 27, 0.12);
+  --ds-gold: #B7791F;
+  --ds-gold-soft: rgba(183, 121, 31, 0.13);
+}
+
+:root[data-theme="light"] body,
+:root[data-theme="light"] body.is-overview-active,
+:root[data-theme="light"] body.is-aimentor-active,
+:root[data-theme="light"] body.is-overview-active .main-content,
+:root[data-theme="light"] .main-content {
+  background: var(--ds-bg-page);
+  color: var(--ds-text-primary);
+}
+
+:root[data-theme="light"] body.is-overview-active .sidebar,
+:root[data-theme="light"] .sidebar {
+  background: var(--ds-bg-sidebar);
+  border-right-color: var(--ds-border-sidebar);
+  color: var(--ds-text-sidebar);
+}
+
+:root[data-theme="light"] body.is-overview-active .sidebar .brand {
+  border-bottom-color: var(--ds-border-sidebar);
+}
+
+:root[data-theme="light"] body.is-overview-active .sidebar .brand-copy strong {
+  color: var(--ds-text-primary);
+}
+
+:root[data-theme="light"] body.is-overview-active .sidebar .brand-copy span,
+:root[data-theme="light"] body.is-overview-active .sidebar .sidebar-label,
+:root[data-theme="light"] body.is-overview-active .sidebar .sidebar-bottom p {
+  color: var(--ds-text-muted);
+}
+
+:root[data-theme="light"] body.is-overview-active .sidebar .nav-link {
+  color: var(--ds-text-sidebar);
+}
+
+:root[data-theme="light"] body.is-overview-active .sidebar .nav-link:hover {
+  background: var(--ds-bg-sidebar-hover);
+  color: var(--ds-text-primary);
+}
+
+:root[data-theme="light"] body.is-overview-active .sidebar .nav-link.active {
+  background: var(--ds-bg-sidebar-active);
+  border-color: rgba(217, 90, 27, 0.35);
+  color: var(--ds-primary);
+  box-shadow: 0 2px 8px rgba(35, 28, 22, 0.06);
+}
+
+:root[data-theme="light"] body.is-overview-active .sidebar .nav-link.active .ui-icon {
+  color: var(--ds-primary);
+}
+
+:root[data-theme="light"] body.is-overview-active .topbar,
+:root[data-theme="light"] .topbar {
+  background: var(--ds-bg-page);
+  border-bottom-color: var(--ds-border);
+}
+
+:root[data-theme="light"] body.is-overview-active .topbar h1,
+:root[data-theme="light"] .topbar h1 {
+  color: var(--ds-text-primary);
+}
+
+:root[data-theme="light"] body.is-overview-active .topbar-subtitle,
+:root[data-theme="light"] body.is-overview-active .topbar-breadcrumb .eyebrow {
+  color: var(--ds-text-secondary);
+}
+
+:root[data-theme="light"] body.is-overview-active .sidebar .save-indicator {
+  background: var(--ds-bg-surface);
+  border-color: var(--ds-border);
+  color: var(--ds-text-primary);
+}
+
+:root[data-theme="light"] #overviewPage .panel,
+:root[data-theme="light"] #overviewPage .recent-panel,
+:root[data-theme="light"] #overviewPage .arena-achievements-panel,
+:root[data-theme="light"] #overviewPage .group-management-panel,
+:root[data-theme="light"] #overviewPage .bulk-actions {
+  background: var(--ds-bg-surface);
+  border-color: var(--ds-border);
+  color: var(--ds-text-primary);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+:root[data-theme="light"] #overviewPage .panel-heading {
+  border-bottom-color: var(--ds-border);
+}
+
+:root[data-theme="light"] #overviewPage .panel-heading h3,
+:root[data-theme="light"] #overviewPage .bulk-copy strong,
+:root[data-theme="light"] #overviewPage .dash-kpi-strip .stat-card .stat-value,
+:root[data-theme="light"] #overviewPage .stat-card .stat-value,
+:root[data-theme="light"] #overviewPage .focus-headline,
+:root[data-theme="light"] #overviewPage .focus-utility-btn strong,
+:root[data-theme="light"] #overviewPage .member-summary-name,
+:root[data-theme="light"] #overviewPage .hm-name,
+:root[data-theme="light"] #overviewPage .vm-name,
+:root[data-theme="light"] #overviewPage .arena-award-copy > strong,
+:root[data-theme="light"] #overviewPage .split-metric-head strong,
+:root[data-theme="light"] #overviewPage .cadence-bar-count,
+:root[data-theme="light"] #overviewPage .completion-ring-center strong,
+:root[data-theme="light"] #overviewPage .summary-table td {
+  color: var(--ds-text-primary);
+}
+
+:root[data-theme="light"] #overviewPage .panel-heading p,
+:root[data-theme="light"] #overviewPage .bulk-copy span,
+:root[data-theme="light"] #overviewPage .stat-card .stat-label,
+:root[data-theme="light"] #overviewPage .stat-card .stat-description,
+:root[data-theme="light"] #overviewPage .focus-utility-btn small,
+:root[data-theme="light"] #overviewPage .focus-meta,
+:root[data-theme="light"] #overviewPage .member-summary-sub,
+:root[data-theme="light"] #overviewPage .vm-bar-item span,
+:root[data-theme="light"] #overviewPage .arena-award-copy > small,
+:root[data-theme="light"] #overviewPage .arena-award-empty,
+:root[data-theme="light"] #overviewPage .split-metric-head span,
+:root[data-theme="light"] #overviewPage .cadence-bar-day,
+:root[data-theme="light"] #overviewPage .hm-header,
+:root[data-theme="light"] #overviewPage .hm-legend,
+:root[data-theme="light"] #overviewPage .completion-ring-center span {
+  color: var(--ds-text-secondary);
+}
+
+:root[data-theme="light"] #overviewPage .dash-kpi-strip .stat-card,
+:root[data-theme="light"] #overviewPage .stat-card,
+:root[data-theme="light"] #overviewPage .activity-subcard,
+:root[data-theme="light"] #overviewPage .focus-metric-callout,
+:root[data-theme="light"] #overviewPage .focus-utility-btn,
+:root[data-theme="light"] #overviewPage .member-summary-row,
+:root[data-theme="light"] #overviewPage .hm-row,
+:root[data-theme="light"] #overviewPage .arena-award,
+:root[data-theme="light"] #overviewPage .vm-row,
+:root[data-theme="light"] #overviewPage .tiny-tag,
+:root[data-theme="light"] #overviewPage .member-rank-badge,
+:root[data-theme="light"] #overviewPage .member-summary-percent,
+:root[data-theme="light"] #overviewPage .arena-award-icon {
+  background: var(--ds-bg-subtle);
+  border-color: var(--ds-border);
+  color: var(--ds-text-primary);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] #overviewPage .dash-kpi-strip .stat-card:hover,
+:root[data-theme="light"] #overviewPage .stat-card:hover,
+:root[data-theme="light"] #overviewPage .focus-utility-btn:hover,
+:root[data-theme="light"] #overviewPage .member-summary-row:hover {
+  background: var(--ds-bg-hover);
+  border-color: var(--ds-primary);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+:root[data-theme="light"] #overviewPage .dash-kpi-strip .stat-card .stat-meter,
+:root[data-theme="light"] #overviewPage .stat-meter,
+:root[data-theme="light"] #overviewPage .split-metric-track,
+:root[data-theme="light"] #overviewPage .tier-track,
+:root[data-theme="light"] #overviewPage .cadence-bar-track,
+:root[data-theme="light"] #overviewPage .consistency-meter,
+:root[data-theme="light"] #overviewPage .vm-track {
+  background: #E8DFD0;
+  border-color: var(--ds-border);
+}
+
+:root[data-theme="light"] #overviewPage .cadence-bar-col.is-off .cadence-bar-track {
+  background: var(--ds-bg-raised);
+  border: 1px dashed var(--ds-border-strong);
+}
+
+:root[data-theme="light"] #overviewPage .completion-ring-track {
+  stroke: #E8DFD0;
+}
+
+:root[data-theme="light"] #overviewPage .hm-cell.is-blank,
+:root[data-theme="light"] #overviewPage .hm-cell.is-break {
+  background: var(--ds-bg-raised);
+  border-color: var(--ds-border);
+}
+
+:root[data-theme="light"] #overviewPage .table-wrap,
+:root[data-theme="light"] #overviewPage .summary-table th {
+  background: var(--ds-bg-raised);
+  border-color: var(--ds-border);
+  color: var(--ds-text-secondary);
+}
+
+:root[data-theme="light"] #overviewPage .summary-table td {
+  border-color: var(--ds-border);
+}
+
+:root[data-theme="light"] #overviewPage .summary-table tbody tr:hover {
+  background: var(--ds-bg-hover);
+}
+
+:root[data-theme="light"] #overviewPage .member-summary-avatar {
+  background: var(--ds-gold-soft);
+  border-color: rgba(183, 121, 31, 0.35);
+  color: var(--ds-gold);
+}
+
+:root[data-theme="light"] #overviewPage .group-card,
+:root[data-theme="light"] #overviewPage .group-detail {
+  background: var(--ds-bg-subtle);
+  border-color: var(--ds-border);
+  color: var(--ds-text-primary);
+}
+
+:root[data-theme="light"] #aiMentorPage.ai-mentor-page {
+  --mentor-canvas: var(--ds-bg-page);
+  --mentor-surface: var(--ds-bg-surface);
+  --mentor-surface-soft: var(--ds-bg-raised);
+  --mentor-border: var(--ds-border);
+  --mentor-border-strong: var(--ds-border-strong);
+  --mentor-ink: var(--ds-text-primary);
+  --mentor-muted: var(--ds-text-secondary);
+  --mentor-green: var(--ds-primary);
+  --mentor-green-hover: var(--ds-primary-hover);
+  --mentor-green-soft: var(--ds-primary-soft);
+  --mentor-amber: var(--ds-gold);
+  --mentor-amber-soft: var(--ds-gold-soft);
+}
+
+:root[data-theme="light"] .summary-table tbody tr:nth-child(even),
+:root[data-theme="light"] .tracker-table tbody tr:nth-child(even) {
+  background: var(--ds-bg-subtle);
+}
+
+:root[data-theme="light"] .summary-table tbody tr:hover,
+:root[data-theme="light"] .tracker-table tbody tr:hover {
+  background: var(--ds-bg-hover);
+}
+
+:root[data-theme="light"] select option {
+  background: #FFFFFF;
+  color: #231C16;
+}
+
+/* Override high-specificity legacy Leaderboard row & rank-row backgrounds in both themes */
+#leaderboardPage .leaderboard-table tbody tr:not(.leaderboard-rank-1):not(.leaderboard-rank-2):not(.leaderboard-rank-3) {
+  background: var(--ds-bg-surface);
+}
+
+#leaderboardPage .leaderboard-table tbody tr:not(.leaderboard-rank-1):not(.leaderboard-rank-2):not(.leaderboard-rank-3):nth-child(even) {
+  background: var(--ds-bg-subtle);
+}
+
+#leaderboardPage .leaderboard-table tbody tr:not(.leaderboard-rank-1):not(.leaderboard-rank-2):not(.leaderboard-rank-3):hover {
+  background: var(--ds-bg-hover);
+}
+
+#leaderboardPage .leaderboard-table tbody tr.leaderboard-rank-1 {
+  border-left: 3px solid var(--ds-gold);
+  background: linear-gradient(90deg, rgba(217, 155, 67, 0.16), var(--ds-bg-surface) 55%);
+}
+
+#leaderboardPage .leaderboard-table tbody tr.leaderboard-rank-2 {
+  border-left: 3px solid var(--ds-primary);
+  background: linear-gradient(90deg, rgba(255, 106, 42, 0.12), var(--ds-bg-surface) 55%);
+}
+
+#leaderboardPage .leaderboard-table tbody tr.leaderboard-rank-3 {
+  border-left: 3px solid #b87949;
+  background: linear-gradient(90deg, rgba(184, 121, 73, 0.14), var(--ds-bg-surface) 55%);
+}
