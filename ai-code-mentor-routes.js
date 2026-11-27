@@ -96,6 +96,24 @@ function createAiCodeMentorRouter({ memberOnly, serviceFor, reviewRateLimit, aud
     }
   });
 
+  router.get("/problems/search", (req, res) => {
+    try {
+      const results = serviceFor().searchCatalogProblems(req.query.q || "");
+      res.json({ results });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/problems/resolve", async (req, res) => {
+    try {
+      const result = await serviceFor().resolveProblemMetadata(req.body || {});
+      res.json(result);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
   router.post("/optimal-solution", async (req, res) => {
     try {
       const solution = await serviceFor().getOptimalSolution(req.body);
@@ -209,6 +227,15 @@ function createAiCodeMentorRouter({ memberOnly, serviceFor, reviewRateLimit, aud
     }
   });
 
+  router.post("/learning-guide", async (req, res) => {
+    try {
+      const guide = await serviceFor().generateLearningGuide(req.member, req.body || {});
+      res.json(guide);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
   router.post("/learning/assess", reviewRateLimit, async (req, res) => {
     try {
       const lesson = await serviceFor().generateTutorLesson(req.member, req.body);
@@ -222,6 +249,95 @@ function createAiCodeMentorRouter({ memberOnly, serviceFor, reviewRateLimit, aud
     try {
       const profile = await serviceFor().getLearningProfile(req.member);
       res.json(profile);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get("/learning/concepts", async (req, res) => {
+    try {
+      const concepts = serviceFor().listConceptCatalog();
+      res.json({ concepts });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get("/learning/concepts/:conceptId", async (req, res) => {
+    try {
+      const detail = await serviceFor().getConceptDetail(req.member, req.params.conceptId);
+      res.json(detail);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/learning/concepts/:conceptId/activity", async (req, res) => {
+    try {
+      const result = await serviceFor().recordConceptActivity(req.member, {
+        conceptId: req.params.conceptId,
+        action: req.body?.action,
+        problemSlug: req.body?.problemSlug
+      });
+      res.json(result);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/learning/ask-ai", reviewRateLimit, async (req, res) => {
+    try {
+      const result = await serviceFor().askConceptDoubt(req.member, req.body);
+      audit(req, "ai-code-mentor-learning-ask-ai", req.body?.conceptId);
+      res.json(result);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/learning/concepts/:conceptId/notes-progress", async (req, res) => {
+    try {
+      const result = await serviceFor().saveNotesProgress(req.member, req.params.conceptId, req.body);
+      res.json(result);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/learning/concepts/:conceptId/assessment", async (req, res) => {
+    try {
+      const result = await serviceFor().submitTopicAssessment(req.member, req.params.conceptId, req.body);
+      audit(req, "ai-code-mentor-topic-assessment", req.params.conceptId);
+      res.json(result);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get("/learning/mock-tests", async (req, res) => {
+    try {
+      const tests = await serviceFor().listMockTests(req.member);
+      res.json({ tests });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/learning/mock-tests", async (req, res) => {
+    try {
+      const started = await serviceFor().startMockTest(req.member, req.body);
+      audit(req, "ai-code-mentor-mock-test-started", started.testId);
+      res.status(201).json(started);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/learning/mock-tests/:testId/submit", async (req, res) => {
+    try {
+      const graded = await serviceFor().submitMockTest(req.member, req.params.testId, req.body);
+      audit(req, "ai-code-mentor-mock-test-submitted", req.params.testId);
+      res.json(graded);
     } catch (error) {
       sendError(res, error);
     }

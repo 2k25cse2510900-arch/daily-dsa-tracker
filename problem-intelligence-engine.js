@@ -1108,6 +1108,164 @@ function resolveProblemIdentity(query = {}) {
   return model;
 }
 
+function searchProblems(query = "") {
+  const raw = String(query || "").trim();
+  const numMatch = raw.match(/^#?(\d+)$/);
+  const qLower = raw.toLowerCase();
+  const slugCandidate = raw.includes("leetcode.com") ? extractSlug(raw) : qLower.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+  const all = Object.values(CANONICAL_PROBLEMS);
+  const scored = all
+    .map(p => {
+      let score = 0;
+      if (!raw) score = 1;
+      else if (numMatch && Number(numMatch[1]) === p.number) score = 100;
+      else if (slugCandidate && p.slug === slugCandidate) score = 95;
+      else if (p.title.toLowerCase() === qLower) score = 90;
+      else if (p.title.toLowerCase().includes(qLower) || p.slug.includes(slugCandidate || qLower)) score = 70;
+      else if (String(p.number).includes(raw.replace(/^#/, ""))) score = 55;
+      else if (Array.isArray(p.topics) && p.topics.some(t => t.toLowerCase().includes(qLower))) score = 40;
+      return { problem: p, score };
+    })
+    .filter(item => item.score > 0)
+    .sort((a, b) => b.score - a.score || (a.problem.number || 99999) - (b.problem.number || 99999));
+
+  return scored.slice(0, 12).map(({ problem: p }) => ({
+    number: p.number,
+    slug: p.slug,
+    title: p.title,
+    difficulty: p.difficulty,
+    topics: p.topics || [],
+    sourceUrl: p.sourceUrl,
+    statement: p.statement,
+    constraints: p.constraints,
+    examples: p.examples || [],
+    signatures: p.signatures || {},
+    methodName: p.methodName || {},
+    metadataVerificationStatus: VERIFICATION_STATUSES.VERIFIED,
+    isCanonical: true
+  }));
+}
+
+async function fetchRemoteProblemMetadata(query = {}) {
+  const local = retrieveProblem(query);
+  if (local.isCanonical && local.metadataVerificationStatus === VERIFICATION_STATUSES.VERIFIED) {
+    return { retrieved: true, source: "canonical_catalog", problem: local };
+  }
+
+  let slug = extractSlug(query.problemUrl || query.problemSlug || query.query || "");
+  if (!slug && typeof query.query === "string" && query.query.trim() && !/^\d+$/.test(query.query.trim())) {
+    slug = query.query.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  }
+  const numOnly = extractNumber(query.problemNumber || query.query || "");
+
+  if (!slug && !numOnly) {
+    return {
+      retrieved: false,
+      source: "unavailable",
+      reason: "Enter a LeetCode problem title, number, URL, or paste the statement manually.",
+      problem: local
+    };
+  }
+
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
+  try {
+    if (!slug && numOnly) {
+      const listRes = await fetch("https://leetcode.com/graphql", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "User-Agent": "DSAverse-Mentor/1.0" },
+        signal: controller?.signal,
+        body: JSON.stringify({
+          query: `query problemsetQuestionList($filters: QuestionListFilterInput) { problemsetQuestionList: questionList(categorySlug: "", limit: 5, skip: 0, filters: $filters) { questions: data { frontendQuestionId: questionFrontendId title titleSlug difficulty } } }`,
+          variables: { filters: { searchKeywords: String(numOnly) } }
+        })
+      });
+      if (listRes.ok) {
+        const listJson = await listRes.json().catch(() => null);
+        const match = listJson?.data?.problemsetQuestionList?.questions?.find(q => Number(q.frontendQuestionId) === Number(numOnly));
+        if (match?.titleSlug) slug = match.titleSlug;
+      }
+    }
+
+    if (!slug) {
+      return {
+        retrieved: false,
+        source: "unavailable",
+        reason: `Could not retrieve problem #${numOnly} from LeetCode automatically. Please paste the problem statement manually.`,
+        problem: local
+      };
+    }
+
+    const res = await fetch("https://leetcode.com/graphql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "User-Agent": "DSAverse-Mentor/1.0" },
+      signal: controller?.signal,
+      body: JSON.stringify({
+        query: `query questionData($titleSlug: String!) { question(titleSlug: $titleSlug) { questionFrontendId title titleSlug difficulty content exampleTestcaseList topicTags { name } codeSnippets { langSlug code } } }`,
+        variables: { titleSlug: slug }
+      })
+    });
+
+    if (!res.ok) {
+      return {
+        retrieved: false,
+        source: "unavailable",
+        reason: `LeetCode retrieval returned HTTP ${res.status}. Paste the problem statement manually below.`,
+        problem: local
+      };
+    }
+
+    const json = await res.json().catch(() => null);
+    const q = json?.data?.question;
+    if (!q || !q.title) {
+      return {
+        retrieved: false,
+        source: "unavailable",
+        reason: "Problem was not found on LeetCode. Check the URL/slug or paste the problem statement manually.",
+        problem: local
+      };
+    }
+
+    const plainText = cleanText(String(q.content || "").replace(/<[^>]+>/g, " "));
+    const signatures = {};
+    for (const snip of q.codeSnippets || []) {
+      if (snip.langSlug === "python3") signatures.python3 = snip.code;
+      if (snip.langSlug === "java") signatures.java = snip.code;
+      if (snip.langSlug === "cpp") signatures.cpp = snip.code;
+    }
+
+    const retrievedModel = createCanonicalProblemModel({
+      number: Number(q.questionFrontendId) || numOnly || null,
+      slug: q.titleSlug,
+      title: q.title,
+      difficulty: q.difficulty || "Medium",
+      source: "leetcode",
+      sourceUrl: `https://leetcode.com/problems/${q.titleSlug}/`,
+      url: `https://leetcode.com/problems/${q.titleSlug}/`,
+      statement: plainText,
+      examples: extractExamples(plainText),
+      constraints: extractConstraints(plainText),
+      signatures,
+      topics: (q.topicTags || []).map(t => t.name),
+      metadataVerificationStatus: VERIFICATION_STATUSES.VERIFIED,
+      retrievalMethod: "leetcode_graphql",
+      isCanonical: false
+    });
+
+    return { retrieved: true, source: "leetcode_graphql", problem: retrievedModel };
+  } catch (err) {
+    return {
+      retrieved: false,
+      source: "unavailable",
+      reason: `Automatic LeetCode retrieval unavailable (${err?.name === "AbortError" ? "timed out" : "network restricted"}). Paste problem description manually to proceed.`,
+      problem: local
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 module.exports = {
   VERIFICATION_STATUSES,
   METADATA_COMPLETENESS,
@@ -1120,6 +1278,8 @@ module.exports = {
   inferInputOutputTypes,
   createCanonicalProblemModel,
   retrieveProblem,
+  searchProblems,
+  fetchRemoteProblemMetadata,
   resolveProblemIdentity,
   buildGeminiPromptContext
 };

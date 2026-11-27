@@ -702,6 +702,45 @@ function createGeminiMentorProvider({ env = process.env, client } = {}) {
       }
 
       throw providerError("AI_PROVIDER_UNAVAILABLE", `Gemini API is temporarily unavailable: ${lastError?.message || "Exceeded retry limit"}`);
+    },
+
+    async generateText({ systemPrompt = "", userPrompt = "", temperature = 0.3 } = {}) {
+      const prompt = `${systemPrompt ? `${systemPrompt}\n\n` : ""}${userPrompt}`.trim();
+      let timer = null;
+      try {
+        const timeoutPromise = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(providerError("AI_TIMEOUT", "Gemini API timed out. Try again.", 504)), timeoutMs);
+          if (timer?.unref) timer.unref();
+        });
+
+        const result = await Promise.race([
+          ai.models.generateContent({
+            model,
+            contents: prompt,
+            config: { temperature }
+          }),
+          timeoutPromise
+        ]);
+
+        const text = typeof result?.text === "string" ? result.text.trim() : "";
+        if (!text) {
+          throw providerError("AI_INVALID_RESPONSE", "Gemini returned an empty response.");
+        }
+        return {
+          text,
+          model,
+          provider: "gemini",
+          usage: result?.usageMetadata || null
+        };
+      } catch (error) {
+        if (error?.code && error?.statusCode) throw error;
+        if (error?.status === 429 || /RESOURCE_EXHAUSTED/i.test(error?.message || "")) {
+          throw providerError("AI_RATE_LIMITED", "Gemini API quota exceeded or busy. Try again later.", 429);
+        }
+        throw providerError("AI_PROVIDER_UNAVAILABLE", `Gemini API is temporarily unavailable: ${error?.message || "Unknown error"}`);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     }
   };
 }
@@ -870,6 +909,43 @@ function createOpenAIMentorProvider({ env = process.env, client } = {}) {
       }
 
       throw providerError("AI_PROVIDER_UNAVAILABLE", `OpenAI API is temporarily unavailable: ${lastError?.message || "Exceeded retry limit"}`);
+    },
+
+    async generateText({ systemPrompt = "", userPrompt = "", temperature = 0.3 } = {}) {
+      try {
+        if (typeof openai?.responses?.create === "function") {
+          const response = await openai.responses.create({
+            model,
+            instructions: systemPrompt || undefined,
+            input: userPrompt,
+            max_output_tokens: Math.min(maxOutputTokens, 1600)
+          });
+          const text = typeof response?.output_text === "string" ? response.output_text.trim() : "";
+          if (!text) throw providerError("AI_INVALID_RESPONSE", "OpenAI returned an empty response.");
+          return { text, model, provider: "openai", usage: response.usage || null };
+        }
+
+        const messages = [];
+        if (systemPrompt) messages.push({ role: "system", content: systemPrompt });
+        messages.push({ role: "user", content: userPrompt });
+        const completion = await openai.chat.completions.create({
+          model,
+          messages,
+          max_tokens: Math.min(maxOutputTokens, 1600),
+          temperature
+        });
+        const text = typeof completion?.choices?.[0]?.message?.content === "string"
+          ? completion.choices[0].message.content.trim()
+          : "";
+        if (!text) throw providerError("AI_INVALID_RESPONSE", "OpenAI returned an empty response.");
+        return { text, model, provider: "openai", usage: completion.usage || null };
+      } catch (error) {
+        if (error?.code && error?.statusCode) throw error;
+        if (error?.status === 429) {
+          throw providerError("AI_RATE_LIMITED", "OpenAI API rate limit or quota exceeded. Try again later.", 429);
+        }
+        throw providerError("AI_PROVIDER_UNAVAILABLE", `OpenAI API is temporarily unavailable: ${error?.message || "Unknown error"}`);
+      }
     }
   };
 }
@@ -1192,6 +1268,44 @@ function createUnifiedMentorProvider({
 
       // Default: local
       return await localProvider.analyze(request);
+    },
+
+    async generateText(request = {}) {
+      if (preferredProvider === "local") {
+        throw providerError("AI_NOT_CONFIGURED", "Live AI doubt assistant is unavailable when provider mode is set to local.", 503);
+      }
+
+      if (preferredProvider === "gemini") {
+        if (geminiProvider && typeof geminiProvider.generateText === "function") {
+          try {
+            return await geminiProvider.generateText(request);
+          } catch (geminiError) {
+            if (openAiProvider && typeof openAiProvider.generateText === "function" && env.AI_MENTOR_ENABLE_FALLBACK === "true") {
+              return await openAiProvider.generateText(request);
+            }
+            throw geminiError;
+          }
+        }
+        if (openAiProvider && typeof openAiProvider.generateText === "function") {
+          return await openAiProvider.generateText(request);
+        }
+      } else if (preferredProvider === "openai") {
+        if (openAiProvider && typeof openAiProvider.generateText === "function") {
+          try {
+            return await openAiProvider.generateText(request);
+          } catch (openAiError) {
+            if (geminiProvider && typeof geminiProvider.generateText === "function" && env.AI_MENTOR_ENABLE_FALLBACK === "true") {
+              return await geminiProvider.generateText(request);
+            }
+            throw openAiError;
+          }
+        }
+        if (geminiProvider && typeof geminiProvider.generateText === "function") {
+          return await geminiProvider.generateText(request);
+        }
+      }
+
+      throw providerError("AI_NOT_CONFIGURED", "AI doubt assistant is unavailable right now because no live AI provider is configured.", 503);
     }
   };
 }

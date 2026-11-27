@@ -2,6 +2,7 @@
 
 const crypto = require("node:crypto");
 const { resolveProblemIdentity, buildProblemPromptContext } = require("./leetcode-problem-intelligence");
+const { searchProblems, fetchRemoteProblemMetadata } = require("./problem-intelligence-engine");
 const { validateGeneratedAnalysis } = require("./code-validation-pipeline");
 const { AiMentorCache } = require("./ai-mentor-cache");
 const { analyzeStudentCode } = require("./student-code-intelligence");
@@ -26,6 +27,16 @@ const {
   buildTutorLessonContent
 } = require("./personalized-learning-engine");
 const {
+  EMPTY_NOTES_MESSAGE,
+  CURRICULUM_TOPICS,
+  resolveCatalogId,
+  getConceptCatalogEntry,
+  listConceptCatalog,
+  selectMockTestQuestions,
+  sanitizeMockQuestionForClient,
+  getMockQuestionById
+} = require("./learning-content-catalog");
+const {
   INTERVIEW_MODES,
   SESSION_STATUS,
   INTERVIEW_STAGES,
@@ -39,9 +50,10 @@ const {
   runInterviewCode,
   evaluateInterviewSession
 } = require("./mock-interview-engine");
+const { buildAdaptiveAlgorithmTrace, generateLearningStepGuide } = require("./learning-mode-and-trace-engine");
 
 const MODES = Object.freeze([
-  "explain", "mistake", "hint", "complexity", "optimize", "dry-run", "teach",
+  "explain", "mistake", "hint", "complexity", "optimize", "dry-run", "teach", "learning",
   "brute-force", "optimal", "tle", "runtime-error", "compilation-error",
   "deep-analysis", "track-vars", "learn-concepts", "hints", "find-mistakes", "optimal-solution", "edge-cases", "code-comparison"
 ]);
@@ -77,7 +89,7 @@ function validateRequest(body, { maxSourceChars = 40_000, maxDescriptionChars = 
   const allowedKeys = new Set([
     "sourceCode", "language", "problemTitle", "problemSlug", "problemNumber",
     "problemUrl", "problemDescription", "mode", "submissionId", "retainSource",
-    "verdict", "submissionStatus"
+    "verdict", "submissionStatus", "executionSummary"
   ]);
 
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(key => !allowedKeys.has(key))) {
@@ -142,6 +154,17 @@ function validateRequest(body, { maxSourceChars = 40_000, maxDescriptionChars = 
 
   const resolvedTitle = problemTitle || (problemSlug ? problemSlug.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : (submissionId ? null : "Custom Code Review"));
 
+  const codeHash = crypto.createHash("sha256").update(
+    JSON.stringify([
+      sourceCode || "",
+      langKey || "python3",
+      resolvedTitle || "",
+      problemSlug || "",
+      problemDescription || "",
+      body.verdict || body.submissionStatus || ""
+    ])
+  ).digest("hex");
+
   return {
     sourceCode: sourceCode || "",
     language: langKey || (submissionId ? null : "python3"),
@@ -153,7 +176,9 @@ function validateRequest(body, { maxSourceChars = 40_000, maxDescriptionChars = 
     mode,
     submissionId,
     retainSource: body.retainSource === true,
-    verdict: safeText(body.verdict || body.submissionStatus, 100) || null
+    verdict: safeText(body.verdict || body.submissionStatus, 100) || null,
+    codeHash,
+    executionSummary: body.executionSummary && typeof body.executionSummary === "object" ? body.executionSummary : null
   };
 }
 
@@ -422,7 +447,8 @@ function providerInput(review) {
       description: review.problemDescription
     },
     code: review.sourceCode,
-    verdict: review.verdict
+    verdict: review.verdict,
+    measuredExecution: review.executionSummary || null
   });
 }
 
@@ -430,6 +456,7 @@ function publicReview(review) {
   return {
     id: review._id,
     inputHash: review.inputHash,
+    codeHash: review.codeHash || review.inputHash || null,
     problemTitle: review.problemTitle,
     problemUrl: review.problemUrl || null,
     problemSlug: review.problemSlug || null,
@@ -453,6 +480,7 @@ function createAiCodeMentorService({
   provider,
   executionProvider: externalExecutionProvider,
   cache: externalCache,
+  conceptCatalog = null,
   now = () => new Date(),
   dailyQuota = 10,
   reviewRetentionDays = 180,
@@ -480,6 +508,18 @@ function createAiCodeMentorService({
     : null;
   const learningProfiles = (db && typeof db.collection === "function")
     ? db.collection("aiLearningProfiles")
+    : null;
+  const conceptActivity = (db && typeof db.collection === "function")
+    ? db.collection("aiConceptActivity")
+    : null;
+  const mockTests = (db && typeof db.collection === "function")
+    ? db.collection("aiMockTests")
+    : null;
+  const notesProgress = (db && typeof db.collection === "function")
+    ? db.collection("aiLearningNotesProgress")
+    : null;
+  const leetcodeProblemsCol = (db && typeof db.collection === "function")
+    ? db.collection("leetcodeProblems")
     : null;
   const interviewSessions = (db && typeof db.collection === "function")
     ? db.collection("aiInterviewSessions")
@@ -712,11 +752,11 @@ function createAiCodeMentorService({
     }
 
     input.problemTitle = input.problemTitle || "LeetCode Submission";
-    input.verdict = input.verdict || "Accepted";
+    input.verdict = input.verdict || (submission?.verdict) || (input.mode === "learning" ? "Learning Mode" : "Unspecified");
     input.language = input.language || "python3";
 
-    // Verify source code is provided
-    if (!input.sourceCode || !input.sourceCode.trim()) {
+    // Verify source code is provided unless Learning Mode was explicitly chosen
+    if ((!input.sourceCode || !input.sourceCode.trim()) && input.mode !== "learning") {
       throw mentorError(
         "SOURCE_CODE_REQUIRED",
         "Original source code is unavailable for this submission. Please paste or import your solution.",
@@ -906,6 +946,14 @@ function createAiCodeMentorService({
       if (validated.solutions?.optimal?.code) {
         validated.optimalCode = validated.optimalCode || validated.solutions.optimal.code;
       }
+      if (!validated.algorithmVisual || !Array.isArray(validated.algorithmVisual.steps) || !validated.algorithmVisual.steps.length) {
+        validated.algorithmVisual = buildAdaptiveAlgorithmTrace({
+          problem,
+          analysis: validated,
+          sourceCode: input.sourceCode,
+          language: input.language
+        });
+      }
       if (validated.solutions?.bruteForce && (!validated.bruteForce || !validated.bruteForce.code)) {
         validated.bruteForce = {
           title: validated.solutions.bruteForce.title,
@@ -933,6 +981,7 @@ function createAiCodeMentorService({
         _id: id,
         userId: user.id,
         inputHash: isFallback ? null : inputHash,
+        codeHash: input.codeHash || null,
         isFallback,
         submissionId: submission?._id || null,
         problemTitle: submission?.problemTitle || problem.title || input.problemTitle || "LeetCode Submission",
@@ -1650,6 +1699,8 @@ function createAiCodeMentorService({
       language,
       problem,
       customTestCases: Array.isArray(body.customTestCases) ? body.customTestCases : [],
+      customInput: typeof body.customInput === "string" ? body.customInput : "",
+      customExpectedOutput: body.customExpectedOutput !== undefined ? body.customExpectedOutput : null,
       provider: executionProvider,
       timeoutMs: Number(body.timeoutMs) || undefined
     });
@@ -1761,15 +1812,16 @@ function createAiCodeMentorService({
     try {
       let cursor = collection.find(query);
       if (cursor && typeof cursor.sort === "function") {
-        cursor = cursor.sort({ createdAt: -1, submittedAt: -1, _id: -1 });
+        cursor = cursor.sort({ createdAt: -1, submittedAt: -1, activityDate: -1, _id: -1 });
       }
       if (cursor && typeof cursor.limit === "function") {
         cursor = cursor.limit(limit);
       }
       if (cursor && typeof cursor.toArray === "function") {
         let docs = await cursor.toArray();
-        if (query.userId) {
-          docs = docs.filter(d => d.userId === query.userId || d.memberId === query.userId);
+        if (query.userId || query.memberId) {
+          const targetId = query.userId || query.memberId;
+          docs = docs.filter(d => d.userId === targetId || d.memberId === targetId);
         }
         return docs;
       }
@@ -1779,21 +1831,91 @@ function createAiCodeMentorService({
     }
   }
 
+  async function loadUserLearningRecords(userId) {
+    const [
+      userReviews,
+      userExecutions,
+      userSubmissions,
+      lcByMember,
+      lcByUser,
+      userRevisions,
+      userActivity,
+      userMockTests,
+      userNotesProgress
+    ] = await Promise.all([
+      safeFindAll(reviews, { userId }, 150),
+      safeFindAll(executions, { userId }, 150),
+      safeFindAll(submissions, { userId }, 150),
+      safeFindAll(leetcodeSubmissions, { memberId: userId }, 250),
+      safeFindAll(leetcodeSubmissions, { userId }, 250),
+      safeFindAll(revisions, { userId }, 100),
+      safeFindAll(conceptActivity, { userId }, 150),
+      safeFindAll(mockTests, { userId }, 50),
+      safeFindAll(notesProgress, { userId }, 50)
+    ]);
+
+    const seenLcIds = new Set();
+    const mergedSubmissions = [...userSubmissions];
+    for (const lc of [...lcByMember, ...lcByUser]) {
+      const key = lc?._id ? String(lc._id) : `${lc?.titleSlug || lc?.problemSlug || lc?.problemIdentifier || ""}:${lc?.timestamp || lc?.activityDate || ""}`;
+      if (seenLcIds.has(key)) continue;
+      seenLcIds.add(key);
+      mergedSubmissions.push(lc);
+    }
+
+    // Batch-read cached LeetCode problem difficulty/topicTags if leetcodeProblems collection exists
+    const problemMetadataMap = {};
+    if (leetcodeProblemsCol && typeof leetcodeProblemsCol.findOne === "function") {
+      const slugs = new Set();
+      for (const s of mergedSubmissions) {
+        const sl = String(s.problemSlug || s.titleSlug || s.problemIdentifier || "").trim().toLowerCase();
+        if (sl) slugs.add(sl);
+      }
+      await Promise.all(Array.from(slugs).slice(0, 60).map(async (slug) => {
+        try {
+          const doc = await leetcodeProblemsCol.findOne({ _id: slug });
+          if (doc) problemMetadataMap[slug] = doc;
+        } catch (_err) {
+          // ignore cache lookup miss
+        }
+      }));
+    }
+
+    return {
+      userReviews,
+      userExecutions,
+      userSubmissions: mergedSubmissions,
+      userRevisions,
+      userActivity,
+      userMockTests,
+      userNotesProgress,
+      problemMetadataMap
+    };
+  }
+
   async function getLearningProfile(user) {
     if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
 
-    const [userReviews, userExecutions, userSubmissions, userRevisions] = await Promise.all([
-      safeFindAll(reviews, { userId: user.id }, 150),
-      safeFindAll(executions, { userId: user.id }, 150),
-      safeFindAll(submissions, { userId: user.id }, 150),
-      safeFindAll(revisions, { userId: user.id }, 100)
-    ]);
+    const {
+      userReviews,
+      userExecutions,
+      userSubmissions,
+      userRevisions,
+      userActivity,
+      userMockTests,
+      userNotesProgress,
+      problemMetadataMap
+    } = await loadUserLearningRecords(user.id);
 
     const profile = buildStudentLearningProfile({
       reviews: userReviews,
       executions: userExecutions,
       submissions: userSubmissions,
       revisions: userRevisions,
+      conceptActivity: userActivity,
+      mockTests: userMockTests,
+      notesProgress: userNotesProgress,
+      problemMetadataMap,
       now: now()
     });
 
@@ -1812,6 +1934,497 @@ function createAiCodeMentorService({
     }
 
     return profile;
+  }
+
+  async function recordConceptActivity(user, body = {}) {
+    if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
+    const rawConceptId = String(body.conceptId || "").trim();
+    const conceptId = resolveCatalogId(rawConceptId) || rawConceptId;
+    const catalogEntry = getConceptCatalogEntry(conceptId, conceptCatalog);
+    if (!conceptId || (!CONCEPT_TAXONOMY[conceptId] && !catalogEntry)) {
+      throw mentorError("INVALID_CONCEPT", `Unknown concept ID: ${conceptId || "missing"}.`, 400);
+    }
+
+    const action = ["open_concept", "study_notes", "open_practice", "ask_ai", "complete_revision", "mock_test"].includes(body.action)
+      ? body.action
+      : "open_concept";
+
+    const activityDoc = {
+      _id: `cact:${crypto.randomUUID()}`,
+      userId: user.id,
+      conceptId,
+      action,
+      problemSlug: typeof body.problemSlug === "string" ? body.problemSlug.slice(0, 140) : null,
+      createdAt: now()
+    };
+
+    if (conceptActivity && typeof conceptActivity.insertOne === "function") {
+      try {
+        await conceptActivity.insertOne(activityDoc);
+      } catch (_err) {
+        // non-blocking
+      }
+    }
+
+    return {
+      success: true,
+      activity: activityDoc
+    };
+  }
+
+  async function saveNotesProgress(user, conceptIdRaw, body = {}) {
+    if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
+    const conceptId = resolveCatalogId(String(conceptIdRaw || "").trim());
+    const catalogEntry = getConceptCatalogEntry(conceptId, conceptCatalog);
+    if (!conceptId || !catalogEntry) {
+      throw mentorError("INVALID_CONCEPT", `Unknown concept ID: ${conceptIdRaw || "missing"}.`, 404);
+    }
+
+    const sectionKey = String(body.sectionKey || "").trim().slice(0, 64);
+    if (!sectionKey) {
+      throw mentorError("INVALID_SECTION", "sectionKey is required.", 400);
+    }
+    const completed = body.completed !== false;
+
+    const docId = `${user.id}:${conceptId}`;
+    let existing = null;
+    if (notesProgress && typeof notesProgress.findOne === "function") {
+      existing = await notesProgress.findOne({ _id: docId }).catch(() => null);
+    }
+    const set = new Set(Array.isArray(existing?.sectionsCompleted) ? existing.sectionsCompleted : []);
+    if (completed) set.add(sectionKey);
+    else set.delete(sectionKey);
+
+    const sectionsCompleted = Array.from(set);
+    const updatedDoc = {
+      _id: docId,
+      userId: user.id,
+      conceptId,
+      sectionsCompleted,
+      updatedAt: now()
+    };
+
+    if (notesProgress && typeof notesProgress.updateOne === "function") {
+      await notesProgress.updateOne(
+        { _id: docId },
+        { $set: updatedDoc },
+        { upsert: true }
+      );
+    }
+
+    return {
+      success: true,
+      conceptId,
+      sectionsCompleted
+    };
+  }
+
+  async function getConceptDetail(user, conceptIdRaw) {
+    if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
+    const rawId = String(conceptIdRaw || "").trim();
+    const conceptId = resolveCatalogId(rawId) || rawId;
+    const taxonomyMeta = CONCEPT_TAXONOMY[rawId] || CONCEPT_TAXONOMY[conceptId];
+    const catalogEntry = getConceptCatalogEntry(conceptId, conceptCatalog);
+    if (!conceptId || (!taxonomyMeta && !catalogEntry)) {
+      throw mentorError("INVALID_CONCEPT", `Unknown concept ID: ${conceptIdRaw || "missing"}.`, 404);
+    }
+
+    const records = await loadUserLearningRecords(user.id);
+    const profile = buildStudentLearningProfile({
+      reviews: records.userReviews,
+      executions: records.userExecutions,
+      submissions: records.userSubmissions,
+      revisions: records.userRevisions,
+      conceptActivity: records.userActivity,
+      mockTests: records.userMockTests,
+      notesProgress: records.userNotesProgress,
+      problemMetadataMap: records.problemMetadataMap,
+      now: now()
+    });
+
+    const curriculumProgress = profile.curriculumTopics?.find(t => t.id === conceptId) || null;
+    const legacyProgress = profile.conceptMastery?.[rawId] || profile.conceptMastery?.[conceptId] || null;
+    const conceptProgress = curriculumProgress || legacyProgress;
+    const revisionStatus = profile.topicRevisionSchedule?.all?.find(r => r.conceptId === conceptId)
+      || profile.revisionSchedule?.all?.find(r => r.conceptId === conceptId)
+      || null;
+
+    // Enrich topic practice problems with real per-user history
+    const practiceMap = Object.fromEntries((profile.practiceCatalog || []).map(p => [p.slug, p]));
+    const practiceProblems = (catalogEntry?.practiceProblems || []).map(p => {
+      const live = practiceMap[String(p.slug || "").toLowerCase()];
+      return {
+        ...p,
+        userStatus: live?.userStatus || "not_started",
+        attemptCount: live?.attemptCount || 0,
+        lastVerdict: live?.lastVerdict || null,
+        lastAttemptAt: live?.lastAttemptAt || null
+      };
+    });
+
+    // Real diagnosed mistakes mapped to this topic
+    const conceptMistakes = [];
+    for (const review of records.userReviews) {
+      const diagnosis = review.analysis?.mistakeDiagnosis;
+      if (!diagnosis || !diagnosis.hasMistake) continue;
+      const detectedTax = detectConceptsForProblem({
+        problemTitle: review.problemTitle || "",
+        problemSlug: review.problemSlug || "",
+        analysisConcepts: review.analysis?.concepts || []
+      });
+      const topicMatch = detectedTax.includes(conceptId)
+        || (catalogEntry?.taxonomyId && detectedTax.includes(catalogEntry.taxonomyId))
+        || practiceProblems.some(p => p.slug === String(review.problemSlug || "").toLowerCase());
+      if (!topicMatch) continue;
+      conceptMistakes.push({
+        problemSlug: review.problemSlug || "unknown",
+        problemTitle: review.problemTitle || review.problemSlug || "Unknown Problem",
+        title: diagnosis.title || "Implementation Mistake",
+        detail: diagnosis.detail || diagnosis.explanation || "",
+        counterExample: diagnosis.counterExample || diagnosis.counterexample || null,
+        suggestedFix: diagnosis.suggestedFix || diagnosis.suggestion || null,
+        date: review.createdAt || null
+      });
+    }
+
+    const topicMap = Object.fromEntries((profile.curriculumTopics || []).map(t => [t.id, t]));
+    const prerequisiteDetails = (catalogEntry?.prerequisites || taxonomyMeta?.prerequisites || []).map(pId => {
+      const pTopic = topicMap[pId] || profile.conceptMastery?.[pId];
+      return {
+        id: pId,
+        title: CURRICULUM_TOPICS[pId]?.title || CONCEPT_TAXONOMY[pId]?.title || pId,
+        masteryLevel: pTopic?.level || MASTERY_LEVELS.NOT_STARTED,
+        masteryStatusLabel: pTopic?.masteryStatusLabel || pTopic?.level || "Not Started"
+      };
+    });
+
+    // Verified topic MCQs for Section 9: Topic Assessment (without leaking correctOptionId)
+    const rawQuestions = selectMockTestQuestions({ topicIds: [conceptId], difficulty: "all", count: 5 });
+    const topicQuestions = rawQuestions.map(sanitizeMockQuestionForClient);
+
+    return {
+      concept: {
+        id: conceptId,
+        title: catalogEntry?.title || taxonomyMeta?.title || conceptId,
+        category: catalogEntry?.category || taxonomyMeta?.category || "DSA Topic",
+        order: catalogEntry?.order || taxonomyMeta?.order || 99,
+        difficulty: catalogEntry?.difficulty || "Intermediate",
+        summary: catalogEntry?.summary || taxonomyMeta?.description || "",
+        prerequisites: prerequisiteDetails.map(p => p.id),
+        prerequisiteDetails,
+        visualizerLink: catalogEntry?.visualizerLink || null
+      },
+      content: {
+        contentStatus: catalogEntry?.contentStatus || "awaiting_notes",
+        hasNotes: Boolean(catalogEntry?.hasNotes),
+        hasExamples: Boolean(catalogEntry?.hasExamples),
+        hasVideos: Boolean(catalogEntry?.hasVideos),
+        emptyNotesMessage: catalogEntry?.emptyNotesMessage || EMPTY_NOTES_MESSAGE,
+        conceptUnderstanding: catalogEntry?.conceptUnderstanding || null,
+        javaNotes: catalogEntry?.javaNotes || [],
+        patternsAndRules: catalogEntry?.patternsAndRules || [],
+        workedJavaExamples: catalogEntry?.workedJavaExamples || [],
+        dryRuns: catalogEntry?.dryRuns || [],
+        complexitySummary: catalogEntry?.complexitySummary || null,
+        commonMistakesGuide: catalogEntry?.commonMistakesGuide || [],
+        resources: catalogEntry?.resources || [],
+        videos: catalogEntry?.videos || [],
+        notes: catalogEntry?.notes || [],
+        examples: catalogEntry?.examples || []
+      },
+      practiceProblems,
+      progress: conceptProgress,
+      mistakes: conceptMistakes,
+      revisionStatus,
+      completedRevisions: records.userRevisions.filter(r => r.conceptId === conceptId || resolveCatalogId(r.conceptId) === conceptId).slice(0, 5),
+      topicQuestions,
+      askAiQuickQuestions: [
+        "Explain this concept in simpler words.",
+        "When should I recognize and choose this pattern?",
+        "Walk me through the core Java template.",
+        "What common mistakes should I avoid here?",
+        "What prerequisites help most before this topic?"
+      ]
+    };
+  }
+
+  async function startMockTest(user, body = {}) {
+    if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
+    const topicIds = Array.isArray(body.topicIds) ? body.topicIds.map(String).filter(Boolean) : [];
+    const difficulty = String(body.difficulty || "all");
+    const count = Math.max(1, Math.min(20, Number(body.questionCount) || 5));
+    const timeLimitMinutes = Math.max(0, Math.min(120, Number(body.timeLimitMinutes ?? 15)));
+
+    const selected = selectMockTestQuestions({ topicIds, difficulty, count });
+    if (selected.length === 0) {
+      throw mentorError("NO_QUESTIONS_AVAILABLE", "No verified mock test questions match the selected topic and difficulty filters yet.", 400);
+    }
+
+    const startedAt = now();
+    const testId = `mtest:${crypto.randomUUID()}`;
+    const doc = {
+      _id: testId,
+      testId,
+      userId: user.id,
+      kind: body.kind || "mock_test",
+      title: topicIds.length === 1
+        ? `${CURRICULUM_TOPICS[resolveCatalogId(topicIds[0])]?.title || topicIds[0]} Assessment`
+        : `DSA Mock Test (${selected.length} Qs)`,
+      topicIds: topicIds.length ? topicIds.map(t => resolveCatalogId(t) || t) : Array.from(new Set(selected.map(q => q.topicId))),
+      difficulty,
+      totalQuestions: selected.length,
+      questionIds: selected.map(q => q.id),
+      timeLimitMinutes,
+      status: "in_progress",
+      startedAt,
+      expiresAt: timeLimitMinutes > 0 ? new Date(startedAt.getTime() + timeLimitMinutes * 60000) : null
+    };
+
+    if (mockTests && typeof mockTests.insertOne === "function") {
+      await mockTests.insertOne(doc);
+    }
+
+    return {
+      testId,
+      title: doc.title,
+      status: doc.status,
+      difficulty: doc.difficulty,
+      totalQuestions: doc.totalQuestions,
+      timeLimitMinutes: doc.timeLimitMinutes,
+      startedAt: doc.startedAt,
+      expiresAt: doc.expiresAt,
+      evaluatorNotice: "Concept MCQs are graded server-side against verified answer keys. Live external coding judge runs are handled separately via Daily Workspace / AI Code Mentor.",
+      questions: selected.map(sanitizeMockQuestionForClient)
+    };
+  }
+
+  async function submitMockTest(user, testId, body = {}) {
+    if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
+    const cleanTestId = String(testId || "").trim();
+    if (!cleanTestId) throw mentorError("TEST_NOT_FOUND", "Mock test ID is required.", 400);
+
+    let testDoc = null;
+    if (mockTests && typeof mockTests.findOne === "function") {
+      testDoc = await mockTests.findOne({ _id: cleanTestId });
+    }
+    if (!testDoc || testDoc.userId !== user.id) {
+      throw mentorError("TEST_NOT_FOUND", "Mock test session was not found.", 404);
+    }
+
+    if (testDoc.status === "completed") {
+      return testDoc;
+    }
+
+    const submittedAnswers = body.answers && typeof body.answers === "object" ? body.answers : {};
+    const results = [];
+    const topicBreakdown = {};
+    let correctCount = 0;
+    let incorrectCount = 0;
+    let unansweredCount = 0;
+
+    for (const qId of testDoc.questionIds || []) {
+      const q = getMockQuestionById(qId);
+      if (!q) continue;
+      const selectedOptionId = submittedAnswers[qId] ? String(submittedAnswers[qId]).trim() : null;
+      let outcome = "unanswered";
+      if (!selectedOptionId) {
+        unansweredCount += 1;
+      } else if (selectedOptionId === q.correctOptionId) {
+        outcome = "correct";
+        correctCount += 1;
+      } else {
+        outcome = "incorrect";
+        incorrectCount += 1;
+      }
+
+      if (!topicBreakdown[q.topicId]) {
+        topicBreakdown[q.topicId] = {
+          topicId: q.topicId,
+          topicTitle: CURRICULUM_TOPICS[q.topicId]?.title || q.topicId,
+          correct: 0,
+          total: 0,
+          accuracy: 0
+        };
+      }
+      topicBreakdown[q.topicId].total += 1;
+      if (outcome === "correct") topicBreakdown[q.topicId].correct += 1;
+      topicBreakdown[q.topicId].accuracy = Math.round((topicBreakdown[q.topicId].correct / topicBreakdown[q.topicId].total) * 100);
+
+      results.push({
+        questionId: q.id,
+        topicId: q.topicId,
+        topicTitle: CURRICULUM_TOPICS[q.topicId]?.title || q.topicId,
+        difficulty: q.difficulty,
+        question: q.question,
+        options: q.options,
+        selectedOptionId,
+        correctOptionId: q.correctOptionId,
+        outcome,
+        explanation: q.explanation
+      });
+    }
+
+    const totalQuestions = results.length;
+    const scorePercent = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+    const completedAt = now();
+
+    const updateFields = {
+      status: "completed",
+      answers: submittedAnswers,
+      correctCount,
+      incorrectCount,
+      unansweredCount,
+      totalQuestions,
+      scorePercent,
+      topicBreakdown,
+      results,
+      completedAt
+    };
+
+    if (mockTests && typeof mockTests.updateOne === "function") {
+      await mockTests.updateOne({ _id: cleanTestId, userId: user.id }, { $set: updateFields });
+    }
+
+    const refreshedProfile = await getLearningProfile(user);
+
+    return {
+      testId: cleanTestId,
+      title: testDoc.title,
+      ...updateFields,
+      profile: refreshedProfile
+    };
+  }
+
+  async function submitTopicAssessment(user, conceptIdRaw, body = {}) {
+    if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
+    const conceptId = resolveCatalogId(String(conceptIdRaw || "").trim());
+    if (!conceptId || !CURRICULUM_TOPICS[conceptId]) {
+      throw mentorError("INVALID_CONCEPT", `Unknown concept ID: ${conceptIdRaw || "missing"}.`, 404);
+    }
+    const started = await startMockTest(user, {
+      topicIds: [conceptId],
+      difficulty: "all",
+      questionCount: 5,
+      timeLimitMinutes: 0,
+      kind: "topic_assessment"
+    });
+    return await submitMockTest(user, started.testId, { answers: body.answers || {} });
+  }
+
+  async function listMockTests(user) {
+    if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
+    const rows = await safeFindAll(mockTests, { userId: user.id }, 30);
+    return rows.map(m => ({
+      testId: m.testId || m._id,
+      title: m.title || "DSA Mock Test",
+      kind: m.kind || "mock_test",
+      status: m.status,
+      topicIds: m.topicIds || [],
+      difficulty: m.difficulty || "all",
+      totalQuestions: m.totalQuestions || 0,
+      correctCount: m.correctCount || 0,
+      incorrectCount: m.incorrectCount || 0,
+      unansweredCount: m.unansweredCount || 0,
+      scorePercent: m.scorePercent || 0,
+      startedAt: m.startedAt,
+      completedAt: m.completedAt || null,
+      results: m.results || null
+    }));
+  }
+
+  async function askConceptDoubt(user, body = {}) {
+    if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
+    const conceptId = String(body.conceptId || "").trim();
+    const question = String(body.question || "").trim();
+    const contextProblemSlug = body.contextProblemSlug ? String(body.contextProblemSlug).trim().slice(0, 140) : null;
+
+    if (!conceptId || (!CONCEPT_TAXONOMY[conceptId] && !getConceptCatalogEntry(conceptId, conceptCatalog))) {
+      throw mentorError("INVALID_CONCEPT", `Unknown concept ID: ${conceptId || "missing"}.`, 400);
+    }
+    if (!question) {
+      throw mentorError("INVALID_QUESTION", "Please enter a question about this concept.", 400);
+    }
+    if (question.length > 1200) {
+      throw mentorError("INVALID_QUESTION", "Question must be 1200 characters or less.", 400);
+    }
+
+    await recordConceptActivity(user, { conceptId, action: "ask_ai", problemSlug: contextProblemSlug });
+
+    const catalogEntry = getConceptCatalogEntry(conceptId, conceptCatalog);
+    const taxonomyMeta = CONCEPT_TAXONOMY[conceptId] || {};
+    const prereqTitles = (catalogEntry?.prerequisites || taxonomyMeta.prerequisites || [])
+      .map(pId => CONCEPT_TAXONOMY[pId]?.title || pId);
+
+    const hasSuppliedNotes = Boolean(catalogEntry?.notes?.length);
+    const notesContext = hasSuppliedNotes
+      ? catalogEntry.notes
+        .map(n => `### ${n.heading || "Note"}\n${n.body || ""}${n.codeSnippet ? `\n\`\`\`${n.language || ""}\n${n.codeSnippet}\n\`\`\`` : ""}`)
+        .join("\n\n")
+      : "Official authored notes for this topic are not yet available in DSAverse.";
+
+    const systemPrompt = [
+      "You are Ada, a patient and clear DSA teacher inside DSAverse Learning Coach.",
+      "Explain clearly in simple words suitable for a student learning this topic step by step.",
+      "Do not pretend that missing official course notes exist; if no authored notes were supplied, be transparent and explain conceptually using concrete, accurate reasoning.",
+      "Use short headings or numbered steps when helpful, and include a crisp trace or example when explaining an algorithm."
+    ].join(" ");
+
+    const userPrompt = [
+      `Active Concept: ${catalogEntry?.title || taxonomyMeta.title || conceptId} (${catalogEntry?.category || taxonomyMeta.category || "DSA"})`,
+      `Topic Summary: ${catalogEntry?.summary || taxonomyMeta.description || ""}`,
+      `Prerequisites: ${prereqTitles.length ? prereqTitles.join(", ") : "None"}`,
+      contextProblemSlug ? `Related Practice Problem: ${contextProblemSlug}` : "",
+      `Supplied Learning Material:\n${notesContext}`,
+      `Student Question: ${question}`
+    ].filter(Boolean).join("\n\n");
+
+    if (!provider || typeof provider.generateText !== "function" || provider.providerName === "local") {
+      return {
+        configured: false,
+        available: false,
+        conceptId,
+        question,
+        answer: null,
+        groundedInAuthorNotes: hasSuppliedNotes,
+        message: "AI doubt assistant is unavailable right now because no live AI provider is configured."
+      };
+    }
+
+    try {
+      const result = await provider.generateText({ systemPrompt, userPrompt, temperature: 0.3 });
+      return {
+        configured: true,
+        available: true,
+        conceptId,
+        question,
+        answer: result.text,
+        provider: result.provider || provider.providerName || "ai",
+        model: result.model || provider.model || null,
+        groundedInAuthorNotes: hasSuppliedNotes,
+        noteDisclosure: hasSuppliedNotes ? null : "Answered directly by AI Tutor (official topic notes have not been published yet)."
+      };
+    } catch (error) {
+      if (error?.code === "AI_NOT_CONFIGURED") {
+        return {
+          configured: false,
+          available: false,
+          conceptId,
+          question,
+          answer: null,
+          groundedInAuthorNotes: hasSuppliedNotes,
+          message: error.message || "AI doubt assistant is unavailable right now because no live AI provider is configured."
+        };
+      }
+      return {
+        configured: true,
+        available: false,
+        conceptId,
+        question,
+        answer: null,
+        groundedInAuthorNotes: hasSuppliedNotes,
+        message: error?.message || "AI doubt assistant is temporarily unavailable. Please try again later."
+      };
+    }
   }
 
   async function getConceptMastery(user) {
@@ -1837,16 +2450,18 @@ function createAiCodeMentorService({
 
   async function completeRevision(user, body = {}) {
     if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
-    const conceptId = body.conceptId;
-    if (!conceptId || !CONCEPT_TAXONOMY[conceptId]) {
-      throw mentorError("INVALID_CONCEPT", `Unknown concept ID: ${conceptId || "missing"}.`, 400);
+    const rawConceptId = String(body.conceptId || "").trim();
+    const resolvedId = resolveCatalogId(rawConceptId) || rawConceptId;
+    const topicMeta = CURRICULUM_TOPICS[resolvedId] || CONCEPT_TAXONOMY[rawConceptId] || CONCEPT_TAXONOMY[resolvedId];
+    if (!rawConceptId || !topicMeta) {
+      throw mentorError("INVALID_CONCEPT", `Unknown concept ID: ${rawConceptId || "missing"}.`, 400);
     }
 
     const revisionDoc = {
       _id: `rev:${crypto.randomUUID()}`,
       userId: user.id,
-      conceptId,
-      conceptTitle: CONCEPT_TAXONOMY[conceptId].title,
+      conceptId: CURRICULUM_TOPICS[resolvedId] ? resolvedId : rawConceptId,
+      conceptTitle: topicMeta.title,
       outcome: body.outcome || "completed",
       notes: typeof body.notes === "string" ? body.notes.slice(0, 1000) : null,
       completedAt: now()
@@ -1856,11 +2471,13 @@ function createAiCodeMentorService({
       await revisions.insertOne(revisionDoc);
     }
 
-    const updatedSchedule = await getRevisionSchedule(user);
+    const updatedProfile = await getLearningProfile(user);
     return {
       success: true,
       completedRevision: revisionDoc,
-      revisionSchedule: updatedSchedule
+      revisionSchedule: updatedProfile.revisionSchedule,
+      topicRevisionSchedule: updatedProfile.topicRevisionSchedule,
+      profile: updatedProfile
     };
   }
 
@@ -1903,6 +2520,17 @@ function createAiCodeMentorService({
               text: aiResponse.text,
               provider: provider.providerName || "gemini",
               model: provider.model || null,
+              enhancedByAi: true
+            };
+          }
+        } else if (typeof provider.generateText === "function") {
+          const aiResponse = await provider.generateText({ systemPrompt, userPrompt: userMessage });
+          if (aiResponse && aiResponse.text) {
+            return {
+              ...baseContent,
+              text: aiResponse.text,
+              provider: aiResponse.provider || provider.providerName || "gemini",
+              model: aiResponse.model || provider.model || null,
               enhancedByAi: true
             };
           }
@@ -2107,9 +2735,45 @@ function createAiCodeMentorService({
     return session.report;
   }
 
+  function searchCatalogProblems(query = "") {
+    return searchProblems(query);
+  }
+
+  async function resolveProblemMetadata(query = {}) {
+    return await fetchRemoteProblemMetadata(query);
+  }
+
+  async function generateLearningGuide(user, body = {}) {
+    if (!user?.id) throw mentorError("MEMBER_REQUIRED", "Member authentication required.", 401);
+    const problemTitle = String(body.problemTitle || "").trim();
+    const problemSlug = String(body.problemSlug || "").trim();
+    const problemDescription = String(body.problemDescription || "").trim();
+    if (!problemTitle && !problemSlug && problemDescription.length < 10) {
+      throw mentorError("PROBLEM_REQUIRED", "Provide a problem title or description to begin Learning Mode.", 400);
+    }
+    const language = LANGUAGES.includes(String(body.language || "").toLowerCase())
+      ? String(body.language).toLowerCase()
+      : "python3";
+    return await generateLearningStepGuide({
+      action: String(body.action || "overview"),
+      stage: String(body.stage || "understand"),
+      hintIndex: Number(body.hintIndex) || 1,
+      problem: body.problem || {},
+      problemTitle,
+      problemSlug,
+      problemDescription,
+      language,
+      sourceCode: typeof body.sourceCode === "string" ? body.sourceCode : "",
+      provider
+    });
+  }
+
   return {
     cache,
     createReview,
+    generateLearningGuide,
+    searchCatalogProblems,
+    resolveProblemMetadata,
     getOptimalSolution,
     generateSolutions,
     executeCode,
@@ -2121,6 +2785,15 @@ function createAiCodeMentorService({
     getRevisionSchedule,
     completeRevision,
     generateTutorLesson,
+    getConceptDetail,
+    recordConceptActivity,
+    saveNotesProgress,
+    askConceptDoubt,
+    startMockTest,
+    submitMockTest,
+    submitTopicAssessment,
+    listMockTests,
+    listConceptCatalog: () => listConceptCatalog(conceptCatalog),
     createInterview,
     listInterviews,
     getInterview,

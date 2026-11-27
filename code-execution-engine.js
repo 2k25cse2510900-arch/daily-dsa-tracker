@@ -350,12 +350,16 @@ __run_dsa_harness();
     const testInvocations = testCases.map(tc => {
       const rawArgs = parseInputArguments(tc.input);
       const formattedArgs = rawArgs.map(arg => {
-        // Convert [1,2,3] to new int[]{1, 2, 3}
+        if (arg.startsWith("[[") && arg.endsWith("]]")) {
+          const inner = arg.slice(1, -1).replace(/\[/g, "{").replace(/\]/g, "}");
+          return `new int[][]{${inner}}`;
+        }
         if (arg.startsWith("[") && arg.endsWith("]")) {
+          const inner = arg.slice(1, -1);
           if (arg.includes('"') || arg.includes("'")) {
-            return `new String[]${arg.replace(/'/g, '"')}`;
+            return `new String[]{${inner.replace(/'/g, '"')}}`;
           }
-          return `new int[]${arg}`;
+          return `new int[]{${inner}}`;
         }
         return arg;
       }).join(", ");
@@ -363,7 +367,7 @@ __run_dsa_harness();
       return `        try {
             Solution sol = new Solution();
             Object res = sol.${methodName}(${formattedArgs});
-            System.out.println("${TEST_DELIM_PREFIX}${tc.id}__:" + String.valueOf(res));
+            System.out.println("${TEST_DELIM_PREFIX}${tc.id}__:" + __dsaFormat(res));
         } catch (Exception e) {
             System.out.println("${TEST_DELIM_PREFIX}${tc.id}__:ERROR:" + e.getClass().getSimpleName() + ": " + e.getMessage());
         }`;
@@ -375,6 +379,18 @@ import java.io.*;
 ${cleanCode}
 
 public class Main {
+    private static String __dsaFormat(Object val) {
+        if (val == null) return "null";
+        if (val instanceof int[]) return Arrays.toString((int[]) val).replace(" ", "");
+        if (val instanceof long[]) return Arrays.toString((long[]) val).replace(" ", "");
+        if (val instanceof double[]) return Arrays.toString((double[]) val).replace(" ", "");
+        if (val instanceof boolean[]) return Arrays.toString((boolean[]) val).replace(" ", "");
+        if (val instanceof char[]) return Arrays.toString((char[]) val).replace(" ", "");
+        if (val instanceof Object[]) return Arrays.deepToString((Object[]) val).replace(" ", "");
+        if (val instanceof Collection<?>) return String.valueOf(val).replace(" ", "");
+        return String.valueOf(val);
+    }
+
     public static void main(String[] args) {
 ${testInvocations || `        System.out.println("${TEST_DELIM_PREFIX}empty__:null");`}
     }
@@ -388,19 +404,36 @@ ${testInvocations || `        System.out.println("${TEST_DELIM_PREFIX}empty__:nu
       return { wrappedCode: cleanCode, harnessType: "standalone" };
     }
 
-    const testInvocations = testCases.map(tc => {
+    const testInvocations = testCases.map((tc, idx) => {
       const rawArgs = parseInputArguments(tc.input);
-      const formattedArgs = rawArgs.map(arg => {
-        if (arg.startsWith("[") && arg.endsWith("]")) {
-          return "{" + arg.slice(1, -1) + "}";
+      const argDecls = [];
+      const argNames = [];
+      rawArgs.forEach((arg, aIdx) => {
+        const varName = `arg_${idx}_${aIdx}`;
+        if (arg.startsWith("[[") && arg.endsWith("]]")) {
+          const inner = arg.slice(1, -1).replace(/\[/g, "{").replace(/\]/g, "}");
+          argDecls.push(`        vector<vector<int>> ${varName} = {${inner}};`);
+          argNames.push(varName);
+        } else if (arg.startsWith("[") && arg.endsWith("]")) {
+          const inner = arg.slice(1, -1);
+          if (arg.includes('"') || arg.includes("'")) {
+            argDecls.push(`        vector<string> ${varName} = {${inner.replace(/'/g, '"')}};`);
+          } else {
+            argDecls.push(`        vector<int> ${varName} = {${inner}};`);
+          }
+          argNames.push(varName);
+        } else {
+          argNames.push(arg);
         }
-        return arg;
-      }).join(", ");
+      });
 
       return `    try {
+${argDecls.join("\n")}
         Solution sol;
-        auto res = sol.${methodName}(${formattedArgs});
-        cout << "${TEST_DELIM_PREFIX}${tc.id}__:" << boolalpha << res << endl;
+        auto res = sol.${methodName}(${argNames.join(", ")});
+        cout << "${TEST_DELIM_PREFIX}${tc.id}__:";
+        __dsaPrint(res);
+        cout << endl;
     } catch (const exception& e) {
         cout << "${TEST_DELIM_PREFIX}${tc.id}__:ERROR:" << e.what() << endl;
     }`;
@@ -412,11 +445,32 @@ ${testInvocations || `        System.out.println("${TEST_DELIM_PREFIX}empty__:nu
 #include <algorithm>
 #include <unordered_map>
 #include <unordered_set>
+#include <map>
+#include <set>
 #include <queue>
 #include <stack>
 #include <cmath>
 
 using namespace std;
+
+template <typename T>
+void __dsaPrint(const T& v) { cout << boolalpha << v; }
+inline void __dsaPrint(const string& s) { cout << s; }
+inline void __dsaPrint(const vector<int>& v) {
+    cout << "[";
+    for (size_t i = 0; i < v.size(); ++i) { if (i) cout << ","; cout << v[i]; }
+    cout << "]";
+}
+inline void __dsaPrint(const vector<string>& v) {
+    cout << "[";
+    for (size_t i = 0; i < v.size(); ++i) { if (i) cout << ","; cout << "\\"" << v[i] << "\\""; }
+    cout << "]";
+}
+inline void __dsaPrint(const vector<vector<int>>& v) {
+    cout << "[";
+    for (size_t i = 0; i < v.size(); ++i) { if (i) cout << ","; __dsaPrint(v[i]); }
+    cout << "]";
+}
 
 ${cleanCode}
 
@@ -526,15 +580,80 @@ class SandboxedProcessExecutionProvider {
     this.timeoutMs = options.timeoutMs || LIMITS.DEFAULT_TIMEOUT_MS;
   }
 
-  async execute({ wrappedCode, language }) {
-    const lang = normalizeExecutionLanguage(language);
+  async _runCommand(cmd, args, { cwd, env, timeoutMs, stdinText = "" }) {
+    const startTime = Date.now();
+    return await new Promise(resolve => {
+      let proc;
+      try {
+        proc = spawn(cmd, args, {
+          cwd,
+          timeout: timeoutMs,
+          env,
+          stdio: ["pipe", "pipe", "pipe"],
+          windowsHide: true
+        });
+      } catch (err) {
+        return resolve({
+          spawnError: err,
+          code: 1,
+          signal: null,
+          stdout: "",
+          stderr: err.message,
+          executionTimeMs: Date.now() - startTime
+        });
+      }
 
-    // Check if host supports runtime
-    if (lang !== "python3" && lang !== "python" && lang !== "javascript" && lang !== "typescript") {
+      let stdout = "";
+      let stderr = "";
+
+      if (proc.stdin) {
+        proc.stdin.on("error", () => {});
+        if (typeof stdinText === "string" && stdinText.length) {
+          proc.stdin.write(stdinText.slice(0, LIMITS.MAX_INPUT_BYTES));
+        }
+        proc.stdin.end();
+      }
+
+      proc.stdout.on("data", d => {
+        if (stdout.length < LIMITS.MAX_OUTPUT_BYTES) stdout += d;
+      });
+      proc.stderr.on("data", d => {
+        if (stderr.length < LIMITS.MAX_OUTPUT_BYTES) stderr += d;
+      });
+
+      proc.on("close", (code, signal) => {
+        resolve({
+          spawnError: null,
+          code,
+          signal,
+          stdout,
+          stderr,
+          executionTimeMs: Date.now() - startTime
+        });
+      });
+
+      proc.on("error", err => {
+        resolve({
+          spawnError: err,
+          code: 1,
+          signal: null,
+          stdout,
+          stderr: err.message,
+          executionTimeMs: Date.now() - startTime
+        });
+      });
+    });
+  }
+
+  async execute({ wrappedCode, language, stdinText = "", timeoutMs: overrideTimeoutMs }) {
+    const lang = normalizeExecutionLanguage(language);
+    const timeoutMs = Math.min(overrideTimeoutMs || this.timeoutMs, LIMITS.MAX_TIMEOUT_MS);
+
+    if (!["python3", "python", "java", "cpp", "javascript", "typescript"].includes(lang)) {
       return {
         status: "unsupported",
         stdout: "",
-        stderr: `Local sandboxed execution for language '${lang}' is not configured in this environment.`,
+        stderr: `Local sandboxed execution for language '${lang}' is not supported in this environment.`,
         compileOutput: null,
         executionTimeMs: 0,
         memoryKb: null,
@@ -543,9 +662,8 @@ class SandboxedProcessExecutionProvider {
     }
 
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "dsa-exec-"));
-    const startTime = Date.now();
 
-    // STRICT SANITIZATION: Environment variable purging
+    // STRICT SANITIZATION: Purge secrets (no GEMINI_API_KEY, MONGODB_URI, Firebase keys)
     const sanitizedEnv = {
       PATH: process.env.PATH || "",
       SYSTEMROOT: process.env.SYSTEMROOT || "",
@@ -557,140 +675,95 @@ class SandboxedProcessExecutionProvider {
       if (lang === "python3" || lang === "python") {
         const filePath = path.join(tempDir, "solution.py");
         fs.writeFileSync(filePath, wrappedCode, "utf8");
+        let run = await this._runCommand("python", [filePath], { cwd: tempDir, env: sanitizedEnv, timeoutMs, stdinText });
+        if (run.spawnError && run.spawnError.code === "ENOENT") {
+          run = await this._runCommand("python3", [filePath], { cwd: tempDir, env: sanitizedEnv, timeoutMs, stdinText });
+        }
+        if (run.spawnError) {
+          const isMissing = run.spawnError.code === "ENOENT";
+          return { status: isMissing ? "unsupported" : "unavailable", stdout: "", stderr: `Python runtime unavailable: ${run.spawnError.message}`, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: 1 };
+        }
+        if (run.signal === "SIGTERM" || run.signal === "SIGKILL" || run.executionTimeMs >= timeoutMs) {
+          return { status: "time_limit_exceeded", stdout: run.stdout, stderr: "Execution timed out (Time Limit Exceeded).", executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: 124 };
+        }
+        if (run.code !== 0 && !run.stdout.includes(TEST_DELIM_PREFIX)) {
+          const isSyntax = /SyntaxError|IndentationError|TabError/.test(run.stderr);
+          return { status: isSyntax ? "compilation_error" : "runtime_error", stdout: run.stdout, stderr: run.stderr, compileOutput: isSyntax ? run.stderr : null, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: run.code || 1 };
+        }
+        return { status: "completed", stdout: run.stdout, stderr: run.stderr, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: run.code || 0 };
+      }
 
-        return await new Promise(resolve => {
-          const proc = spawn("python", [filePath], {
-            timeout: this.timeoutMs,
-            env: sanitizedEnv, // Zero access to DSAverse application secrets
-            stdio: ["ignore", "pipe", "pipe"],
-            windowsHide: true
-          });
+      if (lang === "java") {
+        const pubMatch = wrappedCode.match(/public\s+class\s+([A-Za-z_]\w*)/);
+        const mainClass = pubMatch ? pubMatch[1] : "Main";
+        const javaFile = path.join(tempDir, `${mainClass}.java`);
+        fs.writeFileSync(javaFile, wrappedCode, "utf8");
 
-          let stdout = "";
-          let stderr = "";
+        const comp = await this._runCommand("javac", ["-encoding", "UTF-8", javaFile], { cwd: tempDir, env: sanitizedEnv, timeoutMs: 8000 });
+        if (comp.spawnError) {
+          const isMissing = comp.spawnError.code === "ENOENT";
+          return { status: isMissing ? "unsupported" : "unavailable", stdout: "", stderr: `Java compiler (javac) unavailable: ${comp.spawnError.message}`, executionTimeMs: comp.executionTimeMs, memoryKb: null, exitCode: 1 };
+        }
+        if (comp.code !== 0) {
+          return { status: "compilation_error", stdout: comp.stdout, stderr: comp.stderr || "Java compilation failed.", compileOutput: comp.stderr || comp.stdout, executionTimeMs: comp.executionTimeMs, memoryKb: null, exitCode: comp.code || 1 };
+        }
 
-          proc.stdout.on("data", d => {
-            if (stdout.length < LIMITS.MAX_OUTPUT_BYTES) stdout += d;
-          });
-          proc.stderr.on("data", d => {
-            if (stderr.length < LIMITS.MAX_OUTPUT_BYTES) stderr += d;
-          });
+        const run = await this._runCommand("java", ["-Xmx128m", "-cp", tempDir, mainClass], { cwd: tempDir, env: sanitizedEnv, timeoutMs, stdinText });
+        if (run.spawnError) {
+          return { status: run.spawnError.code === "ENOENT" ? "unsupported" : "unavailable", stdout: "", stderr: `Java runtime unavailable: ${run.spawnError.message}`, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: 1 };
+        }
+        if (run.signal === "SIGTERM" || run.signal === "SIGKILL" || run.executionTimeMs >= timeoutMs) {
+          return { status: "time_limit_exceeded", stdout: run.stdout, stderr: "Execution timed out (Time Limit Exceeded).", executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: 124 };
+        }
+        if (run.code !== 0 && !run.stdout.includes(TEST_DELIM_PREFIX)) {
+          return { status: "runtime_error", stdout: run.stdout, stderr: run.stderr || `Exited with status ${run.code}`, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: run.code || 1 };
+        }
+        return { status: "completed", stdout: run.stdout, stderr: run.stderr, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: run.code || 0 };
+      }
 
-          proc.on("close", (code, signal) => {
-            const executionTimeMs = Date.now() - startTime;
-            if (signal === "SIGTERM" || signal === "SIGKILL" || executionTimeMs >= this.timeoutMs) {
-              return resolve({
-                status: "time_limit_exceeded",
-                stdout,
-                stderr: "Execution timed out (Time Limit Exceeded).",
-                executionTimeMs,
-                memoryKb: null,
-                exitCode: 124
-              });
-            }
+      if (lang === "cpp") {
+        const cppFile = path.join(tempDir, "solution.cpp");
+        const exeName = process.platform === "win32" ? "solution.exe" : "solution.out";
+        const exeFile = path.join(tempDir, exeName);
+        fs.writeFileSync(cppFile, wrappedCode, "utf8");
 
-            if (code !== 0 && !stdout.includes(TEST_DELIM_PREFIX)) {
-              const isSyntax = stderr.includes("SyntaxError") || stderr.includes("IndentationError");
-              return resolve({
-                status: isSyntax ? "compilation_error" : "runtime_error",
-                stdout,
-                stderr,
-                executionTimeMs,
-                memoryKb: null,
-                exitCode: code || 1
-              });
-            }
+        const comp = await this._runCommand("g++", ["-std=c++17", "-O2", cppFile, "-o", exeFile], { cwd: tempDir, env: sanitizedEnv, timeoutMs: 8000 });
+        if (comp.spawnError) {
+          const isMissing = comp.spawnError.code === "ENOENT";
+          return { status: isMissing ? "unsupported" : "unavailable", stdout: "", stderr: `C++ compiler (g++) unavailable: ${comp.spawnError.message}`, executionTimeMs: comp.executionTimeMs, memoryKb: null, exitCode: 1 };
+        }
+        if (comp.code !== 0) {
+          return { status: "compilation_error", stdout: comp.stdout, stderr: comp.stderr || "C++ compilation failed.", compileOutput: comp.stderr || comp.stdout, executionTimeMs: comp.executionTimeMs, memoryKb: null, exitCode: comp.code || 1 };
+        }
 
-            resolve({
-              status: "completed",
-              stdout,
-              stderr,
-              executionTimeMs,
-              memoryKb: null,
-              exitCode: code || 0
-            });
-          });
-
-          proc.on("error", err => {
-            resolve({
-              status: "unavailable",
-              stdout: "",
-              stderr: `Subprocess error: ${err.message}`,
-              executionTimeMs: Date.now() - startTime,
-              memoryKb: null,
-              exitCode: 1
-            });
-          });
-        });
+        const run = await this._runCommand(exeFile, [], { cwd: tempDir, env: sanitizedEnv, timeoutMs, stdinText });
+        if (run.spawnError) {
+          return { status: "unavailable", stdout: "", stderr: `C++ binary failed to start: ${run.spawnError.message}`, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: 1 };
+        }
+        if (run.signal === "SIGTERM" || run.signal === "SIGKILL" || run.executionTimeMs >= timeoutMs) {
+          return { status: "time_limit_exceeded", stdout: run.stdout, stderr: "Execution timed out (Time Limit Exceeded).", executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: 124 };
+        }
+        if (run.code !== 0 && !run.stdout.includes(TEST_DELIM_PREFIX)) {
+          return { status: "runtime_error", stdout: run.stdout, stderr: run.stderr || `Process terminated with exit code ${run.code}`, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: run.code || 1 };
+        }
+        return { status: "completed", stdout: run.stdout, stderr: run.stderr, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: run.code || 0 };
       }
 
       if (lang === "javascript" || lang === "typescript") {
         const filePath = path.join(tempDir, "solution.js");
         fs.writeFileSync(filePath, wrappedCode, "utf8");
-
-        return await new Promise(resolve => {
-          const proc = spawn(process.execPath, ["--max-old-space-size=128", filePath], {
-            timeout: this.timeoutMs,
-            env: sanitizedEnv,
-            stdio: ["ignore", "pipe", "pipe"],
-            windowsHide: true
-          });
-
-          let stdout = "";
-          let stderr = "";
-
-          proc.stdout.on("data", d => {
-            if (stdout.length < LIMITS.MAX_OUTPUT_BYTES) stdout += d;
-          });
-          proc.stderr.on("data", d => {
-            if (stderr.length < LIMITS.MAX_OUTPUT_BYTES) stderr += d;
-          });
-
-          proc.on("close", (code, signal) => {
-            const executionTimeMs = Date.now() - startTime;
-            if (signal === "SIGTERM" || signal === "SIGKILL" || executionTimeMs >= this.timeoutMs) {
-              return resolve({
-                status: "time_limit_exceeded",
-                stdout,
-                stderr: "Execution timed out (Time Limit Exceeded).",
-                executionTimeMs,
-                memoryKb: null,
-                exitCode: 124
-              });
-            }
-
-            if (code !== 0 && !stdout.includes(TEST_DELIM_PREFIX)) {
-              return resolve({
-                status: stderr.includes("SyntaxError") ? "compilation_error" : "runtime_error",
-                stdout,
-                stderr,
-                executionTimeMs,
-                memoryKb: null,
-                exitCode: code || 1
-              });
-            }
-
-            resolve({
-              status: "completed",
-              stdout,
-              stderr,
-              executionTimeMs,
-              memoryKb: null,
-              exitCode: code || 0
-            });
-          });
-
-          proc.on("error", err => {
-            resolve({
-              status: "unavailable",
-              stdout: "",
-              stderr: `Subprocess error: ${err.message}`,
-              executionTimeMs: Date.now() - startTime,
-              memoryKb: null,
-              exitCode: 1
-            });
-          });
-        });
+        const run = await this._runCommand(process.execPath, ["--max-old-space-size=128", filePath], { cwd: tempDir, env: sanitizedEnv, timeoutMs, stdinText });
+        if (run.spawnError) {
+          return { status: "unavailable", stdout: "", stderr: `Subprocess error: ${run.spawnError.message}`, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: 1 };
+        }
+        if (run.signal === "SIGTERM" || run.signal === "SIGKILL" || run.executionTimeMs >= timeoutMs) {
+          return { status: "time_limit_exceeded", stdout: run.stdout, stderr: "Execution timed out (Time Limit Exceeded).", executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: 124 };
+        }
+        if (run.code !== 0 && !run.stdout.includes(TEST_DELIM_PREFIX)) {
+          const isSyntax = run.stderr.includes("SyntaxError");
+          return { status: isSyntax ? "compilation_error" : "runtime_error", stdout: run.stdout, stderr: run.stderr, compileOutput: isSyntax ? run.stderr : null, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: run.code || 1 };
+        }
+        return { status: "completed", stdout: run.stdout, stderr: run.stderr, executionTimeMs: run.executionTimeMs, memoryKb: null, exitCode: run.code || 0 };
       }
     } finally {
       try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
@@ -834,6 +907,8 @@ async function executeCodeSnippet({
   language = "python3",
   problem = null,
   customTestCases = [],
+  customInput = "",
+  customExpectedOutput = null,
   provider = null,
   timeoutMs = LIMITS.DEFAULT_TIMEOUT_MS
 }) {
@@ -855,6 +930,8 @@ async function executeCodeSnippet({
       reason: "Source code is empty.",
       testSummary: { total: 0, passed: 0, failed: 0, unverified: 0 },
       results: [],
+      stdout: "",
+      stderr: "",
       errors: ["Source code is empty."],
       resourceUsage: { executionTimeMs: 0, memoryKb: null },
       verifiedAt: nowIso
@@ -873,15 +950,26 @@ async function executeCodeSnippet({
       reason: `Source code exceeds allowable limit of ${LIMITS.MAX_SOURCE_BYTES / 1024} KB.`,
       testSummary: { total: 0, passed: 0, failed: 0, unverified: 0 },
       results: [],
+      stdout: "",
+      stderr: "",
       errors: ["Payload size limit exceeded."],
       resourceUsage: { executionTimeMs: 0, memoryKb: null },
       verifiedAt: nowIso
     };
   }
 
-  // 2. Extract test cases
+  // 2. Extract test cases OR handle standalone / custom stdin execution
   const testCases = extractProblemTestCases(problem, customTestCases);
-  if (!testCases.length) {
+  const stdinText = typeof customInput === "string" ? customInput : "";
+  const isStandaloneEntry =
+    cleanSource.includes('if __name__ == "__main__"') ||
+    cleanSource.includes("if __name__ == '__main__'") ||
+    cleanSource.includes("public static void main(") ||
+    cleanSource.includes("int main(") ||
+    cleanSource.includes("int main ()") ||
+    (!cleanSource.includes("class Solution") && (Boolean(stdinText.trim()) || /\b(print\s*\(|cout\s*<<|System\.out\.print|console\.log\s*\()/.test(cleanSource)));
+
+  if (!testCases.length && !isStandaloneEntry) {
     return {
       success: true,
       executionId: execId,
@@ -890,11 +978,99 @@ async function executeCodeSnippet({
       language: lang,
       status: "completed",
       verificationLevel: "execution_only",
-      reason: "No problem examples or test cases available. Verification cannot be confirmed.",
+      reason: "No problem test cases or main() entry point available. Select a problem or enter custom input/standalone code to run.",
       testSummary: { total: 0, passed: 0, failed: 0, unverified: 0 },
       results: [],
+      stdout: "",
+      stderr: "",
       errors: [],
       resourceUsage: { executionTimeMs: 0, memoryKb: null },
+      verifiedAt: nowIso
+    };
+  }
+
+  const execProvider = provider || createExecutionProvider();
+
+  if (!testCases.length && isStandaloneEntry) {
+    let rawExec;
+    try {
+      rawExec = await execProvider.execute({
+        wrappedCode: cleanSource,
+        sourceCode: cleanSource,
+        language: lang,
+        testCases: [],
+        stdinText,
+        timeoutMs: Math.min(timeoutMs, LIMITS.MAX_TIMEOUT_MS)
+      });
+    } catch (err) {
+      return {
+        success: false,
+        executionId: execId,
+        problemId: problem?.number || null,
+        problemSlug: problem?.slug || null,
+        language: lang,
+        status: "unavailable",
+        verificationLevel: "not_run",
+        reason: `Execution provider failed: ${err.message}`,
+        testSummary: { total: 0, passed: 0, failed: 0, unverified: 0 },
+        results: [],
+        stdout: "",
+        stderr: err.message,
+        errors: [err.message],
+        resourceUsage: { executionTimeMs: 0, memoryKb: null },
+        verifiedAt: nowIso
+      };
+    }
+
+    const stdout = rawExec.stdout || "";
+    const stderr = rawExec.stderr || "";
+    if (["compilation_error", "time_limit_exceeded", "runtime_error", "unsupported", "unavailable"].includes(rawExec.status)) {
+      return {
+        success: rawExec.status !== "unavailable",
+        executionId: execId,
+        problemId: problem?.number || null,
+        problemSlug: problem?.slug || null,
+        language: lang,
+        status: rawExec.status,
+        verificationLevel: rawExec.status === "unsupported" || rawExec.status === "unavailable" ? "not_run" : "failed",
+        harnessType: "standalone",
+        stdout,
+        stderr,
+        testSummary: { total: 0, passed: 0, failed: 0, unverified: 0 },
+        results: [],
+        errors: [stderr || rawExec.compileOutput || rawExec.status].filter(Boolean),
+        resourceUsage: { executionTimeMs: rawExec.executionTimeMs || 0, memoryKb: rawExec.memoryKb || null },
+        verifiedAt: nowIso
+      };
+    }
+
+    const hasExpected = customExpectedOutput !== null && customExpectedOutput !== undefined && String(customExpectedOutput).trim() !== "";
+    const comp = hasExpected ? compareOutputs(stdout, String(customExpectedOutput)) : { status: "unverified" };
+    return {
+      success: true,
+      executionId: execId,
+      problemId: problem?.number || null,
+      problemSlug: problem?.slug || null,
+      language: lang,
+      status: hasExpected ? (comp.status === "passed" ? "passed" : "failed") : "completed",
+      verificationLevel: hasExpected ? (comp.status === "passed" ? "verified" : "failed") : "execution_only",
+      harnessType: "standalone",
+      stdout,
+      stderr,
+      testSummary: hasExpected
+        ? { total: 1, passed: comp.status === "passed" ? 1 : 0, failed: comp.status === "failed" ? 1 : 0, unverified: 0 }
+        : { total: 0, passed: 0, failed: 0, unverified: 1 },
+      results: hasExpected ? [{
+        testCaseId: "custom-stdin-1",
+        status: comp.status,
+        input: stdinText || "(stdin empty)",
+        expectedOutput: String(customExpectedOutput).trim(),
+        actualOutput: stdout.trim(),
+        isCustom: true,
+        executionTimeMs: rawExec.executionTimeMs || 0
+      }] : [],
+      errors: stderr ? [stderr] : [],
+      resourceUsage: { executionTimeMs: rawExec.executionTimeMs || 0, memoryKb: rawExec.memoryKb || null },
       verifiedAt: nowIso
     };
   }
@@ -908,7 +1084,6 @@ async function executeCodeSnippet({
   });
 
   // 4. Execute via provider
-  const execProvider = provider || createExecutionProvider();
   let rawExec;
   try {
     rawExec = await execProvider.execute({
@@ -916,6 +1091,7 @@ async function executeCodeSnippet({
       sourceCode: cleanSource,
       language: lang,
       testCases,
+      stdinText,
       timeoutMs: Math.min(timeoutMs, LIMITS.MAX_TIMEOUT_MS)
     });
   } catch (err) {
@@ -1042,6 +1218,8 @@ async function executeCodeSnippet({
   const overallStatus = failedCount > 0 ? "failed" : (passedCount === testCases.length ? "passed" : "execution_only");
   const verificationLevel = unverifiedCount > 0 ? "execution_only" : (failedCount === 0 ? "verified" : "failed");
 
+  const visibleStdout = lines.filter(l => !l.includes(TEST_DELIM_PREFIX)).join("\n").trim();
+
   return {
     success: true,
     executionId: execId,
@@ -1051,6 +1229,8 @@ async function executeCodeSnippet({
     status: overallStatus,
     verificationLevel,
     harnessType,
+    stdout: visibleStdout,
+    stderr: rawExec.stderr || "",
     testSummary: {
       total: testCases.length,
       passed: passedCount,
