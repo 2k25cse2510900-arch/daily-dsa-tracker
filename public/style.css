@@ -13287,15 +13287,16 @@ textarea {
   --ds-border-strong: #4A3D32;
   --ds-border-sidebar: #26201B;
 
-  --ds-primary: #FF6A2A;
-  --ds-primary-btn: #FF6A2A;
-  --ds-primary-hover: #FF8147;
-  --ds-primary-active: #E05519;
-  --ds-primary-soft: rgba(255, 106, 42, 0.16);
+  --ds-primary: #FF7A24;
+  --ds-primary-btn: #FF7A24;
+  --ds-primary-hover: #FF9044;
+  --ds-primary-active: #E05E0B;
+  --ds-primary-soft: rgba(255, 122, 36, 0.16);
   --ds-primary-ink: #FFFFFF;
-  --ds-gold: #D99B43;
-  --ds-gold-soft: rgba(217, 155, 67, 0.16);
-  --ds-focus-ring: #FF8C55;
+  --ds-gold: #FFC247;
+  --ds-gold-bright: #FFD978;
+  --ds-gold-soft: rgba(255, 194, 71, 0.16);
+  --ds-focus-ring: #FFC247;
 
   --ds-success: #22C55E;
   --ds-success-bg: rgba(34, 197, 94, 0.14);
@@ -24574,7 +24575,7 @@ body.is-coach-active .app-footer {
 
 #reportPage .report-stat:nth-child(2) { border-top-color: var(--ds-gold); }
 #reportPage .report-stat:nth-child(3) { border-top-color: var(--ds-primary); }
-#reportPage .report-stat:nth-child(4) { border-top-color: var(--ds-success); }
+#reportPage .report-stat:nth-child(4) { border-top-color: var(--ds-gold); }
 
 #reportPage .report-stat span {
   color: var(--ds-text-secondary);
@@ -24717,4 +24718,96 @@ body.is-coach-active .app-footer {
 
 #reportPage .report-table tbody tr.report-perfect-row td {
   background: var(--ds-gold-soft);
+}
+
+
+/* ==========================================================================
+   FINAL EMBER & GOLD POLISH + WEEKLY REPORT COMPLETION, ACCENT & STATUS KEY
+   ========================================================================== */
+/* 1. Weekly Report: Golden Amber Completion Bars (Zero Green) */
+#reportPage .report-progress > span,
+#reportPage .report-progress.perfect > span,
+#reportPage .report-progress.strong > span,
+#reportPage .report-progress.building > span,
+#reportPage .report-perfect-row .report-progress > span {
+  background: linear-gradient(90deg, var(--ds-primary) 0%, var(--ds-gold) 70%, var(--ds-gold-bright, #FFD978) 100%);
+  box-shadow: none;
+}
+
+#reportPage .report-table td strong.perfect,
+#reportPage .report-table td strong.strong {
+  color: var(--ds-gold);
+}
+
+:root[data-theme="light"] #reportPage .report-table td strong.perfect,
+:root[data-theme="light"] #reportPage .report-table td strong.strong {
+  color: #9A5B0A;
+}
+
+/* 2. Weekly Report: Member Summation Golden Amber Accent (Zero Purple/Blue) */
+#reportPage .report-section h3::before {
+  background: linear-gradient(180deg, var(--ds-gold-bright, #FFD978) 0%, var(--ds-gold) 55%, var(--ds-primary) 100%);
+}
+
+/* 3. Weekly Report: Status Explanation Panel (.report-notes) Dark & Light Contrast */
+#reportPage .report-notes {
+  background: var(--ds-bg-subtle);
+  background-image: none;
+  border: 1px solid var(--ds-border);
+  border-left: 4px solid var(--ds-gold);
+  border-radius: 0 10px 10px 0;
+  color: var(--ds-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+#reportPage .report-notes strong {
+  color: var(--ds-gold);
+}
+
+:root[data-theme="light"] #reportPage .report-notes {
+  background: #F8F4EB;
+  border-color: #E2D7C5;
+  border-left: 4px solid #C87B14;
+  color: #4A3F35;
+}
+
+:root[data-theme="light"] #reportPage .report-notes strong {
+  color: #9A5B0A;
+}
+
+/* 4. Selective Global Ember (#FF7A24) & Golden Amber (#FFC247 / #FFD978) Enhancements */
+.btn-primary:hover:not(:disabled),
+#overviewPage .btn-primary:hover:not(:disabled) {
+  box-shadow: 0 4px 14px rgba(255, 122, 36, 0.28);
+}
+
+:root[data-theme="dark"] .nav-link.active {
+  background: linear-gradient(90deg, rgba(255, 122, 36, 0.20) 0%, rgba(255, 194, 71, 0.14) 100%);
+  border-color: rgba(255, 194, 71, 0.36);
+  color: #FFD978;
+}
+
+:root[data-theme="dark"] .nav-link.active .ui-icon {
+  color: #FFC247;
+}
+
+:root[data-theme="dark"] body.is-overview-active {
+  --dash-ember: #FF7A24;
+  --dash-amber: #FFC247;
+}
+
+#overviewPage .dash-kpi-strip .stat-card.green .stat-meter-fill,
+#overviewPage .stat-meter-fill,
+#overviewPage .consistency-meter-fill,
+#overviewPage .cadence-bar-fill,
+.coach-empty-bar-fill {
+  background: linear-gradient(90deg, var(--ds-primary) 0%, var(--ds-gold) 100%);
+}
+
+:root[data-theme="dark"] #overviewPage .phase-status-pill,
+:root[data-theme="dark"] .phase-status-pill {
+  border-color: rgba(255, 194, 71, 0.42);
+  background: rgba(255, 122, 36, 0.14);
+  color: #FFD978;
 }
