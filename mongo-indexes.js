@@ -32,7 +32,21 @@ const INDEXES = Object.freeze([
   { collection: "aiMentorUsage", name: "userId_1_date_1", key: { userId: 1, date: 1 }, options: { unique: true } },
   { collection: "aiMentorUsage", name: "expiresAt_1", key: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
   { collection: "aiUserSavedSources", name: "userId_1_submissionId_1", key: { userId: 1, submissionId: 1 }, options: {} },
-  { collection: "aiUserSavedSources", name: "userId_1_problemSlug_1", key: { userId: 1, problemSlug: 1 }, options: {} }
+  { collection: "aiUserSavedSources", name: "userId_1_problemSlug_1", key: { userId: 1, problemSlug: 1 }, options: {} },
+  { collection: "learningCoachProgress", name: "userId_1", key: { userId: 1 }, options: {} },
+  { collection: "libraryResources", name: "visibility_1_createdAt_-1", key: { visibility: 1, createdAt: -1 }, options: {} },
+  { collection: "libraryResources", name: "authorId_1_createdAt_-1", key: { "author.id": 1, createdAt: -1 }, options: {} },
+  { collection: "libraryResources", name: "groupId_1_visibility_1_createdAt_-1", key: { groupId: 1, visibility: 1, createdAt: -1 }, options: {} },
+  { collection: "libraryBookmarks", name: "userId_1_createdAt_-1", key: { userId: 1, createdAt: -1 }, options: {} },
+  { collection: "libraryCollections", name: "userId_1_createdAt_1", key: { userId: 1, createdAt: 1 }, options: {} },
+  { collection: "libraryEditSuggestions", name: "resourceId_1_status_1_createdAt_-1", key: { resourceId: 1, status: 1, createdAt: -1 }, options: {} },
+  { collection: "libraryReports", name: "resourceId_1_status_1_createdAt_-1", key: { resourceId: 1, status: 1, createdAt: -1 }, options: {} },
+  { collection: "codingRaces", name: "status_1_createdAt_-1", key: { status: 1, createdAt: -1 }, options: {} },
+  { collection: "codingRaceParticipants", name: "raceId_1_userId_1", key: { raceId: 1, userId: 1 }, options: {} },
+  { collection: "codingRaceParticipants", name: "userId_1", key: { userId: 1 }, options: {} },
+  { collection: "codingRaceSubmissions", name: "raceId_1_userId_1", key: { raceId: 1, userId: 1 }, options: {} },
+  { collection: "codingRaceAchievements", name: "userId_1", key: { userId: 1 }, options: {} },
+  { collection: "aiAlgorithmVisualizations", name: "userId_1_createdAt_-1", key: { userId: 1, createdAt: -1 }, options: {} }
 ]);
 
 async function createRequiredIndexes(db) {
