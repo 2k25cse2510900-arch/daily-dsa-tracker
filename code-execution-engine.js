@@ -784,7 +784,7 @@ class Judge0ExecutionProvider {
     this.timeoutMs = options.timeoutMs || LIMITS.DEFAULT_TIMEOUT_MS;
   }
 
-  async execute({ wrappedCode, language }) {
+  async execute({ wrappedCode, language, stdinText = "", timeoutMs } = {}) {
     const lang = normalizeExecutionLanguage(language);
     const languageId = JUDGE0_LANGUAGE_MAP[lang];
 
@@ -812,10 +812,31 @@ class Judge0ExecutionProvider {
       };
     }
 
+    const effectiveTimeoutMs = Math.min(
+      Math.max(Number(timeoutMs) || this.timeoutMs || LIMITS.DEFAULT_TIMEOUT_MS, 500),
+      LIMITS.MAX_TIMEOUT_MS
+    );
+    const httpTimeoutMs = effectiveTimeoutMs + 4000;
+
+    let apiHost = "";
+    try {
+      apiHost = new URL(this.apiUrl).host;
+    } catch {
+      return {
+        status: "unavailable",
+        stdout: "",
+        stderr: "Judge0 API URL configuration is invalid.",
+        compileOutput: null,
+        executionTimeMs: 0,
+        memoryKb: null,
+        exitCode: 1
+      };
+    }
+
     const headers = { "Content-Type": "application/json" };
     if (this.apiKey) {
       headers["X-RapidAPI-Key"] = this.apiKey;
-      headers["X-RapidAPI-Host"] = new URL(this.apiUrl).host;
+      headers["X-RapidAPI-Host"] = apiHost;
     }
     if (this.authToken) {
       headers["X-Auth-Token"] = this.authToken;
@@ -824,23 +845,46 @@ class Judge0ExecutionProvider {
     const payload = {
       source_code: wrappedCode,
       language_id: languageId,
-      cpu_time_limit: Math.ceil(this.timeoutMs / 1000),
+      cpu_time_limit: Math.ceil(effectiveTimeoutMs / 1000),
       memory_limit: LIMITS.DEFAULT_MEMORY_KB
     };
+    if (typeof stdinText === "string" && stdinText.length > 0) {
+      payload.stdin = stdinText.slice(0, LIMITS.MAX_INPUT_BYTES);
+    }
 
     const submitUrl = `${this.apiUrl.replace(/\/+$/, "")}/submissions?base64_encoded=false&wait=true`;
-    const res = await fetch(submitUrl, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload)
-    });
+    let res;
+    try {
+      const fetchOptions = {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload)
+      };
+      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+        fetchOptions.signal = AbortSignal.timeout(httpTimeoutMs);
+      }
+      res = await fetch(submitUrl, fetchOptions);
+    } catch (err) {
+      const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
+      return {
+        status: isTimeout ? "time_limit_exceeded" : "unavailable",
+        stdout: "",
+        stderr: isTimeout
+          ? "Remote execution timed out waiting for Judge0."
+          : "Judge0 execution service could not be reached.",
+        compileOutput: null,
+        executionTimeMs: isTimeout ? effectiveTimeoutMs : 0,
+        memoryKb: null,
+        exitCode: 1
+      };
+    }
 
     if (!res.ok) {
-      const errText = await res.text().catch(() => "");
+      await res.text().catch(() => "");
       return {
         status: "unavailable",
         stdout: "",
-        stderr: `Judge0 returned HTTP ${res.status}: ${errText}`,
+        stderr: `Judge0 execution service returned HTTP ${res.status}.`,
         compileOutput: null,
         executionTimeMs: 0,
         memoryKb: null,
@@ -848,19 +892,58 @@ class Judge0ExecutionProvider {
       };
     }
 
-    const data = await res.json();
-    const statusId = data.status?.id; // 3: Accepted, 6: Compilation Error, 5: TLE, etc.
-    const stdout = data.stdout || "";
-    const stderr = data.stderr || "";
-    const compileOutput = data.compile_output || null;
-    const timeMs = Math.round(Number(data.time || 0) * 1000);
-    const memoryKb = data.memory || null;
+    let data;
+    try {
+      data = await res.json();
+    } catch {
+      return {
+        status: "unavailable",
+        stdout: "",
+        stderr: "Judge0 returned an invalid response payload.",
+        compileOutput: null,
+        executionTimeMs: 0,
+        memoryKb: null,
+        exitCode: 1
+      };
+    }
+
+    if (!data || typeof data !== "object") {
+      return {
+        status: "unavailable",
+        stdout: "",
+        stderr: "Judge0 returned an empty response payload.",
+        compileOutput: null,
+        executionTimeMs: 0,
+        memoryKb: null,
+        exitCode: 1
+      };
+    }
+
+    const rawStatusId = data.status?.id;
+    const statusId = Number.isFinite(Number(rawStatusId)) ? Number(rawStatusId) : null; // 3: Accepted, 6: Compilation Error, 5: TLE, etc.
+    const stdout = typeof data.stdout === "string" ? data.stdout : "";
+    const stderr = typeof data.stderr === "string" ? data.stderr : "";
+    const compileOutput = typeof data.compile_output === "string" ? data.compile_output : null;
+    const timeMs = Number.isFinite(Number(data.time)) ? Math.round(Number(data.time) * 1000) : 0;
+    const memoryKb = Number.isFinite(Number(data.memory)) ? Number(data.memory) : null;
+
+    if (statusId === null && !stdout && !stderr && !compileOutput) {
+      return {
+        status: "unavailable",
+        stdout: "",
+        stderr: "Judge0 response was missing execution status.",
+        compileOutput: null,
+        executionTimeMs: 0,
+        memoryKb: null,
+        exitCode: 1
+      };
+    }
 
     let status = "completed";
     if (statusId === 6) status = "compilation_error";
     else if (statusId === 5) status = "time_limit_exceeded";
     else if (statusId === 7 || statusId === 8 || statusId === 9 || statusId === 10 || statusId === 11 || statusId === 12) status = "runtime_error";
-    else if (statusId > 12) status = "failed";
+    else if (statusId !== null && statusId > 12) status = "failed";
 
     return {
       status,
@@ -869,28 +952,100 @@ class Judge0ExecutionProvider {
       compileOutput,
       executionTimeMs: timeMs,
       memoryKb,
-      exitCode: data.exit_code || (status === "completed" ? 0 : 1)
+      exitCode: Number.isInteger(data.exit_code) ? data.exit_code : (status === "completed" ? 0 : 1)
+    };
+  }
+}
+
+/**
+ * Fail-closed provider used in production when no remote execution sandbox is configured.
+ */
+class UnavailableExecutionProvider {
+  constructor(reason = "Remote code execution service is not configured for production.") {
+    this.name = "unavailable";
+    this.reason = reason;
+  }
+
+  async execute() {
+    return {
+      status: "unavailable",
+      stdout: "",
+      stderr: this.reason,
+      compileOutput: null,
+      executionTimeMs: 0,
+      memoryKb: null,
+      exitCode: 1
     };
   }
 }
 
 /**
  * Provider Factory
+ * Fails closed in production unless a remote execution provider (or explicit customProvider) is configured.
  */
 function createExecutionProvider(env = process.env, customProvider = null) {
   if (customProvider) return customProvider;
-  if (env.CODE_EXECUTION_PROVIDER === "mock") {
+  const resolvedEnv =
+    env &&
+    typeof env === "object" &&
+    env.env &&
+    typeof env.env === "object" &&
+    !("NODE_ENV" in env) &&
+    !("JUDGE0_API_URL" in env) &&
+    !("JUDGE0_API_KEY" in env) &&
+    !("CODE_EXECUTION_PROVIDER" in env)
+      ? env.env
+      : env && typeof env === "object"
+        ? env
+        : process.env;
+  const isProduction = String(resolvedEnv.NODE_ENV || "").toLowerCase() === "production";
+  if (resolvedEnv.CODE_EXECUTION_PROVIDER === "mock") {
+    if (isProduction) {
+      return new UnavailableExecutionProvider("Mock execution provider is disabled in production.");
+    }
     return new MockExecutionProvider();
   }
-  if (env.JUDGE0_API_KEY || env.JUDGE0_API_URL) {
+  if (resolvedEnv.JUDGE0_API_KEY || resolvedEnv.JUDGE0_API_URL) {
     return new Judge0ExecutionProvider({
-      apiUrl: env.JUDGE0_API_URL,
-      apiKey: env.JUDGE0_API_KEY,
-      authToken: env.JUDGE0_AUTH_TOKEN
+      apiUrl: resolvedEnv.JUDGE0_API_URL,
+      apiKey: resolvedEnv.JUDGE0_API_KEY,
+      authToken: resolvedEnv.JUDGE0_AUTH_TOKEN
     });
   }
-  // Default to safe isolated local process sandbox
+  if (isProduction) {
+    return new UnavailableExecutionProvider("Remote code execution service is not configured for production.");
+  }
+  // Local/development fallback only; production fails closed above.
   return new SandboxedProcessExecutionProvider();
+}
+
+const DEFAULT_MAX_CONCURRENT_EXECUTIONS = 6;
+let activeExecutionCount = 0;
+
+function resolveMaxConcurrentExecutions(override) {
+  const candidate = Number(override ?? process.env.CODE_EXECUTION_MAX_CONCURRENT);
+  if (Number.isInteger(candidate) && candidate >= 1 && candidate <= 32) {
+    return candidate;
+  }
+  return DEFAULT_MAX_CONCURRENT_EXECUTIONS;
+}
+
+function getActiveExecutionCount() {
+  return activeExecutionCount;
+}
+
+async function runWithExecutionSlot(fn, maxConcurrentOverride) {
+  const max = resolveMaxConcurrentExecutions(maxConcurrentOverride);
+  if (activeExecutionCount >= max) {
+    return { acquired: false, active: activeExecutionCount, max };
+  }
+  activeExecutionCount += 1;
+  try {
+    const value = await fn();
+    return { acquired: true, value };
+  } finally {
+    activeExecutionCount = Math.max(0, activeExecutionCount - 1);
+  }
 }
 
 /**
@@ -910,7 +1065,8 @@ async function executeCodeSnippet({
   customInput = "",
   customExpectedOutput = null,
   provider = null,
-  timeoutMs = LIMITS.DEFAULT_TIMEOUT_MS
+  timeoutMs = LIMITS.DEFAULT_TIMEOUT_MS,
+  maxConcurrent = null
 }) {
   const cleanSource = (sourceCode || "").trim();
   const lang = normalizeExecutionLanguage(language);
@@ -994,14 +1150,37 @@ async function executeCodeSnippet({
   if (!testCases.length && isStandaloneEntry) {
     let rawExec;
     try {
-      rawExec = await execProvider.execute({
-        wrappedCode: cleanSource,
-        sourceCode: cleanSource,
-        language: lang,
-        testCases: [],
-        stdinText,
-        timeoutMs: Math.min(timeoutMs, LIMITS.MAX_TIMEOUT_MS)
-      });
+      const slot = await runWithExecutionSlot(
+        () => execProvider.execute({
+          wrappedCode: cleanSource,
+          sourceCode: cleanSource,
+          language: lang,
+          testCases: [],
+          stdinText,
+          timeoutMs: Math.min(timeoutMs, LIMITS.MAX_TIMEOUT_MS)
+        }),
+        maxConcurrent
+      );
+      if (!slot.acquired) {
+        return {
+          success: false,
+          executionId: execId,
+          problemId: problem?.number || null,
+          problemSlug: problem?.slug || null,
+          language: lang,
+          status: "unavailable",
+          verificationLevel: "not_run",
+          reason: "Execution service is temporarily at capacity. Please retry shortly.",
+          testSummary: { total: 0, passed: 0, failed: 0, unverified: 0 },
+          results: [],
+          stdout: "",
+          stderr: "Execution service is temporarily at capacity. Please retry shortly.",
+          errors: ["Execution service is temporarily at capacity. Please retry shortly."],
+          resourceUsage: { executionTimeMs: 0, memoryKb: null },
+          verifiedAt: nowIso
+        };
+      }
+      rawExec = slot.value;
     } catch (err) {
       return {
         success: false,
@@ -1083,17 +1262,39 @@ async function executeCodeSnippet({
     testCases
   });
 
-  // 4. Execute via provider
+  // 4. Execute via provider (bounded by in-process concurrency semaphore)
   let rawExec;
   try {
-    rawExec = await execProvider.execute({
-      wrappedCode,
-      sourceCode: cleanSource,
-      language: lang,
-      testCases,
-      stdinText,
-      timeoutMs: Math.min(timeoutMs, LIMITS.MAX_TIMEOUT_MS)
-    });
+    const slot = await runWithExecutionSlot(
+      () => execProvider.execute({
+        wrappedCode,
+        sourceCode: cleanSource,
+        language: lang,
+        testCases,
+        stdinText,
+        timeoutMs: Math.min(timeoutMs, LIMITS.MAX_TIMEOUT_MS)
+      }),
+      maxConcurrent
+    );
+    if (!slot.acquired) {
+      return {
+        success: false,
+        executionId: execId,
+        problemId: problem?.number || null,
+        problemSlug: problem?.slug || null,
+        language: lang,
+        status: "unavailable",
+        verificationLevel: "not_run",
+        harnessType,
+        reason: "Execution service is temporarily at capacity. Please retry shortly.",
+        testSummary: { total: testCases.length, passed: 0, failed: 0, unverified: testCases.length },
+        results: [],
+        errors: ["Execution service is temporarily at capacity. Please retry shortly."],
+        resourceUsage: { executionTimeMs: 0, memoryKb: null },
+        verifiedAt: nowIso
+      };
+    }
+    rawExec = slot.value;
   } catch (err) {
     return {
       success: false,
@@ -1108,6 +1309,28 @@ async function executeCodeSnippet({
       results: [],
       errors: [err.message],
       resourceUsage: { executionTimeMs: 0, memoryKb: null },
+      verifiedAt: nowIso
+    };
+  }
+
+  if (rawExec.status === "unavailable") {
+    return {
+      success: false,
+      executionId: execId,
+      problemId: problem?.number || null,
+      problemSlug: problem?.slug || null,
+      language: lang,
+      status: "unavailable",
+      verificationLevel: "not_run",
+      harnessType,
+      reason: rawExec.stderr || "Code execution service is unavailable.",
+      testSummary: { total: testCases.length, passed: 0, failed: 0, unverified: testCases.length },
+      results: [],
+      errors: [rawExec.stderr || "unavailable"].filter(Boolean),
+      resourceUsage: {
+        executionTimeMs: rawExec.executionTimeMs || 0,
+        memoryKb: rawExec.memoryKb || null
+      },
       verifiedAt: nowIso
     };
   }
@@ -1362,7 +1585,9 @@ module.exports = {
   MockExecutionProvider,
   SandboxedProcessExecutionProvider,
   Judge0ExecutionProvider,
+  UnavailableExecutionProvider,
   createExecutionProvider,
+  getActiveExecutionCount,
   executeCodeSnippet,
   verifyAllSolutions
 };

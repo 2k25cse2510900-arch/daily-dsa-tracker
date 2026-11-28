@@ -5,6 +5,7 @@ const express = require("express");
 function createCodingRaceArenaRouter({
   memberOnly,
   serviceFor,
+  executionRateLimit = (_req, _res, next) => next(),
   audit = () => {}
 }) {
   const router = express.Router();
@@ -132,7 +133,7 @@ function createCodingRaceArenaRouter({
   });
 
   // 10. Run Sample Test Cases
-  router.post("/:raceId/run-test", memberOnly, async (req, res) => {
+  router.post("/:raceId/run-test", memberOnly, executionRateLimit, async (req, res) => {
     try {
       const user = resolveUser(req);
       const result = await getService().runSampleTest(user, req.params.raceId, req.body);
@@ -143,7 +144,7 @@ function createCodingRaceArenaRouter({
   });
 
   // 11. Official Code Submission for Scoring
-  router.post("/:raceId/submit", memberOnly, async (req, res) => {
+  router.post("/:raceId/submit", memberOnly, executionRateLimit, async (req, res) => {
     try {
       const user = resolveUser(req);
       const result = await getService().submitSolution(user, req.params.raceId, req.body);

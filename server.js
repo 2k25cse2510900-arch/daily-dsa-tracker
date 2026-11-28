@@ -316,6 +316,7 @@ const mongoRateLimit = createMongoRateLimit({ getCollection: () => db.collection
 const memberLoginLimit = mongoRateLimit("member-login", 8);
 const dailyWorkspaceSyncLimit = mongoRateLimit("daily-workspace-sync", 4);
 const aiMentorReviewLimit = mongoRateLimit("ai-code-mentor-review", 6);
+const codingRaceExecutionLimit = mongoRateLimit("coding-race-execution", 15);
 const resolvePersonalProfile = createPersonalProfileResolver({ collection: { updateOne: (...args) => db.collection("memberProfiles").updateOne(...args), findOne: (...args) => db.collection("memberProfiles").findOne(...args) } });
 const dailyWorkspaceService = () => createDailyWorkspaceService({ db, fetchProfile, fetchRecentSubmissions, currentActivityDate, lockOwnerId: activityLockOwnerId });
 const aiMentorNumber = (name, fallback, min, max) => { const value = Number(process.env[name]); return Number.isInteger(value) && value >= min && value <= max ? value : fallback; };
@@ -325,7 +326,7 @@ const communityLibraryService = () => createCommunityLibraryService({ db, provid
 const codingRaceArenaService = () => createCodingRaceArenaService({
   db,
   provider: createUnifiedMentorProvider({ env: process.env }),
-  executionProvider: typeof createExecutionProvider === "function" ? createExecutionProvider({ env: process.env }) : null
+  executionProvider: typeof createExecutionProvider === "function" ? createExecutionProvider(process.env) : null
 });
 
 app.disable("x-powered-by");
@@ -520,6 +521,7 @@ app.use("/api/library", createCommunityLibraryRouter({
 app.use("/api/races", createCodingRaceArenaRouter({
   memberOnly,
   serviceFor: codingRaceArenaService,
+  executionRateLimit: codingRaceExecutionLimit,
   audit
 }));
 app.use("/api/learning-coach", createLearningCoachProgressRouter({

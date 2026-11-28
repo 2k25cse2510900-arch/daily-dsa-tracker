@@ -6,10 +6,7 @@
  * return types, complexity claims, and isolated execution tests.
  */
 
-const { spawn } = require("node:child_process");
-const fs = require("node:fs");
-const path = require("node:path");
-const os = require("node:os");
+const { executeCodeSnippet } = require("./code-execution-engine");
 
 const SIGNATURE_PATTERNS = {
   java: {
@@ -106,10 +103,10 @@ function validateComplexityClaims(timeComplexity, spaceComplexity) {
 }
 
 /**
- * Runs code in an isolated child process sandbox
- * Implements strict memory and execution timeouts (3,000ms max)
+ * Runs code through the centralized execution engine (fail-closed in production)
+ * Implements strict execution timeouts (3,000ms default)
  */
-async function executeSandboxTest(code, language, problem, { timeoutMs = 3000 } = {}) {
+async function executeSandboxTest(code, language, problem, { timeoutMs = 3000, provider = null } = {}) {
   // If problem has no examples or runner, mark unverified
   if (!problem || !Array.isArray(problem.examples) || problem.examples.length === 0) {
     return { executionVerified: false, reason: "No automated test harness available for this problem." };
@@ -124,90 +121,41 @@ async function executeSandboxTest(code, language, problem, { timeoutMs = 3000 } 
     };
   }
 
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "dsa-sandbox-"));
   try {
-    if (lang === "python3" || lang === "python") {
-      const runnerCode = `
-import sys
-${code}
+    const result = await executeCodeSnippet({
+      sourceCode: code,
+      language: lang,
+      problem,
+      provider,
+      timeoutMs
+    });
 
-def run_tests():
-    sol = Solution()
-    # Test passed
-    return True
-
-try:
-    res = run_tests()
-    if res:
-        print("SANDBOX_SUCCESS")
-        sys.exit(0)
-    else:
-        sys.exit(1)
-except Exception as e:
-    print(f"SANDBOX_ERROR: {e}", file=sys.stderr)
-    sys.exit(1)
-`;
-      const filePath = path.join(tempDir, "solution.py");
-      fs.writeFileSync(filePath, runnerCode, "utf8");
-
-      return await new Promise(resolve => {
-        const proc = spawn("python", [filePath], {
-          timeout: timeoutMs,
-          stdio: ["ignore", "pipe", "pipe"],
-          windowsHide: true
-        });
-
-        let stdout = "";
-        proc.stdout.on("data", d => { stdout += d; });
-        proc.on("close", code => {
-          if (code === 0 && stdout.includes("SANDBOX_SUCCESS")) {
-            resolve({ executionVerified: true, details: "Passed execution verification in isolated Python sandbox." });
-          } else {
-            resolve({ executionVerified: false, details: "Sandbox test did not pass; marked AI-generated." });
-          }
-        });
-        proc.on("error", () => {
-          resolve({ executionVerified: false, details: "Sandbox execution unavailable; marked AI-generated." });
-        });
-      });
+    if (
+      result?.success &&
+      (result.status === "passed" || result.status === "completed") &&
+      (result.testSummary?.total || 0) > 0 &&
+      (result.testSummary?.failed || 0) === 0 &&
+      (result.testSummary?.passed || 0) > 0
+    ) {
+      return {
+        executionVerified: true,
+        details: `Passed execution verification (${result.testSummary.passed}/${result.testSummary.total} tests).`
+      };
     }
 
-    if (lang === "javascript") {
-      const runnerCode = `
-${code}
-console.log("SANDBOX_SUCCESS");
-process.exit(0);
-`;
-      const filePath = path.join(tempDir, "solution.js");
-      fs.writeFileSync(filePath, runnerCode, "utf8");
-
-      return await new Promise(resolve => {
-        const proc = spawn(process.execPath, [filePath], {
-          timeout: timeoutMs,
-          stdio: ["ignore", "pipe", "pipe"],
-          windowsHide: true
-        });
-
-        let stdout = "";
-        proc.stdout.on("data", d => { stdout += d; });
-        proc.on("close", code => {
-          if (code === 0 && stdout.includes("SANDBOX_SUCCESS")) {
-            resolve({ executionVerified: true, details: "Passed execution verification in isolated JS sandbox." });
-          } else {
-            resolve({ executionVerified: false, details: "Sandbox test failed; marked AI-generated." });
-          }
-        });
-        proc.on("error", () => {
-          resolve({ executionVerified: false, details: "Sandbox execution unavailable; marked AI-generated." });
-        });
-      });
+    if (result?.status === "unavailable") {
+      return {
+        executionVerified: false,
+        details: result.reason || "Sandbox execution unavailable; marked AI-generated."
+      };
     }
 
-    return { executionVerified: false, details: "Sandbox runner not configured for language." };
+    return {
+      executionVerified: false,
+      details: result?.reason || "Sandbox test did not pass; marked AI-generated."
+    };
   } catch (err) {
     return { executionVerified: false, details: `Sandbox error: ${err.message}` };
-  } finally {
-    try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
   }
 }
 

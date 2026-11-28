@@ -17,10 +17,20 @@ const {
   MockExecutionProvider,
   SandboxedProcessExecutionProvider,
   Judge0ExecutionProvider,
+  UnavailableExecutionProvider,
   createExecutionProvider,
+  getActiveExecutionCount,
   executeCodeSnippet,
   verifyAllSolutions
 } = require("../code-execution-engine");
+
+const express = require("express");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+const { executeSandboxTest } = require("../code-validation-pipeline");
+const { createCodingRaceArenaService } = require("../coding-race-arena");
+const { createCodingRaceArenaRouter } = require("../coding-race-arena-routes");
 
 const { createAiCodeMentorService } = require("../ai-code-mentor");
 const { retrieveProblem } = require("../problem-intelligence-engine");
@@ -404,4 +414,308 @@ test("Module 5: Service executes, stores history in MongoDB, and prevents cross-
     async () => service.getExecution(userBob, execAlice.executionId),
     err => err.code === "EXECUTION_FORBIDDEN" && err.status === 403
   );
+});
+
+// -------------------------------------------------------------------
+// 8. Security Hardening: Fail-Closed Production, Judge0, Concurrency,
+//    Centralized Validation Pipeline, and Race Arena Rate Limiting
+// -------------------------------------------------------------------
+test("Hardening: createExecutionProvider fails closed in production without Judge0", async () => {
+  const prodDefault = createExecutionProvider({ NODE_ENV: "production" });
+  assert.ok(prodDefault instanceof UnavailableExecutionProvider);
+
+  const prodMock = createExecutionProvider({ NODE_ENV: "production", CODE_EXECUTION_PROVIDER: "mock" });
+  assert.ok(prodMock instanceof UnavailableExecutionProvider);
+
+  const prodJudge0 = createExecutionProvider({
+    NODE_ENV: "production",
+    JUDGE0_API_URL: "https://judge0.example.com",
+    JUDGE0_API_KEY: "test-key"
+  });
+  assert.ok(prodJudge0 instanceof Judge0ExecutionProvider);
+
+  const devDefault = createExecutionProvider({ NODE_ENV: "development" });
+  assert.ok(devDefault instanceof SandboxedProcessExecutionProvider);
+
+  const prob = retrieveProblem({ problemNumber: 392 });
+  const res = await executeCodeSnippet({
+    sourceCode: "class Solution:\n    def isSubsequence(self, s, t): return True",
+    language: "python3",
+    problem: prob,
+    provider: prodDefault
+  });
+  assert.equal(res.success, false);
+  assert.equal(res.status, "unavailable");
+  assert.equal(res.verificationLevel, "not_run");
+});
+
+test("Hardening: Judge0ExecutionProvider forwards stdin, sets AbortSignal, and handles errors safely", async () => {
+  const originalFetch = global.fetch;
+  try {
+    let capturedBody = null;
+    let capturedSignal = null;
+    global.fetch = async (_url, opts) => {
+      capturedBody = JSON.parse(opts.body);
+      capturedSignal = opts.signal;
+      return {
+        ok: true,
+        json: async () => ({ status: { id: 3 }, stdout: "hello\n", stderr: "", time: "0.02", memory: 1024 })
+      };
+    };
+
+    const j0 = new Judge0ExecutionProvider({
+      apiUrl: "https://judge0.example.com",
+      apiKey: "super-secret-api-key",
+      authToken: "super-secret-auth-token"
+    });
+
+    const okRes = await j0.execute({
+      wrappedCode: "print(input())",
+      language: "python3",
+      stdinText: "42\n",
+      timeoutMs: 3000
+    });
+    assert.equal(okRes.status, "completed");
+    assert.equal(okRes.stdout, "hello\n");
+    assert.equal(capturedBody.stdin, "42\n");
+    assert.ok(capturedSignal, "Expected AbortSignal to be passed to fetch");
+
+    // Timeout / AbortError
+    global.fetch = async () => {
+      const err = new Error("timed out");
+      err.name = "TimeoutError";
+      throw err;
+    };
+    const tleRes = await j0.execute({ wrappedCode: "x=1", language: "python3" });
+    assert.equal(tleRes.status, "time_limit_exceeded");
+
+    // Non-2xx response must not leak secrets
+    global.fetch = async () => ({ ok: false, status: 502, text: async () => "Bad Gateway" });
+    const httpErrRes = await j0.execute({ wrappedCode: "x=1", language: "python3" });
+    assert.equal(httpErrRes.status, "unavailable");
+    assert.ok(!httpErrRes.stderr.includes("super-secret-api-key"));
+    assert.ok(!httpErrRes.stderr.includes("super-secret-auth-token"));
+
+    // Malformed JSON
+    global.fetch = async () => ({
+      ok: true,
+      json: async () => { throw new SyntaxError("Unexpected token"); }
+    });
+    const jsonErrRes = await j0.execute({ wrappedCode: "x=1", language: "python3" });
+    assert.equal(jsonErrRes.status, "unavailable");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("Hardening: executeCodeSnippet enforces bounded concurrency and releases slots on failure", async () => {
+  const prob = retrieveProblem({ problemNumber: 392 });
+  let releaseFirst;
+  const slowProvider = {
+    execute: () => new Promise(resolve => {
+      if (!releaseFirst) {
+        releaseFirst = () => resolve({ status: "completed", stdout: "", stderr: "", executionTimeMs: 5 });
+      } else {
+        setTimeout(() => resolve({ status: "completed", stdout: "", stderr: "", executionTimeMs: 5 }), 20);
+      }
+    })
+  };
+
+  const p1 = executeCodeSnippet({
+    sourceCode: "class Solution:\n    def isSubsequence(self, s, t): return True",
+    language: "python3",
+    problem: prob,
+    provider: slowProvider,
+    maxConcurrent: 1
+  });
+  const p2 = executeCodeSnippet({
+    sourceCode: "class Solution:\n    def isSubsequence(self, s, t): return True",
+    language: "python3",
+    problem: prob,
+    provider: slowProvider,
+    maxConcurrent: 1
+  });
+
+  const res2 = await p2;
+  assert.equal(res2.success, false);
+  assert.equal(res2.status, "unavailable");
+  assert.ok(res2.reason.includes("capacity"));
+
+  releaseFirst();
+  await p1;
+  assert.equal(getActiveExecutionCount(), 0);
+
+  // Slot released even if provider throws
+  const throwingProvider = { execute: async () => { throw new Error("boom"); } };
+  const errRes = await executeCodeSnippet({
+    sourceCode: "class Solution:\n    def isSubsequence(self, s, t): return True",
+    language: "python3",
+    problem: prob,
+    provider: throwingProvider,
+    maxConcurrent: 1
+  });
+  assert.equal(errRes.success, false);
+  assert.equal(errRes.status, "unavailable");
+  assert.equal(getActiveExecutionCount(), 0);
+});
+
+test("Hardening: code-validation-pipeline delegates through centralized execution engine", async () => {
+  const prob = retrieveProblem({ problemNumber: 392 });
+  const ok = await executeSandboxTest(
+    "class Solution:\n    def isSubsequence(self, s, t): return True",
+    "python3",
+    prob,
+    { provider: new MockExecutionProvider() }
+  );
+  assert.equal(ok.executionVerified, true);
+
+  const unavail = await executeSandboxTest(
+    "class Solution:\n    def isSubsequence(self, s, t): return True",
+    "python3",
+    prob,
+    { provider: new UnavailableExecutionProvider("disabled in prod") }
+  );
+  assert.equal(unavail.executionVerified, false);
+  assert.ok(unavail.details.includes("disabled in prod"));
+});
+
+test("Hardening: Coding Race Arena run-test and submit enforce executionRateLimit", async () => {
+  let count = 0;
+  const mockRateLimit = (_req, res, next) => {
+    count += 1;
+    if (count > 2) {
+      return res.status(429).json({ error: "Too many attempts. Try again later." });
+    }
+    next();
+  };
+
+  const app = express();
+  app.use(express.json());
+  app.use(
+    "/api/races",
+    createCodingRaceArenaRouter({
+      memberOnly: (req, _res, next) => { req.member = { id: "u1", name: "User 1" }; next(); },
+      executionRateLimit: mockRateLimit,
+      serviceFor: () => ({
+        runSampleTest: async () => ({ success: true, passed: 1, total: 1 }),
+        submitSolution: async () => ({ success: true, score: 100 })
+      })
+    })
+  );
+
+  const server = http.createServer(app);
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+
+  const postJson = (path) => new Promise((resolve, reject) => {
+    const req = http.request(
+      { host: "127.0.0.1", port, path, method: "POST", headers: { "Content-Type": "application/json" } },
+      res => {
+        let body = "";
+        res.on("data", chunk => { body += chunk; });
+        res.on("end", () => resolve({ status: res.statusCode, body: JSON.parse(body) }));
+      }
+    );
+    req.on("error", reject);
+    req.write(JSON.stringify({ code: "pass", language: "python3" }));
+    req.end();
+  });
+
+  try {
+    const r1 = await postJson("/api/races/race-1/run-test");
+    assert.equal(r1.status, 200);
+    const r2 = await postJson("/api/races/race-1/submit");
+    assert.equal(r2.status, 200);
+    const r3 = await postJson("/api/races/race-1/run-test");
+    assert.equal(r3.status, 429);
+    const r4 = await postJson("/api/races/race-1/submit");
+    assert.equal(r4.status, 429);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("Hardening regression: Coding Race Arena service initialization fails closed in production and selects Judge0 when configured", async () => {
+  // 1. Verify server.js passes process.env directly rather than { env: process.env }
+  const serverSource = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.ok(serverSource.includes("createExecutionProvider(process.env)"));
+  assert.ok(!serverSource.includes("createExecutionProvider({ env:"));
+
+  // 2. Defensive normalization: even an accidentally wrapped { env: ... } fails closed in production
+  const wrappedProd = createExecutionProvider({ env: { NODE_ENV: "production" } });
+  assert.ok(wrappedProd instanceof UnavailableExecutionProvider);
+  assert.ok(!(wrappedProd instanceof SandboxedProcessExecutionProvider));
+
+  const prob = retrieveProblem({ problemNumber: 392 });
+  const raceProblem = {
+    problemId: "p392",
+    title: prob.title,
+    slug: prob.slug,
+    examples: prob.examples,
+    functionName: prob.functionName || "isSubsequence"
+  };
+
+  const raceDb = {
+    collection: (name) => ({
+      findOne: async () => {
+        if (name === "codingRaces") {
+          return { _id: "race_prod_check", status: "live", mode: "quick", problems: [raceProblem] };
+        }
+        return null;
+      }
+    })
+  };
+
+  // 3. Production Coding Race Arena without Judge0 fails closed (does not run host sandbox)
+  const unconfiguredArena = createCodingRaceArenaService({
+    db: raceDb,
+    executionProvider: createExecutionProvider({ NODE_ENV: "production" })
+  });
+  const unconfiguredRes = await unconfiguredArena.runSampleTest(
+    { id: "u1" },
+    "race_prod_check",
+    {
+      problemId: "p392",
+      code: "class Solution:\n    def isSubsequence(self, s, t): return True",
+      language: "python3"
+    }
+  );
+  assert.equal(unconfiguredRes.allPassed, false);
+  assert.equal(unconfiguredRes.results.length, 0);
+
+  // 4. Production Coding Race Arena with Judge0 configured selects Judge0ExecutionProvider
+  const originalFetch = global.fetch;
+  let judge0Called = false;
+  global.fetch = async () => {
+    judge0Called = true;
+    return {
+      ok: true,
+      json: async () => ({ status: { id: 3 }, stdout: "", stderr: "", time: "0.01", memory: 512 })
+    };
+  };
+  try {
+    const judge0Provider = createExecutionProvider({
+      NODE_ENV: "production",
+      JUDGE0_API_URL: "https://judge0.example.com",
+      JUDGE0_API_KEY: "test-key"
+    });
+    assert.ok(judge0Provider instanceof Judge0ExecutionProvider);
+
+    const configuredArena = createCodingRaceArenaService({
+      db: raceDb,
+      executionProvider: judge0Provider
+    });
+    await configuredArena.runSampleTest(
+      { id: "u1" },
+      "race_prod_check",
+      {
+        problemId: "p392",
+        code: "class Solution:\n    def isSubsequence(self, s, t): return True",
+        language: "python3"
+      }
+    );
+    assert.equal(judge0Called, true);
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
