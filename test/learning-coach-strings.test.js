@@ -85,9 +85,9 @@ test("Learning Coach progress API persists Strings independently from Arrays and
   try {
     let res = await fetch(`${baseUrl}/api/learning-coach/progress`);
     let body = await res.json();
-    assert.equal(body.topics.arrays.totalCount, 110);
+    assert.equal(body.topics.arrays.totalCount, 65);
     assert.equal(body.topics.strings.totalCount, DSA_STRINGS_SHEET.trackableIds.length);
-    assert.equal(body.overall.totalCount, DSA_FUNDAMENTALS_SHEET.trackableIds.length + 110 + DSA_STRINGS_SHEET.trackableIds.length);
+    assert.equal(body.overall.totalCount, DSA_FUNDAMENTALS_SHEET.trackableIds.length + 65 + DSA_STRINGS_SHEET.trackableIds.length);
 
     res = await fetch(`${baseUrl}/api/learning-coach/progress/strings/items/sq-valid-anagram`, {
       method: "PUT",

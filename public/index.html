@@ -1518,12 +1518,78 @@
           </div>
         </div>
 
-        <div id="coachSheetContainer" class="coach-striver-sheet" aria-label="Structured DSA Roadmap Sheet">
-          <!-- Populated dynamically from DSA_ROADMAP_SHEET -->
+        <div id="coachWorkspaceGrid" class="coach-workspace-grid">
+          <div id="coachSheetContainer" class="coach-striver-sheet" aria-label="Structured DSA Roadmap Sheet">
+            <!-- Populated dynamically from DSA_ROADMAP_SHEET -->
+          </div>
+
+          <aside id="coachGlobalRoadmapPanel" class="coach-global-roadmap-panel" aria-label="Global DSA Master Roadmap">
+            <div class="coach-global-roadmap-head">
+              <div>
+                <span class="coach-eyebrow">DSA MASTER JOURNEY</span>
+                <h3 class="coach-global-roadmap-title">Global 3D Learning Road</h3>
+              </div>
+              <button id="coachRoadmapMobileToggle" class="btn btn-light btn-sm coach-roadmap-mobile-toggle" type="button" aria-expanded="true" aria-controls="coachGlobalRoadmapBody">Hide Map</button>
+            </div>
+            <div id="coachGlobalRoadmapBody" class="coach-global-roadmap-body">
+              <!-- Populated dynamically from DSA_ROADMAP_SHEET -->
+            </div>
+          </aside>
         </div>
 
         <div id="coachArraysView" class="coach-arrays-view" hidden aria-label="Arrays Full Learning Sheet">
           <!-- Populated dynamically from DSA_ARRAYS_SHEET -->
+        </div>
+
+        <div id="coachPdfReaderModal" class="coach-pdf-modal" role="dialog" aria-modal="true" aria-labelledby="coachPdfReaderTitle" hidden>
+          <div class="coach-pdf-backdrop" data-pdf-close="true"></div>
+          <div class="coach-pdf-dialog">
+            <div class="coach-pdf-header">
+              <div class="coach-pdf-header-copy">
+                <button id="coachPdfCloseBtn" class="btn btn-primary btn-sm" type="button" aria-label="Back to Learning Coach">&larr; Back to Learning Coach</button>
+                <div class="coach-pdf-title-wrap">
+                  <h3 id="coachPdfReaderTitle" class="coach-pdf-title">Study Guide</h3>
+                  <p id="coachPdfReaderSubtitle" class="coach-pdf-subtitle"></p>
+                </div>
+              </div>
+              <div class="coach-pdf-actions">
+                <div id="coachPdfToolbarControls" class="coach-pdf-toolbar-controls" role="group" aria-label="PDF page and zoom controls">
+                  <button id="coachPdfPrevPageBtn" class="btn btn-light btn-sm" type="button" title="Previous page" aria-label="Previous page">&lsaquo;</button>
+                  <span id="coachPdfPageLabel" class="coach-pdf-pill-label">Pg 1</span>
+                  <button id="coachPdfNextPageBtn" class="btn btn-light btn-sm" type="button" title="Next page" aria-label="Next page">&rsaquo;</button>
+                  <span class="coach-pdf-sep" aria-hidden="true"></span>
+                  <button id="coachPdfZoomOutBtn" class="btn btn-light btn-sm" type="button" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                  <span id="coachPdfZoomLabel" class="coach-pdf-pill-label">100%</span>
+                  <button id="coachPdfZoomInBtn" class="btn btn-light btn-sm" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+                </div>
+                <a id="coachPdfNewTabBtn" class="btn btn-light btn-sm" href="#" target="_blank" rel="noopener noreferrer">Open in New Tab</a>
+                <a id="coachPdfDownloadBtn" class="btn btn-light btn-sm" href="#" download>Download PDF</a>
+              </div>
+            </div>
+            <div class="coach-pdf-body">
+              <div id="coachPdfLoading" class="coach-pdf-state" hidden>
+                <div class="coach-pdf-spinner" aria-hidden="true"></div>
+                <p>Loading study guide PDF...</p>
+              </div>
+              <div id="coachPdfError" class="coach-pdf-state coach-pdf-error" hidden>
+                <p id="coachPdfErrorText">Could not preview this PDF inline.</p>
+                <div class="coach-pdf-fallback-actions">
+                  <a id="coachPdfErrNewTabBtn" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer">Open in New Tab</a>
+                  <a id="coachPdfErrDownloadBtn" class="btn btn-light btn-sm" href="#" download>Download PDF</a>
+                </div>
+              </div>
+              <div id="coachPdfMobileFallback" class="coach-pdf-mobile-card" hidden>
+                <span class="coach-eyebrow">MOBILE PDF READER</span>
+                <h4 id="coachPdfMobileTitle">Open Study Guide</h4>
+                <p>Mobile browsers display PDFs best in their native viewer or after downloading. Your Learning Coach progress stays saved.</p>
+                <div class="coach-pdf-fallback-actions">
+                  <a id="coachPdfMobileOpenBtn" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer">Open in Browser Viewer</a>
+                  <a id="coachPdfMobileDownloadBtn" class="btn btn-light btn-sm" href="#" download>Download PDF</a>
+                </div>
+              </div>
+              <iframe id="coachPdfReaderFrame" class="coach-pdf-frame" title="DSAverse Category Study Guide PDF Reader" hidden></iframe>
+            </div>
+          </div>
         </div>
       </section>
 

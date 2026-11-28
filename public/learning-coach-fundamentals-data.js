@@ -389,7 +389,23 @@ int whole = (int) 3.99;            // Narrowing: 3`
     { id: "pf-sec-15", order: 15, title: "15. Final Revision & Foundation Checklist", subtitle: "Complete readiness checkpoint before Arrays & Strings.", kind: "topics", items: SEC_15_REV }
   ];
 
+  const PF_LEVEL_4_IDS = PRACTICE_QUESTIONS.filter((q) => /^Level [12]:/.test(q.pattern)).map((q) => q.id);
+  const PF_LEVEL_5_IDS = PRACTICE_QUESTIONS.filter((q) => /^Level [34]:/.test(q.pattern)).map((q) => q.id);
+  const PF_LEVEL_6_IDS = PRACTICE_QUESTIONS.filter((q) => /^Level [567]:/.test(q.pattern)).map((q) => q.id);
+
+  const LEVEL_SECTIONS = [
+    { id: "pf-lvl-4", order: 4, title: "Beginner Practice — I/O, Conditions & Loops", subtitle: `${PF_LEVEL_4_IDS.length} foundational exercises on variables, branching, and loop tracing.`, kind: "questions", questionIds: PF_LEVEL_4_IDS },
+    { id: "pf-lvl-5", order: 5, title: "Intermediate Practice — Math, Logic & Patterns", subtitle: `${PF_LEVEL_5_IDS.length} logic-building problems on digit manipulation, primes, GCD, and nested-loop patterns.`, kind: "questions", questionIds: PF_LEVEL_5_IDS },
+    { id: "pf-lvl-6", order: 6, title: "Advanced Foundation — Methods, Recursion & OOP", subtitle: `${PF_LEVEL_6_IDS.length} exercises on modular functions, recursive thinking, and class design.`, kind: "questions", questionIds: PF_LEVEL_6_IDS }
+  ];
+
+  const LEGACY_TO_ACTIVE_MAP = {};
+  for (const n of NOTES_SECTIONS) LEGACY_TO_ACTIVE_MAP[n.id] = "pf-pdf-a-to-z";
+  for (const j of JAVA_EXAMPLES) LEGACY_TO_ACTIVE_MAP[j.id] = "pf-pdf-java-syntax";
+
   const TRACKABLE_IDS = [
+    "pf-pdf-a-to-z",
+    "pf-pdf-java-syntax",
     ...NOTES_SECTIONS.map((s) => s.id),
     ...JAVA_EXAMPLES.map((s) => s.id),
     ...PRACTICE_QUESTIONS.map((q) => q.id),
@@ -401,15 +417,17 @@ int whole = (int) 3.99;            // Narrowing: 3`
     topicId: "programming-fundamentals",
     orderNum: "01",
     title: "Programming Fundamentals",
-    subtitle: "Complete Java Beginner Sheet — 15-Section Roadmap, Notes, 30-Slide PPT, Java Examples & 52 Practice Exercises",
+    subtitle: "Fundamentals A-to-Z PDF, Java Syntax Guide, Tricks & Patterns, 52 Exercises & Resources",
     roadmapSections: ROADMAP_SECTIONS,
+    levelSections: LEVEL_SECTIONS,
     notes: NOTES_SECTIONS,
     ppt: PPT_INFO,
     javaExamples: JAVA_EXAMPLES,
     practiceQuestions: PRACTICE_QUESTIONS,
     tricksAndPatterns: TRICKS_AND_PATTERNS,
     externalResources: EXTERNAL_RESOURCES,
-    trackableIds: TRACKABLE_IDS
+    trackableIds: TRACKABLE_IDS,
+    legacyToActiveMap: LEGACY_TO_ACTIVE_MAP
   };
 
   if (typeof module !== "undefined" && module.exports) {

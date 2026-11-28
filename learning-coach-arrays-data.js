@@ -989,7 +989,7 @@ for (int i = n - 1; i >= 0; i--) {
     { id: "sec-advanced", order: 5, title: "Section 5 — Advanced Arrays", subtitle: "Matrix/2D techniques, advanced binary search, cyclic tricks & 19 Medium/Hard interview problems.", kind: "advanced", techniques: ADVANCED_TECHNIQUES, questionIds: ADVANCED_QUESTION_IDS }
   ];
 
-  const TRACKABLE_IDS = [
+  const LEGACY_TRACKABLE_IDS = [
     ...NOTES_SECTIONS.map((s) => s.id),
     ...JAVA_EXAMPLES.map((s) => s.id),
     ...PRACTICE_QUESTIONS.map((q) => q.id),
@@ -1000,10 +1000,26 @@ for (int i = n - 1; i >= 0; i--) {
     ...ADVANCED_TECHNIQUES.map((t) => t.id)
   ];
 
+  const LEGACY_TO_ACTIVE_MAP = {};
+  for (const n of NOTES_SECTIONS) LEGACY_TO_ACTIVE_MAP[n.id] = "arr-pdf-a-to-z";
+  for (const j of JAVA_EXAMPLES) LEGACY_TO_ACTIVE_MAP[j.id] = "arr-pdf-a-to-z";
+  for (const f of FUNDAMENTALS_TOPICS) LEGACY_TO_ACTIVE_MAP[f.id] = "arr-pdf-a-to-z";
+  for (const l of LOGIC_BUILDING_TOPICS) LEGACY_TO_ACTIVE_MAP[l.id] = "arr-pdf-logical-building";
+
+  const TRACKABLE_IDS = [
+    "arr-pdf-a-to-z",
+    "arr-pdf-logical-building",
+    ...TRICKS_AND_PATTERNS.map((p) => p.id),
+    ...EASY_QUESTION_IDS,
+    ...INTERMEDIATE_PATTERNS.map((t) => t.id),
+    ...ADVANCED_TECHNIQUES.map((t) => t.id),
+    ...ADVANCED_QUESTION_IDS
+  ];
+
   const DSA_ARRAYS_SHEET = {
     topicId: "arrays",
     title: "Arrays",
-    subtitle: "Complete Java DSA Sheet — 5-Tier Roadmap, Notes, PowerPoint, Java Examples, 41 Verified Questions & Patterns",
+    subtitle: "Arrays A-to-Z PDF, Basic Logical Building Workbook, Tricks & Patterns, 41 Verified Questions & Resources",
     roadmapSections: ROADMAP_SECTIONS,
     notes: NOTES_SECTIONS,
     ppt: PPT_INFO,
@@ -1011,7 +1027,9 @@ for (int i = n - 1; i >= 0; i--) {
     practiceQuestions: PRACTICE_QUESTIONS,
     tricksAndPatterns: TRICKS_AND_PATTERNS,
     externalResources: EXTERNAL_RESOURCES,
-    trackableIds: TRACKABLE_IDS
+    trackableIds: TRACKABLE_IDS,
+    legacyTrackableIds: LEGACY_TRACKABLE_IDS,
+    legacyToActiveMap: LEGACY_TO_ACTIVE_MAP
   };
 
   if (typeof module !== "undefined" && module.exports) {

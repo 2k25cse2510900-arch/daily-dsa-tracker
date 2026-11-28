@@ -11,13 +11,28 @@ const TOPIC_TRACKABLE_SETS = {
   strings: new Set(DSA_STRINGS_SHEET.trackableIds)
 };
 
-function sanitizeCompletedIds(topicId, ids) {
+const TOPIC_LEGACY_MAPS = {
+  "programming-fundamentals": DSA_FUNDAMENTALS_SHEET.legacyToActiveMap || {},
+  arrays: DSA_ARRAYS_SHEET.legacyToActiveMap || {},
+  strings: DSA_STRINGS_SHEET.legacyToActiveMap || {}
+};
+
+function resolveTrackableItemId(topicId, itemId) {
   const validSet = TOPIC_TRACKABLE_SETS[topicId];
-  if (!validSet || !Array.isArray(ids)) return [];
+  if (!validSet || typeof itemId !== "string") return null;
+  if (validSet.has(itemId)) return itemId;
+  const legacyMap = TOPIC_LEGACY_MAPS[topicId];
+  const mapped = legacyMap && Object.prototype.hasOwnProperty.call(legacyMap, itemId) ? legacyMap[itemId] : null;
+  return mapped && validSet.has(mapped) ? mapped : null;
+}
+
+function sanitizeCompletedIds(topicId, ids) {
+  if (!TOPIC_TRACKABLE_SETS[topicId] || !Array.isArray(ids)) return [];
   const seen = new Set();
   for (const id of ids) {
-    if (typeof id === "string" && validSet.has(id)) {
-      seen.add(id);
+    const resolved = resolveTrackableItemId(topicId, id);
+    if (resolved) {
+      seen.add(resolved);
     }
   }
   return Array.from(seen);
@@ -83,7 +98,8 @@ function createLearningCoachProgressRouter({ getDb, memberOnly }) {
       if (!validSet) {
         return res.status(404).json({ error: "Topic is not enabled for progress tracking." });
       }
-      if (!validSet.has(itemId)) {
+      const resolvedItemId = resolveTrackableItemId(topicId, itemId);
+      if (!resolvedItemId) {
         return res.status(400).json({ error: "Invalid Learning Coach item identifier." });
       }
       if (typeof req.body?.completed !== "boolean") {
@@ -97,12 +113,12 @@ function createLearningCoachProgressRouter({ getDb, memberOnly }) {
 
       const updateOp = req.body.completed
         ? {
-            $addToSet: { completedIds: itemId },
+            $addToSet: { completedIds: resolvedItemId },
             $set: { userId, topicId, updatedAt: now },
             $setOnInsert: { createdAt: now }
           }
         : {
-            $pull: { completedIds: itemId },
+            $pull: { completedIds: resolvedItemId },
             $set: { userId, topicId, updatedAt: now },
             $setOnInsert: { createdAt: now }
           };

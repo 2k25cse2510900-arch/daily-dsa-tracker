@@ -511,6 +511,13 @@ String out = sb.toString();`
   const BASIC_Q_IDS = PRACTICE_QUESTIONS.filter((q) => q.difficulty === "Basic").map((q) => q.id);
   const EASY_Q_IDS = PRACTICE_QUESTIONS.filter((q) => q.difficulty === "Easy").map((q) => q.id);
   const ADV_Q_IDS = PRACTICE_QUESTIONS.filter((q) => q.difficulty === "Medium" || q.difficulty === "Hard").map((q) => q.id);
+  const STR_LEVEL_4_IDS = [...BASIC_Q_IDS, ...EASY_Q_IDS];
+
+  const LEVEL_SECTIONS = [
+    { id: "str-lvl-4", order: 4, title: "Basic & Easy String Problems", subtitle: `${STR_LEVEL_4_IDS.length} verified GeeksforGeeks & LeetCode problems building foundational fluency.`, kind: "questions", questionIds: STR_LEVEL_4_IDS },
+    { id: "str-sec-7", order: 5, title: "Intermediate String Patterns", subtitle: "8 core problem-solving techniques with brute-force -> optimal Java implementations & dry runs.", kind: "patterns", items: STR_INTERMEDIATE_PATTERNS },
+    { id: "str-sec-8", order: 6, title: "Advanced String Algorithms", subtitle: "KMP, Rabin-Karp, Z-Algorithm, Trie, String DP & 18 Medium/Hard interview problems.", kind: "advanced", techniques: STR_ADVANCED_ALGOS, questionIds: ADV_Q_IDS }
+  ];
 
   const ROADMAP_SECTIONS = [
     { id: "str-sec-1", order: 1, title: "01. Fundamentals", subtitle: "What is a String, char vs String, indexing, length(), immutability, String Pool & empty vs null.", kind: "topics", items: STR_FUNDAMENTALS },
@@ -524,7 +531,13 @@ String out = sb.toString();`
     { id: "str-sec-9", order: 9, title: "09. Revision & Interview Preparation", subtitle: "Golden Java rules, complexity cheat sheet & interview pattern triggers.", kind: "topics", items: STR_REVISION }
   ];
 
+  const LEGACY_TO_ACTIVE_MAP = {};
+  for (const n of NOTES_SECTIONS) LEGACY_TO_ACTIVE_MAP[n.id] = "str-pdf-a-to-z";
+  for (const j of JAVA_EXAMPLES) LEGACY_TO_ACTIVE_MAP[j.id] = "str-pdf-java-syntax";
+
   const TRACKABLE_IDS = [
+    "str-pdf-a-to-z",
+    "str-pdf-java-syntax",
     ...NOTES_SECTIONS.map((s) => s.id),
     ...JAVA_EXAMPLES.map((s) => s.id),
     ...PRACTICE_QUESTIONS.map((q) => q.id),
@@ -542,15 +555,17 @@ String out = sb.toString();`
     topicId: "strings",
     orderNum: "03",
     title: "Strings",
-    subtitle: "Complete Java DSA Sheet — 9-Section Roadmap, Notes, 25-Slide PPT, 26 Java Examples, 37 Verified Questions & Patterns",
+    subtitle: "Strings A-to-Z PDF, Java String Syntax Guide, Tricks & Patterns, 36 Verified Questions & Resources",
     roadmapSections: ROADMAP_SECTIONS,
+    levelSections: LEVEL_SECTIONS,
     notes: NOTES_SECTIONS,
     ppt: PPT_INFO,
     javaExamples: JAVA_EXAMPLES,
     practiceQuestions: PRACTICE_QUESTIONS,
     tricksAndPatterns: TRICKS_AND_PATTERNS,
     externalResources: EXTERNAL_RESOURCES,
-    trackableIds: TRACKABLE_IDS
+    trackableIds: TRACKABLE_IDS,
+    legacyToActiveMap: LEGACY_TO_ACTIVE_MAP
   };
 
   if (typeof module !== "undefined" && module.exports) {

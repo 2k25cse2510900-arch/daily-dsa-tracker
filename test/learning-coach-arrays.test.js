@@ -35,8 +35,9 @@ test("Arrays data module defines 5-tier roadmap, all 6 sections, 110 unique trac
   assert.equal(DSA_ARRAYS_SHEET.practiceQuestions.length, 41);
   assert.equal(DSA_ARRAYS_SHEET.tricksAndPatterns.length, 11);
   assert.equal(DSA_ARRAYS_SHEET.externalResources.length, 5);
-  assert.equal(DSA_ARRAYS_SHEET.trackableIds.length, 110);
-  assert.equal(new Set(DSA_ARRAYS_SHEET.trackableIds).size, 110);
+  assert.equal(DSA_ARRAYS_SHEET.trackableIds.length, 65);
+  assert.equal(new Set(DSA_ARRAYS_SHEET.trackableIds).size, 65);
+  assert.equal(DSA_ARRAYS_SHEET.legacyTrackableIds.length, 110);
 
   for (const q of DSA_ARRAYS_SHEET.practiceQuestions) {
     assert.ok(/^https:\/\/(leetcode\.com|www\.geeksforgeeks\.org)\//.test(q.url), `Invalid URL for ${q.title}: ${q.url}`);
@@ -90,7 +91,7 @@ test("Learning Coach progress API persists per-user completion and enforces user
     let res = await fetch(`${baseUrl}/api/learning-coach/progress`);
     let body = await res.json();
     assert.equal(body.topics.arrays.completedCount, 0);
-    assert.equal(body.topics.arrays.totalCount, 110);
+    assert.equal(body.topics.arrays.totalCount, 65);
 
     res = await fetch(`${baseUrl}/api/learning-coach/progress/arrays/items/fund-basics`, {
       method: "PUT",
@@ -100,7 +101,7 @@ test("Learning Coach progress API persists per-user completion and enforces user
     body = await res.json();
     assert.equal(res.status, 200);
     assert.equal(body.completedCount, 1);
-    assert.deepEqual(body.completedIds, ["fund-basics"]);
+    assert.deepEqual(body.completedIds, ["arr-pdf-a-to-z"]);
 
     currentUser = "user-beta";
     res = await fetch(`${baseUrl}/api/learning-coach/progress`);

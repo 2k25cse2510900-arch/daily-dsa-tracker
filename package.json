@@ -7,6 +7,9 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "vercel-build": "npm --prefix characterverse run build && npm --prefix characterverse run build:embed && node scripts/prepare-vercel-assets.js",
+    "generate-theory-pdfs": "node scripts/generate-theory-pdfs.js",
+    "generate-arrays-pdfs": "node scripts/generate-arrays-pdfs.js",
+    "verify-arrays-java": "node scripts/verify-arrays-java.js",
     "diagnose-mongodb": "node scripts/diagnose-mongodb.js",
     "migrate-legacy-group": "node scripts/migrate-legacy-group.js",
     "characterverse:rewards:report": "node scripts/characterverse-rewards-report.js",
@@ -30,6 +33,7 @@
     "firebase-admin": "^13.5.0",
     "helmet": "^8.0.0",
     "mongodb": "^6.12.0",
-    "openai": "6.49.0"
+    "openai": "6.49.0",
+    "pdfkit": "^0.21.0"
   }
 }

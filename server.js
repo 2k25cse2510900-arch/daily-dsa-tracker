@@ -331,7 +331,7 @@ const codingRaceArenaService = () => createCodingRaceArenaService({
 
 app.disable("x-powered-by");
 app.set("trust proxy", production ? 1 : false);
-app.use(helmet({ crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }, contentSecurityPolicy: { directives: { "default-src": ["'self'"], "script-src": ["'self'", "https://www.gstatic.com", "https://apis.google.com"], "style-src": ["'self'", "'unsafe-inline'"], "img-src": ["'self'", "data:", "blob:"], "connect-src": ["'self'", "blob:", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://www.googleapis.com", "https://*.firebaseapp.com", "https://*.web.app"], "frame-src": ["https://accounts.google.com", "https://*.firebaseapp.com", "https://*.web.app"], "object-src": ["'none'"], "frame-ancestors": ["'none'"] } } }));
+app.use(helmet({ crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }, contentSecurityPolicy: { directives: { "default-src": ["'self'"], "script-src": ["'self'", "https://www.gstatic.com", "https://apis.google.com"], "style-src": ["'self'", "'unsafe-inline'"], "img-src": ["'self'", "data:", "blob:"], "connect-src": ["'self'", "blob:", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://www.googleapis.com", "https://*.firebaseapp.com", "https://*.web.app"], "frame-src": ["'self'", "https://accounts.google.com", "https://*.firebaseapp.com", "https://*.web.app"], "object-src": ["'self'"], "frame-ancestors": ["'self'"] } } }));
 app.use(express.json({ limit: "1mb", strict: true }));
 app.use("/api", (req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 // The public dashboard shell must not depend on either database readiness or
@@ -355,6 +355,7 @@ app.get("/learning-coach-fundamentals-data.js", (req, res) => res.sendFile(path.
 app.get("/learning-coach-arrays-data.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-arrays-data.js")));
 app.get("/learning-coach-strings-data.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-strings-data.js")));
 app.get("/script.js", (req, res) => res.sendFile(path.join(__dirname, "script.js")));
+app.get("/dsa-world-3d.js", (req, res) => res.sendFile(path.join(__dirname, "public", "dsa-world-3d.js")));
 app.get("/vendor/three.module.min.js", (_req, res, next) => {
   const builtPath = path.join(__dirname, "public", "vendor", "three.module.min.js");
   const localPath = path.join(__dirname, "characterverse", "node_modules", "three", "build", "three.module.min.js");
@@ -426,6 +427,37 @@ app.get("/learning-resources/binary-search/:filename", (req, res, next) => {
   if (!BINARY_SEARCH_RESOURCE_FILES.has(filename)) return next();
   res.type("application/pdf");
   return res.sendFile(path.join(__dirname, "public", "learning-resources", "binary-search", filename));
+});
+const { THEORY_PDF_CATALOG } = require("./learning-coach-theory-pdfs");
+const { ARRAYS_PDF_CATALOG } = require("./learning-coach-arrays-pdfs");
+const { FUNDAMENTALS_STRINGS_PDF_CATALOG } = require("./learning-coach-fundamentals-strings-pdfs");
+const PILOT_LEARNING_PDF_FILES = new Set([
+  "01-programming-fundamentals-java.pdf",
+  "02-arrays-complete-guide.pdf",
+  "03-strings-complete-guide.pdf"
+]);
+const THEORY_PDF_ALLOWED_PATHS = new Set([
+  ...THEORY_PDF_CATALOG.map((e) => `${e.folder}/${e.filename}`),
+  ...ARRAYS_PDF_CATALOG.map((e) => `${e.folder}/${e.filename}`),
+  ...FUNDAMENTALS_STRINGS_PDF_CATALOG.map((e) => `${e.folder}/${e.filename}`)
+]);
+app.get("/learning-pdfs/:folder/:filename", (req, res, next) => {
+  const key = `${req.params.folder}/${req.params.filename}`;
+  if (!THEORY_PDF_ALLOWED_PATHS.has(key)) return next();
+  const pdfPath = path.join(__dirname, "public", "learning-pdfs", req.params.folder, req.params.filename);
+  if (!fs.existsSync(pdfPath)) return next();
+  res.type("application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename="${req.params.filename}"`);
+  return res.sendFile(pdfPath);
+});
+app.get("/learning-pdfs/:filename", (req, res, next) => {
+  const filename = req.params.filename;
+  if (!PILOT_LEARNING_PDF_FILES.has(filename)) return next();
+  const pdfPath = path.join(__dirname, "public", "learning-pdfs", filename);
+  if (!fs.existsSync(pdfPath)) return next();
+  res.type("application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+  return res.sendFile(pdfPath);
 });
 const APPROVED_VIDEO_COVER_FILES = new Set([
   "basic-sorting-cover.svg",

@@ -9587,6 +9587,433 @@ function renderInlineBranchSection(topicId, branchKey, codeBadge, title, subtitl
   `;
 }
 
+const COACH_THEORY_PDF_LIST = [
+  { id: "pf-theory-intro", categoryId: "programming-fundamentals", url: "/learning-pdfs/fundamentals/01-introduction-to-programming-theory.pdf", filename: "01-introduction-to-programming-theory.pdf", title: "Introduction to Programming & Java", subtitle: "Programming Fundamentals · Theory Notes (PF1)", noteIds: ["pf-note-1"] },
+  { id: "pf-theory-vars-io-ops", categoryId: "programming-fundamentals", url: "/learning-pdfs/fundamentals/02-variables-data-types-io-operators-theory.pdf", filename: "02-variables-data-types-io-operators-theory.pdf", title: "Variables, Data Types, I/O & Operators", subtitle: "Programming Fundamentals · Theory Notes (PF2–PF3)", noteIds: ["pf-note-2", "pf-note-3"] },
+  { id: "pf-theory-flow-math", categoryId: "programming-fundamentals", url: "/learning-pdfs/fundamentals/03-control-flow-loops-math-theory.pdf", filename: "03-control-flow-loops-math-theory.pdf", title: "Control Flow, Loops & Basic Mathematics", subtitle: "Programming Fundamentals · Theory Notes (PF4–PF5)", noteIds: ["pf-note-4", "pf-note-5"] },
+  { id: "pf-theory-methods-oop-complexity", categoryId: "programming-fundamentals", url: "/learning-pdfs/fundamentals/04-methods-recursion-oop-complexity-theory.pdf", filename: "04-methods-recursion-oop-complexity-theory.pdf", title: "Methods, Recursion, OOP & Complexity", subtitle: "Programming Fundamentals · Theory Notes (PF6–PF8)", noteIds: ["pf-note-6", "pf-note-7", "pf-note-8"] },
+  { id: "arr-theory-fundamentals", categoryId: "arrays", url: "/learning-pdfs/arrays/01-array-fundamentals-syntax-theory.pdf", filename: "01-array-fundamentals-syntax-theory.pdf", title: "Introduction & Array Fundamentals", subtitle: "Arrays · Theory Notes (A1–A3)", noteIds: ["note-a1", "note-a2", "note-a3"] },
+  { id: "arr-theory-types-ops", categoryId: "arrays", url: "/learning-pdfs/arrays/02-array-types-operations-theory.pdf", filename: "02-array-types-operations-theory.pdf", title: "Types of Arrays & Core Operations", subtitle: "Arrays · Theory Notes (A4–A5)", noteIds: ["note-a4", "note-a5"] },
+  { id: "arr-theory-complexity-mistakes", categoryId: "arrays", url: "/learning-pdfs/arrays/03-array-complexity-mistakes-dryruns-theory.pdf", filename: "03-array-complexity-mistakes-dryruns-theory.pdf", title: "Complexity, Common Mistakes & Dry Runs", subtitle: "Arrays · Theory Notes (A6, A7, A9)", noteIds: ["note-a6", "note-a7", "note-a9"] },
+  { id: "arr-theory-patterns-revision", categoryId: "arrays", url: "/learning-pdfs/arrays/04-array-patterns-revision-theory.pdf", filename: "04-array-patterns-revision-theory.pdf", title: "Array Problem-Solving Patterns & Revision", subtitle: "Arrays · Theory Notes (A8, A10)", noteIds: ["note-a8", "note-a10"] },
+  { id: "str-theory-fundamentals", categoryId: "strings", url: "/learning-pdfs/strings/01-string-fundamentals-operations-theory.pdf", filename: "01-string-fundamentals-operations-theory.pdf", title: "String Fundamentals, Creation & Operations", subtitle: "Strings · Theory Notes (S1–S3)", noteIds: ["str-note-1", "str-note-2", "str-note-3"] },
+  { id: "str-theory-immutability-builder", categoryId: "strings", url: "/learning-pdfs/strings/02-immutability-stringbuilder-theory.pdf", filename: "02-immutability-stringbuilder-theory.pdf", title: "String Immutability, StringBuilder & StringBuffer", subtitle: "Strings · Theory Notes (S4–S6)", noteIds: ["str-note-4", "str-note-5", "str-note-6"] },
+  { id: "str-theory-complexity-mistakes", categoryId: "strings", url: "/learning-pdfs/strings/03-string-complexity-mistakes-theory.pdf", filename: "03-string-complexity-mistakes-theory.pdf", title: "String Complexities & Common Mistakes", subtitle: "Strings · Theory Notes (S7–S8)", noteIds: ["str-note-7", "str-note-8"] },
+  { id: "str-theory-patterns", categoryId: "strings", url: "/learning-pdfs/strings/04-string-problem-patterns-theory.pdf", filename: "04-string-problem-patterns-theory.pdf", title: "Core String Problem Patterns", subtitle: "Strings · Theory Notes (S9)", noteIds: ["str-note-9"] },
+  { id: "arr-pdf-a-to-z", categoryId: "arrays", url: "/learning-pdfs/arrays/arrays-a-to-z-complete-guide.pdf", filename: "arrays-a-to-z-complete-guide.pdf", title: "Arrays A to Z: Complete Learning Guide", subtitle: "Arrays · Section 01 · Comprehensive Theory, Java Syntax, Operations, Patterns & Complexity", pageCount: 13, noteIds: [] },
+  { id: "arr-pdf-logical-building", categoryId: "arrays", url: "/learning-pdfs/arrays/arrays-basic-logical-building.pdf", filename: "arrays-basic-logical-building.pdf", title: "Basic Logical Building — Arrays Workbook", subtitle: "Arrays · Section 02 · 14 Foundational Problems with Java Solutions, Dry Runs & Test Cases", pageCount: 24, noteIds: [] },
+  { id: "pf-pdf-a-to-z", categoryId: "programming-fundamentals", url: "/learning-pdfs/fundamentals/fundamentals-a-to-z-complete-guide.pdf", filename: "fundamentals-a-to-z-complete-guide.pdf", title: "Programming Fundamentals A to Z: Complete Guide", subtitle: "Fundamentals · Level 1 · Execution, Algorithms, Variables, Loops, Methods, Arrays, Recursion & Big-O", pageCount: 6, noteIds: [] },
+  { id: "pf-pdf-java-syntax", categoryId: "programming-fundamentals", url: "/learning-pdfs/fundamentals/fundamentals-java-syntax-logic.pdf", filename: "fundamentals-java-syntax-logic.pdf", title: "Basic Logic & Java Syntax — Fundamentals Guide", subtitle: "Fundamentals · Level 2 · Java Structure, main(), Types, Operators, I/O, Conditionals, Loops & Methods", pageCount: 4, noteIds: [] },
+  { id: "str-pdf-a-to-z", categoryId: "strings", url: "/learning-pdfs/strings/strings-a-to-z-complete-guide.pdf", filename: "strings-a-to-z-complete-guide.pdf", title: "Strings A to Z: Complete Learning Guide", subtitle: "Strings · Level 1 · Immutability, String Pool, Frequency, Palindromes, Anagrams, Sliding Window & KMP", pageCount: 4, noteIds: [] },
+  { id: "str-pdf-java-syntax", categoryId: "strings", url: "/learning-pdfs/strings/strings-java-syntax-guide.pdf", filename: "strings-java-syntax-guide.pdf", title: "Java String Syntax & Practical Methods Guide", subtitle: "Strings · Level 2 · Constructors, length/charAt/substring, equals/compareTo, Search, Split & StringBuilder", pageCount: 3, noteIds: [] }
+];
+
+const COACH_THEORY_PDF_BY_ID = Object.fromEntries(COACH_THEORY_PDF_LIST.map((e) => [e.id, e]));
+const COACH_THEORY_PDF_BY_NOTE_ID = {};
+for (const entry of COACH_THEORY_PDF_LIST) {
+  for (const nid of entry.noteIds) COACH_THEORY_PDF_BY_NOTE_ID[nid] = entry;
+}
+
+const COACH_PILOT_STUDY_GUIDES = {
+  "programming-fundamentals": {
+    url: "/learning-pdfs/01-programming-fundamentals-java.pdf",
+    filename: "01-programming-fundamentals-java.pdf",
+    title: "Introduction to Programming & Java Fundamentals",
+    subtitle: "Category Study Guide · 8 Learning Topics · Java Edition"
+  },
+  arrays: {
+    url: "/learning-pdfs/02-arrays-complete-guide.pdf",
+    filename: "02-arrays-complete-guide.pdf",
+    title: "Arrays: Complete Learning Guide",
+    subtitle: "Category Study Guide · 7 Learning Topics · Java Edition"
+  },
+  strings: {
+    url: "/learning-pdfs/03-strings-complete-guide.pdf",
+    filename: "03-strings-complete-guide.pdf",
+    title: "Strings: Complete Learning Guide",
+    subtitle: "Category Study Guide · 6 Learning Topics · Java Edition"
+  }
+};
+
+let coachPdfLastTriggerEl = null;
+const coachPdfReaderState = { url: "", page: 1, maxPages: 0, zoom: 100 };
+
+function updateCoachPdfToolbarUI() {
+  const pageLabel = $("coachPdfPageLabel");
+  const zoomLabel = $("coachPdfZoomLabel");
+  const prevBtn = $("coachPdfPrevPageBtn");
+  const nextBtn = $("coachPdfNextPageBtn");
+  const zoomOutBtn = $("coachPdfZoomOutBtn");
+  const zoomInBtn = $("coachPdfZoomInBtn");
+  if (pageLabel) {
+    pageLabel.textContent = coachPdfReaderState.maxPages > 0
+      ? `Pg ${coachPdfReaderState.page}/${coachPdfReaderState.maxPages}`
+      : `Pg ${coachPdfReaderState.page}`;
+  }
+  if (zoomLabel) zoomLabel.textContent = `${coachPdfReaderState.zoom}%`;
+  if (prevBtn) prevBtn.disabled = coachPdfReaderState.page <= 1;
+  if (nextBtn) nextBtn.disabled = coachPdfReaderState.maxPages > 0 && coachPdfReaderState.page >= coachPdfReaderState.maxPages;
+  if (zoomOutBtn) zoomOutBtn.disabled = coachPdfReaderState.zoom <= 60;
+  if (zoomInBtn) zoomInBtn.disabled = coachPdfReaderState.zoom >= 200;
+}
+
+function applyCoachPdfFrameNavigation() {
+  const frame = $("coachPdfReaderFrame");
+  updateCoachPdfToolbarUI();
+  if (!frame || !coachPdfReaderState.url) return;
+  frame.src = `${coachPdfReaderState.url}#page=${coachPdfReaderState.page}&zoom=${coachPdfReaderState.zoom}`;
+}
+
+function isCompactMobilePdfViewport() {
+  return Boolean(
+    (window.matchMedia && window.matchMedia("(max-width: 768px)").matches) ||
+    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 900)
+  );
+}
+
+function closeCoachPdfReader() {
+  const modal = $("coachPdfReaderModal");
+  const frame = $("coachPdfReaderFrame");
+  if (!modal) return;
+  modal.hidden = true;
+  document.body.classList.remove("coach-pdf-open");
+  if (frame) {
+    frame.hidden = true;
+    frame.src = "about:blank";
+  }
+  if (coachPdfLastTriggerEl && typeof coachPdfLastTriggerEl.focus === "function") {
+    try { coachPdfLastTriggerEl.focus(); } catch {}
+  }
+  coachPdfLastTriggerEl = null;
+}
+
+async function openCoachPdfReader(pdfIdOrTopicId, triggerEl = null) {
+  const guide = COACH_THEORY_PDF_BY_ID[pdfIdOrTopicId] || COACH_PILOT_STUDY_GUIDES[pdfIdOrTopicId];
+  const modal = $("coachPdfReaderModal");
+  if (!guide || !modal) return;
+
+  coachPdfLastTriggerEl = triggerEl || document.activeElement;
+  const titleEl = $("coachPdfReaderTitle");
+  const subEl = $("coachPdfReaderSubtitle");
+  const newTabBtn = $("coachPdfNewTabBtn");
+  const dlBtn = $("coachPdfDownloadBtn");
+  const errNewTabBtn = $("coachPdfErrNewTabBtn");
+  const errDlBtn = $("coachPdfErrDownloadBtn");
+  const mobOpenBtn = $("coachPdfMobileOpenBtn");
+  const mobDlBtn = $("coachPdfMobileDownloadBtn");
+  const mobTitle = $("coachPdfMobileTitle");
+  const loadingEl = $("coachPdfLoading");
+  const errorEl = $("coachPdfError");
+  const mobileEl = $("coachPdfMobileFallback");
+  const frame = $("coachPdfReaderFrame");
+  const closeBtn = $("coachPdfCloseBtn");
+
+  if (titleEl) titleEl.textContent = guide.title;
+  if (subEl) subEl.textContent = guide.subtitle;
+  if (mobTitle) mobTitle.textContent = guide.title;
+
+  for (const a of [newTabBtn, errNewTabBtn, mobOpenBtn]) {
+    if (a) a.href = guide.url;
+  }
+  for (const a of [dlBtn, errDlBtn, mobDlBtn]) {
+    if (a) {
+      a.href = guide.url;
+      a.setAttribute("download", guide.filename);
+    }
+  }
+
+  if (errorEl) errorEl.hidden = true;
+  if (mobileEl) mobileEl.hidden = true;
+  if (frame) frame.hidden = true;
+  if (loadingEl) loadingEl.hidden = false;
+
+  modal.hidden = false;
+  document.body.classList.add("coach-pdf-open");
+  if (closeBtn) closeBtn.focus();
+
+  try {
+    const headRes = await fetch(guide.url, { method: "HEAD", cache: "no-store" });
+    if (!headRes.ok) {
+      throw new Error(`HTTP ${headRes.status}`);
+    }
+    if (modal.hidden) return;
+
+    if (isCompactMobilePdfViewport()) {
+      if (loadingEl) loadingEl.hidden = true;
+      if (mobileEl) mobileEl.hidden = false;
+      return;
+    }
+
+    if (frame) {
+      coachPdfReaderState.url = guide.url;
+      coachPdfReaderState.page = 1;
+      coachPdfReaderState.maxPages = Number(guide.pageCount) || 0;
+      coachPdfReaderState.zoom = 100;
+      updateCoachPdfToolbarUI();
+
+      let settled = false;
+      const showFrame = () => {
+        if (settled || modal.hidden) return;
+        settled = true;
+        if (loadingEl) loadingEl.hidden = true;
+        frame.hidden = false;
+      };
+      frame.onload = showFrame;
+      frame.onerror = () => {
+        if (settled || modal.hidden) return;
+        settled = true;
+        if (loadingEl) loadingEl.hidden = true;
+        if (errorEl) errorEl.hidden = false;
+      };
+      frame.src = `${guide.url}#page=1&zoom=100`;
+      setTimeout(showFrame, 1200);
+    }
+  } catch {
+    if (modal.hidden) return;
+    if (loadingEl) loadingEl.hidden = true;
+    if (errorEl) errorEl.hidden = false;
+  }
+}
+
+function initCoachPdfReaderEvents() {
+  const modal = $("coachPdfReaderModal");
+  if (!modal || modal.dataset.bound === "1") return;
+  modal.dataset.bound = "1";
+  const closeBtn = $("coachPdfCloseBtn");
+  if (closeBtn) closeBtn.addEventListener("click", closeCoachPdfReader);
+  modal.querySelectorAll("[data-pdf-close]").forEach((el) => {
+    el.addEventListener("click", closeCoachPdfReader);
+  });
+
+  const prevBtn = $("coachPdfPrevPageBtn");
+  const nextBtn = $("coachPdfNextPageBtn");
+  const zoomOutBtn = $("coachPdfZoomOutBtn");
+  const zoomInBtn = $("coachPdfZoomInBtn");
+  if (prevBtn) {
+    prevBtn.addEventListener("click", () => {
+      if (coachPdfReaderState.page > 1) {
+        coachPdfReaderState.page -= 1;
+        applyCoachPdfFrameNavigation();
+      }
+    });
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      const cap = coachPdfReaderState.maxPages || 999;
+      if (coachPdfReaderState.page < cap) {
+        coachPdfReaderState.page += 1;
+        applyCoachPdfFrameNavigation();
+      }
+    });
+  }
+  if (zoomOutBtn) {
+    zoomOutBtn.addEventListener("click", () => {
+      coachPdfReaderState.zoom = Math.max(60, coachPdfReaderState.zoom - 20);
+      applyCoachPdfFrameNavigation();
+    });
+  }
+  if (zoomInBtn) {
+    zoomInBtn.addEventListener("click", () => {
+      coachPdfReaderState.zoom = Math.min(200, coachPdfReaderState.zoom + 20);
+      applyCoachPdfFrameNavigation();
+    });
+  }
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !modal.hidden) {
+      ev.preventDefault();
+      closeCoachPdfReader();
+    }
+  });
+}
+
+function renderArraysPdfSectionCard(badgeLabel, badgeModClass, pdfId, buttonLabel, done, topicId = "arrays") {
+  const pdf = COACH_THEORY_PDF_BY_ID[pdfId];
+  if (!pdf) return "";
+  const checked = done.has(pdfId);
+  return `
+    <section class="coach-rm-section coach-arrays-pdf-card ${checked ? "is-done" : ""}" data-arrays-pdf-sec="${escapeHtml(pdfId)}">
+      <div class="coach-rm-section-head coach-compact-topic-head">
+        <div class="coach-rm-section-trigger">
+          <span class="coach-row-arrow coach-arrow-spacer" aria-hidden="true"></span>
+          <span class="coach-sec-code ${escapeHtml(badgeModClass)}">${escapeHtml(badgeLabel)}</span>
+          <div class="coach-rm-sec-copy">
+            <div class="coach-note-title">${escapeHtml(pdf.title)}</div>
+            <div class="coach-note-desc">${escapeHtml(pdf.subtitle)}</div>
+          </div>
+        </div>
+        <div class="coach-compact-topic-right">
+          <div class="coach-study-guide-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-open-pdf-guide="${escapeHtml(pdfId)}">${escapeHtml(buttonLabel)}</button>
+            <a class="btn btn-light btn-sm" href="${escapeHtml(pdf.url)}" target="_blank" rel="noopener noreferrer">New Tab</a>
+            <a class="btn btn-light btn-sm" href="${escapeHtml(pdf.url)}" download="${escapeHtml(pdf.filename)}">Download</a>
+          </div>
+          <label class="coach-check-pill ${checked ? "is-done" : ""}">
+            <input type="checkbox" class="coach-inline-checkbox" data-topic-id="${escapeHtml(topicId)}" data-item-id="${escapeHtml(pdfId)}" ${checked ? "checked" : ""}>
+            <span>${checked ? "Completed" : "Mark Completed"}</span>
+          </label>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function getRoadmapCategoryIconSvg(topicId) {
+  const icons = {
+    "programming-fundamentals": '<path d="M8 7l-4 5 4 5M16 7l4 5-4 5M13 5l-2 14"/>',
+    arrays: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M9 7v10M15 7v10"/>',
+    strings: '<path d="M4 7h16M4 12h10M4 17h14"/>',
+    hashing: '<path d="M4 9h16M4 15h16M10 4L8 20M16 4l-2 16"/>',
+    sorting: '<path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/>',
+    "binary-search": '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2M9 11h4"/>',
+    recursion: '<path d="M12 4a8 8 0 1 1-7.4 5"/><path d="M4 4v5h5"/>',
+    "linked-list": '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 12h6"/>',
+    stack: '<path d="M6 17h12M6 12h12M6 7h12"/>',
+    queue: '<path d="M4 12h14M14 8l4 4-4 4"/>',
+    "two-pointers": '<path d="M5 12h14M5 12l3-3M5 12l3 3M19 12l-3-3M19 12l-3 3"/>',
+    "sliding-window": '<rect x="4" y="6" width="16" height="12" rx="2"/><path d="M9 6v12M15 6v12"/>',
+    "prefix-sum": '<path d="M18 5H7l6 7-6 7h11"/>',
+    trees: '<circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="16" r="2.5"/><circle cx="18" cy="16" r="2.5"/><path d="M10.5 7l-3.5 6.5M13.5 7l3.5 6.5"/>',
+    "binary-search-tree": '<circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="16" r="2.5"/><circle cx="18" cy="16" r="2.5"/><path d="M10.5 7l-3.5 6.5M13.5 7l3.5 6.5M4 16h4"/>',
+    "heap-priority-queue": '<path d="M12 4l8 14H4L12 4z"/>',
+    "greedy-algorithms": '<path d="M12 3l2.5 5.5 6 .8-4.4 4.2 1.1 6-5.2-2.8-5.2 2.8 1.1-6L3.5 9.3l6-.8z"/>',
+    backtracking: '<path d="M12 4v6m0 0l-5 6m5-6l5 6M7 16v4m10-4v4"/>',
+    graphs: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="11" cy="18" r="2.5"/><path d="M8.2 7l7.4.4M7.2 8.2l2.8 7.5M16.6 9.1l-4.2 6.8"/>',
+    "dynamic-programming": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>',
+    tries: '<circle cx="12" cy="5" r="2"/><circle cx="7" cy="12" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="17" cy="19" r="2"/><path d="M11 6.7L8 10.3M13 6.7l3 3.6M17 14v3"/>',
+    "bit-manipulation": '<path d="M7 7v10M13 7h4v10h-4z"/>',
+    "advanced-dsa": '<path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/>'
+  };
+  const d = icons[topicId] || '<circle cx="12" cy="12" r="6"/>';
+  return `<svg class="coach-island-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+}
+
+/* ─── 3D World module handle ─── */
+let _dsaWorld3d = null;
+let _dsaWorld3dObserver = null;
+let _dsaWorld3dLoadToken = 0;
+
+function destroyDsaWorld3d() {
+  _dsaWorld3dLoadToken += 1;
+  if (_dsaWorld3d) {
+    try { _dsaWorld3d.destroy(); } catch (_) {}
+    _dsaWorld3d = null;
+  }
+  if (_dsaWorld3dObserver) {
+    _dsaWorld3dObserver.disconnect();
+    _dsaWorld3dObserver = null;
+  }
+}
+
+function renderGlobalMasterRoadmap() {
+  const body = $("coachGlobalRoadmapBody");
+  if (!body) return;
+  const topics = getDsaSheetTopics();
+  if (!topics.length) {
+    body.innerHTML = "";
+    return;
+  }
+
+  const activeTopicId = coachInlineState.activeGlobalTopicId || Array.from(coachInlineState.expandedTopics)[0] || topics[0].id;
+  const completedCategories = topics.filter((t) => {
+    const cfg = getCoachTopicConfig(t.id);
+    return cfg && cfg.stats.totalCount > 0 && cfg.stats.completedCount === cfg.stats.totalCount;
+  }).length;
+
+  /* ── If 3D world already running in this body, just refresh progress ── */
+  if (_dsaWorld3d && body.querySelector("canvas")) {
+    _dsaWorld3d.refresh();
+    return;
+  }
+
+  /* ── Build the 3D canvas container ── */
+  destroyDsaWorld3d();
+  body.innerHTML = `
+    <div class="coach-road-summary" style="margin-bottom:8px;">
+      <span>${topics.length} DSA Realms · Non-Linear</span>
+      <span class="coach-road-gold-count">${completedCategories}/${topics.length} Gold</span>
+    </div>
+    <div class="coach-road-legend" aria-hidden="true" style="margin-bottom:10px;">
+      <span class="coach-legend-item"><i class="dot-muted"></i>Not Started</span>
+      <span class="coach-legend-item"><i class="dot-red"></i>In Progress</span>
+      <span class="coach-legend-item"><i class="dot-gold"></i>Completed</span>
+    </div>
+    <div id="coach3dWorldMount" style="width:100%;border-radius:10px;overflow:hidden;"></div>
+  `;
+
+  const mount = body.querySelector("#coach3dWorldMount");
+  if (!mount) return;
+
+  function _syncRoadmapHeight() {
+    const sheet = $("coachSheetContainer");
+    if (!sheet || !mount) return;
+    const sheetH = sheet.getBoundingClientRect().height;
+    const targetH = Math.max(420, sheetH);
+    if (Math.abs(mount.clientHeight - targetH) > 2) {
+      mount.style.height = targetH + "px";
+      if (_dsaWorld3d) _dsaWorld3d.resize(mount.clientWidth, targetH);
+    }
+  }
+
+  const initH = Math.max(420, ($("coachSheetContainer")?.getBoundingClientRect().height ?? 600));
+  mount.style.height = initH + "px";
+
+  const loadToken = _dsaWorld3dLoadToken;
+  import("/dsa-world-3d.js")
+    .then(({ initDSAWorld }) => {
+      if (loadToken !== _dsaWorld3dLoadToken || !document.body.contains(mount)) return;
+      _dsaWorld3d = initDSAWorld({
+        container: mount,
+        getTopics: getDsaSheetTopics,
+        getTopicConfig: getCoachTopicConfig,
+        onCheckpointClick: (topicId) => {
+          coachInlineState.activeGlobalTopicId = topicId;
+          if (getCoachTopicConfig(topicId)) coachInlineState.expandedTopics.add(topicId);
+          renderLearningCoachSheet();
+          const row = document.querySelector(`#coachSheetContainer .coach-striver-topic-block[data-topic-id="${topicId}"]`);
+          if (row) {
+            row.scrollIntoView({ behavior: "smooth", block: "start" });
+            row.classList.add("is-roadmap-highlight");
+            setTimeout(() => row.classList.remove("is-roadmap-highlight"), 1400);
+          }
+        },
+      });
+      if (window.ResizeObserver) {
+        const sheet = $("coachSheetContainer");
+        if (sheet) {
+          _dsaWorld3dObserver = new ResizeObserver(() => _syncRoadmapHeight());
+          _dsaWorld3dObserver.observe(sheet);
+        }
+      }
+      _syncRoadmapHeight();
+    })
+    .catch((err) => {
+      if (loadToken !== _dsaWorld3dLoadToken) return;
+      console.warn("[DSAverse 3D] 3D world unavailable:", err);
+      _renderSvgRoadmapFallback(body, topics);
+    });
+}
+
+function _renderSvgRoadmapFallback(body, topics) {
+  const rowH = 88, laneX = [70, 165, 260, 165];
+  const svgH = Math.max(200, topics.length * rowH);
+  const pts = topics.map((_, i) => ({ x: laneX[i % 4], y: 44 + i * rowH }));
+  const paths = topics.slice(0, -1).map((_, i) => {
+    const a = pts[i], b = pts[i + 1];
+    return `<path d="M${a.x} ${a.y} C${a.x} ${(a.y+b.y)/2},${b.x} ${(a.y+b.y)/2},${b.x} ${b.y}" fill="none" stroke="#3a3350" stroke-width="8" stroke-linecap="round"/>`;
+  }).join("");
+  const nodes = topics.map((t, i) => {
+    const p = pts[i];
+    const cfg = getCoachTopicConfig(t.id);
+    const done = cfg?.stats?.completedCount ?? 0;
+    const total = cfg?.stats?.totalCount ?? 0;
+    const color = total > 0 && done === total ? "#ffc247" : done > 0 ? "#ef4444" : "#4a4070";
+    return `<circle cx="${p.x}" cy="${p.y}" r="16" fill="${color}"/><text x="${p.x}" y="${p.y+5}" font-size="11" font-weight="bold" text-anchor="middle" fill="#fff">${String(i+1).padStart(2,"0")}</text>`;
+  }).join("");
+  const mount = body.querySelector("#coach3dWorldMount");
+  if (mount) mount.innerHTML = `<svg viewBox="0 0 330 ${svgH}" width="100%" style="display:block;">${paths}${nodes}</svg>`;
+}
+
 function renderInlineTopicTree(topicId) {
   const cfg = getCoachTopicConfig(topicId);
   if (!cfg || !cfg.data) return "";
@@ -9595,7 +10022,7 @@ function renderInlineTopicTree(topicId) {
   const expanded = coachInlineState.expandedNodes;
   const qMap = new Map((data.practiceQuestions || []).map((q) => [q.id, q]));
 
-  const roadmapHtml = (data.roadmapSections || []).map((sec) => {
+  const renderSectionBranch = (sec, overrideOrder = null, overrideTitle = null) => {
     const ids = getInlineSectionIds(sec);
     const secDone = ids.filter((id) => done.has(id)).length;
     const secTotal = ids.length;
@@ -9612,34 +10039,155 @@ function renderInlineTopicTree(topicId) {
         inner = `${techHtml}<div class="coach-rm-q-group-label">Medium &amp; Hard Interview Problems (${qs.length})</div>${renderInlineQuestionListHtml(topicId, qs, done, expanded)}`;
       }
     }
-    return renderInlineBranchSection(topicId, sec.id, String(sec.order).padStart(2, "0"), sec.title, sec.subtitle, secDone, secTotal, inner);
-  }).join("");
+    const isSevenLevel = topicId === "arrays" || topicId === "programming-fundamentals" || topicId === "strings";
+    const orderLabel = isSevenLevel
+      ? String(overrideOrder ?? sec.order)
+      : String(overrideOrder ?? sec.order).padStart(2, "0");
+    return renderInlineBranchSection(
+      topicId,
+      sec.id,
+      orderLabel,
+      overrideTitle || sec.title,
+      sec.subtitle,
+      secDone,
+      secTotal,
+      inner
+    );
+  };
 
-  // Notes branch
+  const SEVEN_LEVEL_MAP = {
+    "programming-fundamentals": {
+      ariaLabel: "Programming Fundamentals PDF-first curriculum",
+      pdf1: { id: "pf-pdf-a-to-z", btn: "Open PDF Guide" },
+      pdf2: { id: "pf-pdf-java-syntax", btn: "Open Syntax PDF" },
+      sec4Id: "pf-lvl-4", sec4Title: "Beginner Practice — I/O, Conditions & Loops",
+      sec5Id: "pf-lvl-5", sec5Title: "Intermediate Practice — Math, Logic & Patterns",
+      sec6Id: "pf-lvl-6", sec6Title: "Advanced Foundation — Methods, Recursion & OOP",
+      useLevelSections: true
+    },
+    arrays: {
+      ariaLabel: "Arrays PDF-first curriculum",
+      pdf1: { id: "arr-pdf-a-to-z", btn: "Open PDF Guide" },
+      pdf2: { id: "arr-pdf-logical-building", btn: "Open Workbook PDF" },
+      sec4Id: "sec-easy", sec4Title: "Basic & Easy Array Problems",
+      sec5Id: "sec-intermediate", sec5Title: "Intermediate Array Patterns",
+      sec6Id: "sec-advanced", sec6Title: "Advanced Arrays",
+      useLevelSections: false
+    },
+    strings: {
+      ariaLabel: "Strings PDF-first curriculum",
+      pdf1: { id: "str-pdf-a-to-z", btn: "Open PDF Guide" },
+      pdf2: { id: "str-pdf-java-syntax", btn: "Open Syntax PDF" },
+      sec4Id: "str-lvl-4", sec4Title: "Basic & Easy String Problems",
+      sec5Id: "str-sec-7", sec5Title: "Intermediate String Patterns",
+      sec6Id: "str-sec-8", sec6Title: "Advanced String Algorithms",
+      useLevelSections: true
+    }
+  };
+
+  if (SEVEN_LEVEL_MAP[topicId]) {
+    const lvlCfg = SEVEN_LEVEL_MAP[topicId];
+    const sourceSecs = lvlCfg.useLevelSections ? (data.levelSections || data.roadmapSections || []) : (data.roadmapSections || []);
+    const sec4 = sourceSecs.find((s) => s.id === lvlCfg.sec4Id);
+    const sec5 = sourceSecs.find((s) => s.id === lvlCfg.sec5Id);
+    const sec6 = sourceSecs.find((s) => s.id === lvlCfg.sec6Id);
+
+    const tricks = data.tricksAndPatterns || [];
+    const tricksDone = tricks.filter((t) => done.has(t.id)).length;
+    const tricksInner = expanded.has(`${topicId}:__patterns`) ? tricks.map((pat) => {
+      const pKey = `${topicId}:${pat.id}`;
+      const isPOpen = expanded.has(pKey);
+      const checked = done.has(pat.id);
+      return `
+        <div class="coach-rm-node ${checked ? "is-done" : ""}">
+          <div class="coach-rm-node-head">
+            <button type="button" class="coach-rm-node-trigger" data-inline-node="${escapeHtml(pKey)}" aria-expanded="${isPOpen}">
+              <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+              <span class="coach-rm-node-title">${escapeHtml(pat.title)}</span>
+            </button>
+            <label class="coach-check-pill">
+              <input type="checkbox" class="coach-inline-checkbox" data-topic-id="${escapeHtml(topicId)}" data-item-id="${escapeHtml(pat.id)}" ${checked ? "checked" : ""}>
+              <span>${checked ? "Mastered" : "Mark Done"}</span>
+            </label>
+          </div>
+          ${isPOpen ? `
+            <div class="coach-rm-node-body">
+              <div class="coach-pattern-meta"><strong>When to use:</strong> ${escapeHtml(pat.whenToUse)}</div>
+              <div class="coach-pattern-meta"><strong>Key idea:</strong> ${escapeHtml(pat.keyIdea)}</div>
+              <div class="coach-code-card">
+                <div class="coach-code-head"><span>Java Snippet</span><button type="button" class="coach-copy-btn" data-copy-code="${escapeHtml(pat.javaExample)}">Copy</button></div>
+                <pre class="coach-code-pre"><code>${escapeHtml(pat.javaExample)}</code></pre>
+              </div>
+              <div class="coach-pattern-mistake"><strong>Common mistake:</strong> ${escapeHtml(pat.commonMistake)}</div>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }).join("") : "";
+    const tricksBranch = renderInlineBranchSection(topicId, "__patterns", "3", "Tricks & Patterns", `${tricks.length} practical problem-solving techniques & tips.`, tricksDone, tricks.length, tricksInner);
+
+    const resources = data.externalResources || [];
+    const resInner = expanded.has(`${topicId}:__resources`) ? `
+      <div class="coach-resources-grid">
+        ${resources.map((res) => `
+          <article class="coach-resource-card">
+            <div class="coach-resource-top"><span class="coach-pattern-tag">${escapeHtml(res.relevance)}</span></div>
+            <h4 class="coach-note-title">${escapeHtml(res.name)}</h4>
+            <p class="coach-note-desc">${escapeHtml(res.description)}</p>
+            <a class="coach-q-link" href="${escapeHtml(res.url)}" target="_blank" rel="noopener noreferrer">Open Resource &rarr;</a>
+          </article>
+        `).join("")}
+      </div>
+    ` : "";
+    const resourcesBranch = renderInlineBranchSection(topicId, "__resources", "7", "External Learning Resources", `${resources.length} verified reference guides & tutorials.`, 0, 0, resInner, `<span class="coach-future-tag">${resources.length} Links</span>`);
+
+    return `
+      <div class="coach-topic-expanded-tree coach-inline-tree coach-arrays-layout" aria-label="${escapeHtml(lvlCfg.ariaLabel)}">
+        <div class="coach-arrays-sections-stack">
+          ${renderArraysPdfSectionCard("1", "coach-arr-num-badge", lvlCfg.pdf1.id, lvlCfg.pdf1.btn, done, topicId)}
+          ${renderArraysPdfSectionCard("2", "coach-arr-num-badge", lvlCfg.pdf2.id, lvlCfg.pdf2.btn, done, topicId)}
+          ${tricksBranch}
+          ${sec4 ? renderSectionBranch(sec4, "4", lvlCfg.sec4Title) : ""}
+          ${sec5 ? renderSectionBranch(sec5, "5", lvlCfg.sec5Title) : ""}
+          ${sec6 ? renderSectionBranch(sec6, "6", lvlCfg.sec6Title) : ""}
+          ${resourcesBranch}
+        </div>
+      </div>
+    `;
+  }
+
+  const roadmapHtml = (data.roadmapSections || []).map((sec) => renderSectionBranch(sec)).join("");
+
+  // Notes branch (with Theory PDF actions layered onto existing concept notes)
   const notes = data.notes || [];
   const notesDone = notes.filter((n) => done.has(n.id)).length;
   const notesInner = expanded.has(`${topicId}:__notes`) ? notes.map((note) => {
     const nKey = `${topicId}:${note.id}`;
     const isNOpen = expanded.has(nKey);
     const checked = done.has(note.id);
+    const theoryPdf = COACH_THEORY_PDF_BY_NOTE_ID[note.id] || null;
+    const badgeText = note.code && note.code.length <= 10 && !note.code.includes("\n") ? note.code : "NT";
     return `
       <div class="coach-rm-node ${checked ? "is-done" : ""}">
         <div class="coach-rm-node-head">
           <button type="button" class="coach-rm-node-trigger" data-inline-node="${escapeHtml(nKey)}" aria-expanded="${isNOpen}">
             <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
-            <span class="coach-sec-code">${escapeHtml(note.code)}</span>
+            <span class="coach-sec-code">${escapeHtml(badgeText)}</span>
             <span class="coach-rm-node-title">${escapeHtml(note.title)}</span>
           </button>
-          <label class="coach-check-pill">
-            <input type="checkbox" class="coach-inline-checkbox" data-topic-id="${escapeHtml(topicId)}" data-item-id="${escapeHtml(note.id)}" ${checked ? "checked" : ""}>
-            <span>${checked ? "Completed" : "Mark Read"}</span>
-          </label>
+          <div class="coach-compact-topic-right">
+            ${theoryPdf ? `<button type="button" class="btn btn-light btn-sm coach-theory-pdf-btn" data-open-pdf-guide="${escapeHtml(theoryPdf.id)}">Read Theory PDF</button>` : ""}
+            <label class="coach-check-pill">
+              <input type="checkbox" class="coach-inline-checkbox" data-topic-id="${escapeHtml(topicId)}" data-item-id="${escapeHtml(note.id)}" ${checked ? "checked" : ""}>
+              <span>${checked ? "Completed" : "Mark Read"}</span>
+            </label>
+          </div>
         </div>
         ${isNOpen ? `<div class="coach-rm-node-body">${renderArraysNoteBlocks(note)}</div>` : ""}
       </div>
     `;
   }).join("") : "";
-  const notesBranch = renderInlineBranchSection(topicId, "__notes", "NT", "Notes & Concept Guides", `${notes.length} structured beginner-to-interview study notes.`, notesDone, notes.length, notesInner);
+  const notesBranch = renderInlineBranchSection(topicId, "__notes", "NT", "Notes & Concept Guides (Theory PDFs)", `${notes.length} structured theory notes with downloadable PDF guides.`, notesDone, notes.length, notesInner);
 
   // PPT branch
   const pptInner = expanded.has(`${topicId}:__ppt`) ? `
@@ -9861,6 +10409,14 @@ function renderLearningCoachSheet() {
     });
   });
 
+  container.querySelectorAll("[data-open-pdf-guide]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const tid = btn.getAttribute("data-open-pdf-guide");
+      if (tid) openCoachPdfReader(tid, btn);
+    });
+  });
+
   container.querySelectorAll(".coach-copy-btn").forEach((btn) => {
     btn.addEventListener("click", async (ev) => {
       ev.stopPropagation();
@@ -9872,9 +10428,23 @@ function renderLearningCoachSheet() {
       } catch {}
     });
   });
+
+  renderGlobalMasterRoadmap();
 }
 
 async function initLearningCoachPage() {
+  initCoachPdfReaderEvents();
+  const mobToggle = $("coachRoadmapMobileToggle");
+  const mobBody = $("coachGlobalRoadmapBody");
+  if (mobToggle && mobBody && mobToggle.dataset.bound !== "1") {
+    mobToggle.dataset.bound = "1";
+    mobToggle.addEventListener("click", () => {
+      const willHide = !mobBody.hidden;
+      mobBody.hidden = willHide;
+      mobToggle.setAttribute("aria-expanded", String(!willHide));
+      mobToggle.textContent = willHide ? "Show Map" : "Hide Map";
+    });
+  }
   updateCoachOverallProgressUI();
   renderLearningCoachSheet();
   await loadCoachArraysProgress();

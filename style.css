@@ -22151,8 +22151,9 @@ body.is-coach-active .app-footer {
    DSAverse LEARNING COACH — PHASE 1 STRUCTURE (STRIVER SHEET INSPIRED)
    ========================================================================== */
 #learningCoachPage.learning-coach-page {
-  width: min(980px, 100%);
-  margin: 0 auto;
+  width: 100%;
+  max-width: 1480px;
+  margin: 0;
   padding: 6px 0 56px;
   display: flex;
   flex-direction: column;
@@ -24810,4 +24811,972 @@ body.is-coach-active .app-footer {
   border-color: rgba(255, 194, 71, 0.42);
   background: rgba(255, 122, 36, 0.14);
   color: #FFD978;
+}
+
+/* =====================================================================
+   LEARNING COACH: COMPACT TOPIC UI & IN-APP PDF READER (PILOT)
+   ===================================================================== */
+#learningCoachPage .coach-study-guide-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(109, 40, 217, 0.25);
+  background: linear-gradient(135deg, rgba(109, 40, 217, 0.08), rgba(217, 119, 6, 0.06));
+}
+
+#learningCoachPage .coach-study-guide-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 2px;
+}
+
+#learningCoachPage .coach-study-guide-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+#learningCoachPage .coach-study-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+#learningCoachPage .coach-compact-topic-head {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#learningCoachPage .coach-compact-topic-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+#learningCoachPage .coach-checkpoint-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#learningCoachPage .coach-cp-pill {
+  padding: 4px 9px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+
+#learningCoachPage .coach-cp-pill.is-done {
+  border-color: rgba(109, 40, 217, 0.45);
+  background: rgba(109, 40, 217, 0.12);
+}
+
+#learningCoachPage .coach-compact-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#learningCoachPage .coach-compact-subblock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#learningCoachPage .coach-compact-subhead {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6d28d9;
+}
+
+:root[data-theme="dark"] #learningCoachPage .coach-compact-subhead {
+  color: #c4b5fd;
+}
+
+#learningCoachPage .coach-compact-detail {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--surface-subtle, rgba(148, 163, 184, 0.06));
+}
+
+#learningCoachPage .coach-compact-detail > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+#learningCoachPage .coach-compact-detail-body {
+  margin-top: 8px;
+}
+
+#learningCoachPage .coach-compact-q-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#learningCoachPage .coach-compact-q-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+}
+
+#learningCoachPage .coach-q-title-inline {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-left: 6px;
+}
+
+#learningCoachPage .coach-compact-res-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+body.coach-pdf-open {
+  overflow: hidden;
+}
+
+body.coach-pdf-open .sidebar,
+body.coach-pdf-open .mobile-header {
+  display: none !important;
+}
+
+.coach-pdf-modal[hidden] {
+  display: none !important;
+}
+
+.coach-pdf-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+}
+
+.coach-pdf-backdrop {
+  position: absolute;
+  inset: 0;
+  background: #0b0a12;
+}
+
+.coach-pdf-dialog {
+  position: relative;
+  z-index: 1;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  border: 0;
+  background: #13111d;
+  color: #f4f2fb;
+  overflow: hidden;
+}
+
+.coach-pdf-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  border-bottom: 1px solid rgba(255, 194, 71, 0.2);
+  background: #171424;
+}
+
+.coach-pdf-header-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.coach-pdf-title-wrap {
+  min-width: 0;
+}
+
+.coach-pdf-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.coach-pdf-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #b7b1ce;
+}
+
+.coach-pdf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.coach-pdf-toolbar-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.coach-pdf-pill-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffd978;
+  min-width: 44px;
+  text-align: center;
+}
+
+.coach-pdf-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.coach-pdf-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  background: #0f0e17;
+  padding: 12px 16px;
+}
+
+.coach-pdf-frame {
+  width: min(1140px, 100%);
+  height: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: #ffffff;
+  display: block;
+}
+
+.coach-pdf-state,
+.coach-pdf-mobile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  color: #f4f2fb;
+}
+
+.coach-pdf-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 194, 71, 0.25);
+  border-top-color: #ffc247;
+  animation: spin 0.8s linear infinite;
+}
+
+.coach-pdf-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* =====================================================================
+   GLOBAL LEARNING COACH TWO-COLUMN LAYOUT (SHEET LEFT + 3D ROADMAP RIGHT)
+   ===================================================================== */
+#learningCoachPage .coach-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+#learningCoachPage .coach-striver-sheet {
+  min-width: 0;
+}
+
+#learningCoachPage .coach-striver-topic-block.is-roadmap-highlight > .coach-striver-row {
+  box-shadow: 0 0 0 2px rgba(255, 194, 71, 0.7);
+  transition: box-shadow 0.25s ease;
+}
+
+/* Arrays-only uniform alignment & inner 1-7 amber/orange badge styling */
+#learningCoachPage .coach-arrays-layout {
+  width: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 10px 10px 14px 12px;
+  padding-left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#learningCoachPage .coach-arrays-sections-stack {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#learningCoachPage .coach-arrays-layout .coach-rm-section {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+#learningCoachPage .coach-arrays-layout .coach-rm-section-head {
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+#learningCoachPage .coach-arrays-layout .coach-rm-section-trigger {
+  display: grid;
+  grid-template-columns: 18px 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+#learningCoachPage .coach-arrays-layout .coach-rm-sec-copy {
+  min-width: 0;
+}
+
+#learningCoachPage .coach-arrays-layout .coach-row-arrow {
+  width: 18px;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#learningCoachPage .coach-arrays-layout .coach-sec-code,
+#learningCoachPage .coach-arrays-layout .coach-arr-num-badge {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0;
+  border-radius: 999px;
+  color: #1A1208;
+  border: 1px solid rgba(255, 217, 120, 0.72);
+  background: linear-gradient(135deg, #FFC247 0%, #FF7A24 100%);
+  box-shadow: 0 2px 6px rgba(255, 122, 36, 0.25);
+}
+
+#learningCoachPage .coach-arrays-layout .coach-compact-topic-right {
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+#learningCoachPage .coach-arrays-layout .coach-study-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+#learningCoachPage .coach-arrays-layout .coach-check-pill {
+  flex-shrink: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+#learningCoachPage .coach-arrays-layout .coach-rm-sec-prog {
+  margin-left: auto;
+  flex: 0 0 auto;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+#learningCoachPage .coach-arrays-layout .coach-q-num {
+  display: none;
+}
+
+/* =====================================================================
+   GLOBAL FLOATING FANTASY SKY-WORLD MASTER ROADMAP (NO ENCLOSING CARD)
+   ===================================================================== */
+#learningCoachPage .coach-global-roadmap-panel {
+  position: static;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+#learningCoachPage .coach-global-roadmap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 6px 10px;
+  border-bottom: 0;
+  background: transparent;
+}
+
+#learningCoachPage .coach-global-roadmap-title {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8f5f0;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+#learningCoachPage .coach-roadmap-mobile-toggle {
+  display: none;
+}
+
+#learningCoachPage .coach-global-roadmap-body {
+  padding: 4px 6px 24px;
+  overflow: visible;
+}
+
+#learningCoachPage .coach-road-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #b8afa3;
+  margin-bottom: 8px;
+}
+
+#learningCoachPage .coach-road-gold-count {
+  font-weight: 700;
+  color: #ffd978;
+}
+
+#learningCoachPage .coach-road-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  color: #a89f93;
+  margin-bottom: 14px;
+  padding-bottom: 6px;
+  border-bottom: 0;
+}
+
+#learningCoachPage .coach-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#learningCoachPage .coach-legend-item i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+#learningCoachPage .coach-legend-item .dot-muted {
+  background: #3a342e;
+}
+
+#learningCoachPage .coach-legend-item .dot-red {
+  background: #ef4444;
+}
+
+#learningCoachPage .coach-legend-item .dot-gold {
+  background: #ffc247;
+}
+
+#learningCoachPage .coach-world-stage {
+  position: relative;
+  width: 100%;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+#learningCoachPage .coach-world-sky-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+#learningCoachPage .coach-sky-castle {
+  position: absolute;
+  top: 2px;
+  right: 10px;
+  width: 96px;
+  height: 60px;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 12px rgba(255, 194, 71, 0.3));
+}
+
+#learningCoachPage .coach-sky-dragon {
+  position: absolute;
+  top: 76px;
+  left: 6px;
+  width: 72px;
+  height: 34px;
+  opacity: 0.88;
+  animation: coachDragonFlight 10s ease-in-out infinite;
+}
+
+#learningCoachPage .coach-dragon-flame {
+  transform-origin: 64px 21px;
+  animation: coachDragonFlame 2.2s ease-in-out infinite;
+}
+
+#learningCoachPage .coach-sky-particle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 217, 120, 0.72);
+  box-shadow: 0 0 8px rgba(255, 194, 71, 0.7);
+  animation: coachSkyDrift 8s ease-in-out infinite;
+}
+
+#learningCoachPage .coach-sky-particle.p-1 {
+  top: 18%;
+  right: 20%;
+}
+
+#learningCoachPage .coach-sky-particle.p-2 {
+  top: 48%;
+  left: 16%;
+  animation-delay: -3s;
+}
+
+#learningCoachPage .coach-sky-particle.p-3 {
+  top: 78%;
+  right: 26%;
+  animation-delay: -5.5s;
+}
+
+#learningCoachPage .coach-world-bridge line {
+  stroke: rgba(217, 167, 96, 0.55);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+#learningCoachPage .coach-island-prop {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+#learningCoachPage .coach-island-prop.prop-tree {
+  top: -2px;
+  left: 2px;
+  width: 9px;
+  height: 11px;
+  border-radius: 50% 50% 35% 35%;
+  background: linear-gradient(180deg, #4ade80 0%, #15803d 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+#learningCoachPage .coach-island-prop.prop-crystal {
+  top: 0;
+  left: 3px;
+  width: 8px;
+  height: 10px;
+  clip-path: polygon(50% 0%, 100% 60%, 70% 100%, 30% 100%, 0% 60%);
+  background: linear-gradient(180deg, #67e8f9 0%, #0284c7 100%);
+}
+
+#learningCoachPage .coach-island-prop.prop-rock {
+  bottom: 13px;
+  right: 3px;
+  width: 9px;
+  height: 7px;
+  border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(180deg, #94a3b8 0%, #475569 100%);
+}
+
+#learningCoachPage .coach-sky-cloud {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(circle at 40% 40%, rgba(196, 181, 253, 0.14), rgba(196, 181, 253, 0.02));
+  filter: blur(2px);
+  animation: coachSkyDrift 14s ease-in-out infinite;
+}
+
+#learningCoachPage .coach-sky-cloud.cloud-1 {
+  top: 34px;
+  left: 24%;
+  width: 90px;
+  height: 22px;
+}
+
+#learningCoachPage .coach-sky-cloud.cloud-2 {
+  top: 34%;
+  right: 8%;
+  width: 110px;
+  height: 26px;
+  animation-delay: -4s;
+}
+
+#learningCoachPage .coach-sky-cloud.cloud-3 {
+  top: 72%;
+  left: 10%;
+  width: 96px;
+  height: 24px;
+  animation-delay: -8s;
+}
+
+#learningCoachPage .coach-island-foliage {
+  position: absolute;
+  bottom: 14px;
+  left: 6px;
+  right: 6px;
+  height: 8px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 20% 50%, rgba(74, 222, 128, 0.35), transparent 45%),
+    radial-gradient(circle at 80% 50%, rgba(255, 194, 71, 0.3), transparent 45%);
+  pointer-events: none;
+}
+
+#learningCoachPage .coach-island-wrap.is-float-a .coach-island-platform {
+  animation: coachIslandBob 5.5s ease-in-out infinite;
+}
+
+#learningCoachPage .coach-island-wrap.is-float-b .coach-island-platform {
+  animation: coachIslandBob 6.2s ease-in-out infinite;
+  animation-delay: -2.4s;
+}
+
+@keyframes coachIslandBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes coachSkyDrift {
+  0%, 100% { transform: translateX(0px) translateY(0px); }
+  50% { transform: translateX(10px) translateY(-3px); }
+}
+
+@keyframes coachDragonFlight {
+  0%, 100% { transform: translate(0px, 0px) rotate(-2deg); }
+  50% { transform: translate(16px, -6px) rotate(3deg); }
+}
+
+@keyframes coachDragonFlame {
+  0%, 100% { opacity: 0.35; transform: scaleX(0.85); }
+  50% { opacity: 0.9; transform: scaleX(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #learningCoachPage .coach-island-wrap .coach-island-platform,
+  #learningCoachPage .coach-sky-dragon,
+  #learningCoachPage .coach-dragon-flame,
+  #learningCoachPage .coach-sky-cloud,
+  #learningCoachPage .coach-sky-particle {
+    animation: none !important;
+  }
+}
+
+#learningCoachPage .coach-world-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(2px 2px at 18% 12%, rgba(255, 217, 120, 0.45), transparent),
+    radial-gradient(2px 2px at 82% 28%, rgba(196, 181, 253, 0.45), transparent),
+    radial-gradient(2px 2px at 45% 58%, rgba(255, 194, 71, 0.35), transparent),
+    radial-gradient(2px 2px at 76% 78%, rgba(196, 181, 253, 0.4), transparent);
+  opacity: 0.8;
+}
+
+#learningCoachPage .coach-world-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#learningCoachPage .coach-world-road-shadow {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 20;
+  stroke-linecap: round;
+  transform: translateY(4px);
+}
+
+#learningCoachPage .coach-world-road-base {
+  fill: none;
+  stroke: #262235;
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+
+#learningCoachPage .coach-world-road-dashes {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 3;
+  stroke-dasharray: 6 9;
+  stroke-linecap: round;
+}
+
+#learningCoachPage .coach-world-road-progress {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(255, 194, 71, 0.35));
+  transition: stroke-dashoffset 0.4s ease;
+}
+
+#learningCoachPage .coach-world-islands {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+}
+
+#learningCoachPage .coach-island-wrap {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+#learningCoachPage .coach-island-node {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: #f4efe8;
+  transition: transform 0.2s ease;
+}
+
+#learningCoachPage .coach-island-wrap.label-left .coach-island-node {
+  flex-direction: row-reverse;
+}
+
+#learningCoachPage .coach-island-node:hover {
+  transform: translateY(-4px) scale(1.03);
+}
+
+#learningCoachPage .coach-island-platform {
+  position: relative;
+  width: 58px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#learningCoachPage .coach-island-cliff {
+  position: absolute;
+  bottom: 0;
+  left: 3px;
+  right: 3px;
+  height: 22px;
+  border-radius: 0 0 24px 24px;
+  background: linear-gradient(180deg, #332d45 0%, #1c1828 100%);
+  box-shadow: 0 8px 14px rgba(0, 0, 0, 0.6);
+}
+
+#learningCoachPage .coach-island-top {
+  position: relative;
+  z-index: 1;
+  width: 54px;
+  height: 36px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #3b3552 0%, #241f35 100%);
+  border: 2px solid #595075;
+  color: #dcd6f2;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.14);
+}
+
+#learningCoachPage .coach-island-svg-icon {
+  width: 18px;
+  height: 18px;
+}
+
+#learningCoachPage .coach-island-num {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  z-index: 2;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  background: #171422;
+  border: 1.5px solid #595075;
+  color: #e2dcf8;
+}
+
+#learningCoachPage .coach-island-node.is-partial .coach-island-top {
+  border-color: #ef4444;
+  background: linear-gradient(145deg, #7f1d1d 0%, #3b0d14 100%);
+  color: #fecaca;
+}
+
+#learningCoachPage .coach-island-node.is-partial .coach-island-num {
+  border-color: #ef4444;
+  background: #991b1b;
+  color: #ffffff;
+}
+
+#learningCoachPage .coach-island-node.is-complete .coach-island-cliff {
+  background: linear-gradient(180deg, #b45309 0%, #5c2a06 100%);
+}
+
+#learningCoachPage .coach-island-node.is-complete .coach-island-top {
+  border-color: #ffd978;
+  background: linear-gradient(145deg, #ffc247 0%, #ff7a24 100%);
+  color: #1a1207;
+  box-shadow: 0 0 18px rgba(255, 194, 71, 0.7), inset 0 2px 5px rgba(255, 255, 255, 0.45);
+}
+
+#learningCoachPage .coach-island-node.is-complete .coach-island-num {
+  border-color: #fff3c4;
+  background: #ffd978;
+  color: #1a1207;
+}
+
+#learningCoachPage .coach-island-node.is-active .coach-island-top {
+  box-shadow: 0 0 0 3px rgba(255, 122, 36, 0.45), 0 0 16px rgba(255, 194, 71, 0.45);
+}
+
+#learningCoachPage .coach-island-tag {
+  display: flex;
+  flex-direction: column;
+  max-width: 132px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(19, 16, 28, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(4px);
+  text-align: left;
+}
+
+#learningCoachPage .coach-island-wrap.label-left .coach-island-tag {
+  text-align: right;
+}
+
+#learningCoachPage .coach-island-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #f4efe8;
+}
+
+#learningCoachPage .coach-island-meta {
+  font-size: 10px;
+  color: #b7b0cc;
+  margin-top: 2px;
+}
+
+@media (max-width: 1024px) {
+  #learningCoachPage .coach-workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #learningCoachPage .coach-global-roadmap-panel {
+    position: static;
+    max-height: none;
+    order: -1;
+  }
+  #learningCoachPage .coach-roadmap-mobile-toggle {
+    display: inline-flex;
+  }
+  #learningCoachPage .coach-global-roadmap-body {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 768px) {
+  .coach-pdf-toolbar-controls {
+    display: none;
+  }
+  .coach-pdf-mobile-card {
+    height: auto;
+    padding: 22px 16px;
+  }
+  #learningCoachPage .coach-compact-topic-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #learningCoachPage .coach-arrays-layout .coach-rm-section-trigger {
+    grid-template-columns: 16px 28px minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+  }
+  #learningCoachPage .coach-arrays-layout .coach-sec-code,
+  #learningCoachPage .coach-arrays-layout .coach-arr-num-badge {
+    width: 28px;
+    height: 28px;
+  }
+  #learningCoachPage .coach-island-tag {
+    max-width: 110px;
+  }
 }
