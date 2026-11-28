@@ -23367,16 +23367,105 @@ body.is-coach-active .app-footer {
   color: #F5B951;
 }
 
+#learningCoachPage .coach-rm-q-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
 #learningCoachPage .coach-rm-q-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
   border-radius: 8px;
   background: #13110F;
   border: 1px solid #2B251F;
-  padding: 8px 11px;
+  padding: 8px 10px;
 }
 
 #learningCoachPage .coach-rm-q-block.is-done {
   border-color: rgba(74, 222, 128, 0.34);
   background: rgba(74, 222, 128, 0.04);
+}
+
+#learningCoachPage .coach-rm-q-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+#learningCoachPage .coach-rm-q-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#learningCoachPage .coach-rm-q-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+#learningCoachPage .coach-rm-q-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+#learningCoachPage .coach-rm-q-meta-row .coach-diff-badge,
+#learningCoachPage .coach-rm-q-meta-row .coach-pattern-tag,
+#learningCoachPage .coach-rm-q-meta-row .coach-platform-cell {
+  font-size: 10.5px;
+  padding: 2px 6px;
+  line-height: 1.25;
+}
+
+#learningCoachPage .coach-mentor-q-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 140, 85, 0.45);
+  background: rgba(255, 140, 85, 0.14);
+  color: #FFB088;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+#learningCoachPage .coach-mentor-q-btn:hover {
+  background: rgba(255, 140, 85, 0.26);
+  border-color: #FF8C55;
+  color: #FFFFFF;
+}
+
+:root[data-theme="light"] #learningCoachPage .coach-mentor-q-btn {
+  background: rgba(217, 119, 6, 0.1);
+  border-color: rgba(217, 119, 6, 0.4);
+  color: #B45309;
+}
+
+:root[data-theme="light"] #learningCoachPage .coach-mentor-q-btn:hover {
+  background: rgba(217, 119, 6, 0.2);
+  color: #78350F;
+}
+
+@media (max-width: 900px) {
+  #learningCoachPage .coach-rm-q-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 #learningCoachPage .coach-rm-q-row {
@@ -23391,21 +23480,22 @@ body.is-coach-active .app-footer {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-width: 200px;
+  min-width: 0;
   flex: 1;
 }
 
 #learningCoachPage .coach-rm-q-title-btn {
   display: inline-flex;
-  align-items: center;
-  gap: 7px;
+  align-items: flex-start;
+  gap: 6px;
   background: none;
   border: 0;
   padding: 0;
   text-align: left;
   color: #F4EFE7;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
+  line-height: 1.35;
   cursor: pointer;
 }
 
@@ -23437,6 +23527,210 @@ body.is-coach-active .app-footer {
     margin-left: 8px;
     padding-left: 11px;
   }
+}
+
+/* ── DSAverse Practice Workspace (Standalone Part 2) ── */
+.practice-ws-page {
+  min-height: 100vh;
+  background: #0d0b0a;
+  color: #f4efe7;
+  padding: 18px 22px 32px;
+}
+
+.practice-ws-shell {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.practice-ws-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.practice-ws-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.practice-ws-brand {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ff8c55;
+  letter-spacing: 0.03em;
+}
+
+.practice-ws-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.95fr) minmax(360px, 1.25fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.practice-ws-problem,
+.practice-ws-editor-col {
+  background: #171412;
+  border: 1px solid #2d2620;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.practice-ws-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0 0 12px;
+  color: #fff;
+}
+
+.practice-ws-block {
+  margin-bottom: 12px;
+}
+
+.practice-ws-block h2 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #f5b951;
+  margin: 0 0 4px;
+}
+
+.practice-ws-block p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #dfd8ce;
+}
+
+.practice-ws-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.practice-ws-ex-card {
+  background: #110f0d;
+  border: 1px solid #2b251f;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.practice-ws-editor-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.practice-ws-editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.practice-ws-lang-pill {
+  font-size: 12px;
+  color: #cfc6b9;
+}
+
+.practice-ws-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.practice-ws-textarea {
+  width: 100%;
+  min-height: 310px;
+  resize: vertical;
+  background: #0f0d0c;
+  color: #f8fafc;
+  border: 1px solid #352d26;
+  border-radius: 8px;
+  padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.practice-ws-results {
+  background: #110f0d;
+  border: 1px solid #2b251f;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.practice-ws-results-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.practice-ws-verdict {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.practice-ws-verdict.is-idle { background: #2b251f; color: #cfc6b9; }
+.practice-ws-verdict.is-accepted { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+.practice-ws-verdict.is-failed { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+.practice-ws-verdict.is-running { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+
+.practice-ws-pass-count {
+  font-size: 13px;
+  color: #dfd8ce;
+}
+
+.practice-ws-error {
+  margin: 10px 0 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.practice-ws-cases {
+  margin-top: 10px;
+  overflow-x: auto;
+}
+
+.practice-ws-cases table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.practice-ws-cases th,
+.practice-ws-cases td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid #2b251f;
+  vertical-align: top;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (max-width: 960px) {
+  .practice-ws-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
   #learningCoachPage .coach-rm-section-head {
     flex-wrap: wrap;

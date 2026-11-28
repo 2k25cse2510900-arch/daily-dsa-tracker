@@ -143,6 +143,7 @@ function prepareVercelAssets({
     "learning-coach-fundamentals-data.js",
     "learning-coach-arrays-data.js",
     "learning-coach-strings-data.js",
+    "learning-coach-practice-specs.js",
     "script.js"
   ];
   syncFileList(root, publicDir, rootFiles, fsImpl);

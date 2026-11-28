@@ -4,6 +4,8 @@ const express = require("express");
 const { DSA_FUNDAMENTALS_SHEET } = require("./learning-coach-fundamentals-data");
 const { DSA_ARRAYS_SHEET } = require("./learning-coach-arrays-data");
 const { DSA_STRINGS_SHEET } = require("./learning-coach-strings-data");
+const { PRACTICE_SPECS_BY_ID } = require("./learning-coach-practice-specs");
+const { executeCodeSnippet } = require("./code-execution-engine");
 
 const TOPIC_TRACKABLE_SETS = {
   "programming-fundamentals": new Set(DSA_FUNDAMENTALS_SHEET.trackableIds),
@@ -146,11 +148,185 @@ function createLearningCoachProgressRouter({ getDb, memberOnly }) {
     }
   });
 
+  router.post("/practice/run", memberOnly, async (req, res) => {
+    try {
+      const questionId = typeof req.body?.questionId === "string" ? req.body.questionId.trim() : "";
+      const sourceCode = typeof req.body?.sourceCode === "string" ? req.body.sourceCode : "";
+      const language = typeof req.body?.language === "string" ? req.body.language.trim().toLowerCase() : "java";
+      if (!questionId || !PRACTICE_SPECS_BY_ID[questionId]) {
+        return res.status(404).json({ error: "Practice question specification not found." });
+      }
+      if (language !== "java") {
+        return res.status(400).json({ error: "DSAverse Practice currently supports Java only." });
+      }
+      if (!sourceCode.trim()) {
+        return res.status(400).json({ error: "Source code cannot be empty." });
+      }
+      const evaluation = await runPracticeEvaluation(PRACTICE_SPECS_BY_ID[questionId], sourceCode);
+      return res.json(evaluation);
+    } catch (err) {
+      return res.status(500).json({ error: err?.message || "Practice execution failed." });
+    }
+  });
+
   return router;
+}
+
+async function runPracticeEvaluation(spec, sourceCode) {
+  const totalCount = spec.testCases.length;
+  if (spec.executionMode === "stdin") {
+    const visibleResults = [];
+    let passedCount = 0;
+    let totalTimeMs = 0;
+    for (const tc of spec.testCases) {
+      const exec = await executeCodeSnippet({
+        sourceCode,
+        language: "java",
+        customInput: tc.stdin || ""
+      });
+      totalTimeMs += exec.resourceUsage?.executionTimeMs || 0;
+      if (exec.status === "compilation_error") {
+        return {
+          verdict: "Compilation Error",
+          passedCount: 0,
+          totalCount,
+          compileOutput: exec.errors?.[0] || exec.stderr || "Compilation failed.",
+          stderr: exec.stderr || "",
+          executionTimeMs: totalTimeMs,
+          results: []
+        };
+      }
+      if (exec.status === "time_limit_exceeded") {
+        return {
+          verdict: "Time Limit Exceeded",
+          passedCount,
+          totalCount,
+          compileOutput: "",
+          stderr: exec.stderr || "Execution timed out.",
+          executionTimeMs: totalTimeMs,
+          results: visibleResults
+        };
+      }
+      if (exec.status === "runtime_error" || exec.status === "unsupported" || exec.status === "unavailable") {
+        return {
+          verdict: exec.status === "runtime_error" ? "Runtime Error" : "Unavailable",
+          passedCount,
+          totalCount,
+          compileOutput: "",
+          stderr: exec.stderr || exec.reason || "Runtime error.",
+          executionTimeMs: totalTimeMs,
+          results: visibleResults
+        };
+      }
+      const actual = String(exec.stdout || "").replace(/\r\n/g, "\n").trimEnd();
+      const expected = String(tc.expectedOutput || "").replace(/\r\n/g, "\n").trimEnd();
+      const passed = actual === expected;
+      if (passed) passedCount++;
+      if (tc.visible !== false || !passed) {
+        visibleResults.push({
+          id: tc.id,
+          input: tc.visible === false ? "(Hidden Test Case)" : (tc.stdin || "(none)").trim(),
+          expected: tc.visible === false ? "(Hidden)" : expected,
+          actual: tc.visible === false ? (passed ? "Passed" : "Mismatch") : actual,
+          passed
+        });
+      }
+    }
+    return {
+      verdict: passedCount === totalCount ? "Accepted" : "Wrong Answer",
+      passedCount,
+      totalCount,
+      compileOutput: "",
+      stderr: "",
+      executionTimeMs: totalTimeMs,
+      results: visibleResults
+    };
+  }
+
+  const exec = await executeCodeSnippet({
+    sourceCode,
+    language: "java",
+    problem: {
+      slug: spec.id,
+      methodName: spec.methodName,
+      testCases: spec.testCases.map((tc) => ({
+        id: tc.id,
+        input: tc.input,
+        expectedOutput: tc.expectedOutput,
+        hidden: tc.visible === false
+      }))
+    }
+  });
+  if (exec.status === "compilation_error") {
+    return {
+      verdict: "Compilation Error",
+      passedCount: 0,
+      totalCount,
+      compileOutput: exec.errors?.[0] || exec.stderr || "Compilation failed.",
+      stderr: exec.stderr || "",
+      executionTimeMs: exec.resourceUsage?.executionTimeMs || 0,
+      results: []
+    };
+  }
+  if (exec.status === "time_limit_exceeded") {
+    return {
+      verdict: "Time Limit Exceeded",
+      passedCount: 0,
+      totalCount,
+      compileOutput: "",
+      stderr: exec.stderr || "Execution timed out.",
+      executionTimeMs: exec.resourceUsage?.executionTimeMs || 0,
+      results: []
+    };
+  }
+  if (exec.status === "runtime_error" || exec.status === "unsupported" || exec.status === "unavailable") {
+    return {
+      verdict: exec.status === "runtime_error" ? "Runtime Error" : "Unavailable",
+      passedCount: 0,
+      totalCount,
+      compileOutput: "",
+      stderr: exec.stderr || exec.reason || "Runtime error.",
+      executionTimeMs: exec.resourceUsage?.executionTimeMs || 0,
+      results: []
+    };
+  }
+  const passedCount = exec.testSummary?.passed ?? 0;
+  const runtimeErrors = [];
+  const results = (exec.results || []).map((r, idx) => {
+    const tc = spec.testCases[idx];
+    const isHidden = tc && tc.visible === false;
+    const isPassed = r.status === "passed" || Boolean(r.passed);
+    if (r.status === "runtime_error" || r.error) {
+      runtimeErrors.push(r.error || "Runtime Error");
+    }
+    return {
+      id: r.testCaseId || tc?.id || `tc${idx + 1}`,
+      input: isHidden ? "(Hidden Test Case)" : (tc?.input || r.input || ""),
+      expected: isHidden ? "(Hidden)" : (r.expectedOutput || tc?.expectedOutput || ""),
+      actual: isHidden
+        ? (isPassed ? "Passed" : (r.status === "runtime_error" ? "Runtime Error" : "Mismatch"))
+        : (r.error ? `Runtime Error: ${r.error}` : (r.actualOutput ?? "")),
+      passed: isPassed
+    };
+  });
+  const hasRuntimeErr = runtimeErrors.length > 0 || (exec.results || []).some((r) => {
+    const out = String(r.actualOutput || "");
+    return out.startsWith("ERROR:") || /Exception:|Error:/.test(out);
+  });
+  return {
+    verdict: hasRuntimeErr ? "Runtime Error" : (passedCount === totalCount ? "Accepted" : "Wrong Answer"),
+    passedCount,
+    totalCount,
+    compileOutput: "",
+    stderr: exec.stderr || runtimeErrors[0] || "",
+    executionTimeMs: exec.resourceUsage?.executionTimeMs || 0,
+    results
+  };
 }
 
 module.exports = {
   createLearningCoachProgressRouter,
   TOPIC_TRACKABLE_SETS,
-  buildTopicSummary
+  buildTopicSummary,
+  runPracticeEvaluation
 };

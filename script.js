@@ -7147,6 +7147,7 @@ function renderNormalModeAnalysis(data, isBuggy, analysisResult = null) {
   if (inputOutputEl) {
     inputOutputEl.textContent = analysisResult?.problemUnderstanding?.inputOutput
       || (data?.hasLocalSolution ? data.inputOutput : "")
+      || currentMentorProblem?.inputOutput
       || "Provide problem examples or use Custom Input below to test stdin/arguments.";
   }
   if (constraintsEl) {
@@ -7159,6 +7160,7 @@ function renderNormalModeAnalysis(data, isBuggy, analysisResult = null) {
     keyObsEl.textContent = analysisResult?.problemUnderstanding?.keyObservation
       || (Array.isArray(analysisResult?.coreObservations) && analysisResult.coreObservations[0])
       || (data?.hasLocalSolution ? (data.keyObservation || (Array.isArray(data.coreObservations) && data.coreObservations[0])) : "")
+      || currentMentorProblem?.hint
       || "Run Review with AI Mentor after writing your solution to uncover key algorithmic observations.";
   }
 
@@ -9476,27 +9478,80 @@ function getInlineSectionIds(sec) {
   return [];
 }
 
+function buildLearningCoachMentorPayload(topicId, q) {
+  const categoryLabel = topicId === "programming-fundamentals"
+    ? "Programming Fundamentals"
+    : topicId === "strings"
+      ? "Strings"
+      : topicId === "arrays"
+        ? "Arrays"
+        : topicId;
+  const statementParts = [
+    q.statement || `${q.title} (${categoryLabel}${q.pattern ? ` — ${q.pattern}` : ""}).`,
+    q.hint ? `Approach Hint: ${q.hint}` : "",
+    q.complexity ? `Target Complexity: ${q.complexity}` : ""
+  ].filter(Boolean);
+  return {
+    slug: q.id,
+    isLearningCoachQuestion: true,
+    isStandalone: false,
+    title: q.title,
+    description: statementParts.join("\n\n"),
+    inputOutput: q.inputOutput || "Use standard input (Scanner) or method arguments in Java as appropriate.",
+    constraints: q.constraints || (q.complexity ? `Target Complexity: ${q.complexity}` : ""),
+    hint: q.hint || "",
+    difficulty: q.difficulty || "Beginner",
+    category: categoryLabel,
+    sourceModule: topicId,
+    language: "java",
+    starterCode: `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        // Solve: ${q.title}\n        \n    }\n}\n`,
+    url: q.url || "",
+    status: "Not Run"
+  };
+}
+
+function classifyLearningCoachQuestion(q) {
+  if (window.DSA_PRACTICE_SPECS && typeof window.DSA_PRACTICE_SPECS.classifyQuestionSource === "function") {
+    return window.DSA_PRACTICE_SPECS.classifyQuestionSource(q);
+  }
+  const url = typeof q?.url === "string" ? q.url.trim() : "";
+  if (url && /^https?:\/\//i.test(url)) {
+    const platformName = q.platform && q.platform !== "DSAverse Original Practice"
+      ? q.platform
+      : (url.includes("leetcode.com") ? "LeetCode" : "GeeksforGeeks");
+    return { sourceType: "external", platformName, actionLabel: `Solve on ${platformName}`, url };
+  }
+  return { sourceType: "dsaverse-original", platformName: "DSAverse", actionLabel: "Practice", url: null };
+}
+
 function renderInlineQuestionListHtml(topicId, questions, done, expandedNodes) {
-  return questions.map((q) => {
+  return `<div class="coach-rm-q-grid">${questions.map((q) => {
     const checked = done.has(q.id);
     const detKey = `${topicId}:qdet:${q.id}`;
     const isDetailOpen = expandedNodes.has(detKey);
-    const diffClass = q.difficulty.toLowerCase();
+    const diffClass = (q.difficulty || "basic").toLowerCase();
+    const src = classifyLearningCoachQuestion(q);
+    const shortPlatform = src.sourceType === "dsaverse-original" ? "DSAverse Original" : src.platformName;
+    const actionHtml = src.sourceType === "external"
+      ? `<a class="coach-q-link" href="${escapeHtml(src.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(src.actionLabel)} &rarr;</a>`
+      : `<button type="button" class="coach-mentor-q-btn" data-open-practice-q="${escapeHtml(q.id)}" data-topic-id="${escapeHtml(topicId)}">Practice</button>`;
     return `
       <div class="coach-rm-q-block ${checked ? "is-done" : ""}">
-        <div class="coach-rm-q-row">
-          <div class="coach-rm-q-left">
-            <input type="checkbox" class="coach-inline-checkbox" aria-label="Mark ${escapeHtml(q.title)} solved" data-topic-id="${escapeHtml(topicId)}" data-item-id="${escapeHtml(q.id)}" ${checked ? "checked" : ""}>
-            <button type="button" class="coach-rm-q-title-btn" data-inline-node="${escapeHtml(detKey)}" aria-expanded="${isDetailOpen}">
-              <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
-              <span>${escapeHtml(q.title)}</span>
-            </button>
-          </div>
-          <div class="coach-rm-q-right">
+        <div class="coach-rm-q-head">
+          <input type="checkbox" class="coach-inline-checkbox" aria-label="Mark ${escapeHtml(q.title)} solved" data-topic-id="${escapeHtml(topicId)}" data-item-id="${escapeHtml(q.id)}" ${checked ? "checked" : ""}>
+          <button type="button" class="coach-rm-q-title-btn" data-inline-node="${escapeHtml(detKey)}" aria-expanded="${isDetailOpen}">
+            <span class="coach-row-arrow coach-chevron-rot" aria-hidden="true">&#9662;</span>
+            <span>${escapeHtml(q.title)}</span>
+          </button>
+        </div>
+        <div class="coach-rm-q-meta-row">
+          <div class="coach-rm-q-badges">
             <span class="coach-diff-badge is-${diffClass}">${escapeHtml(q.difficulty)}</span>
             <span class="coach-pattern-tag">${escapeHtml(q.pattern)}</span>
-            <span class="coach-platform-cell">${escapeHtml(q.platform)}</span>
-            ${q.url ? `<a class="coach-q-link" href="${escapeHtml(q.url)}" target="_blank" rel="noopener noreferrer">Solve &rarr;</a>` : `<span class="coach-pattern-tag">Original Exercise</span>`}
+            <span class="coach-platform-cell">${escapeHtml(shortPlatform)}</span>
+          </div>
+          <div class="coach-rm-q-actions">
+            ${actionHtml}
           </div>
         </div>
         ${isDetailOpen ? `
@@ -9507,7 +9562,7 @@ function renderInlineQuestionListHtml(topicId, questions, done, expandedNodes) {
         ` : ""}
       </div>
     `;
-  }).join("");
+  }).join("")}</div>`;
 }
 
 function renderInlineTopicNodeHtml(topicId, item, done, expandedNodes, doneLabel = "Completed") {
@@ -9602,9 +9657,9 @@ const COACH_THEORY_PDF_LIST = [
   { id: "str-theory-patterns", categoryId: "strings", url: "/learning-pdfs/strings/04-string-problem-patterns-theory.pdf", filename: "04-string-problem-patterns-theory.pdf", title: "Core String Problem Patterns", subtitle: "Strings · Theory Notes (S9)", noteIds: ["str-note-9"] },
   { id: "arr-pdf-a-to-z", categoryId: "arrays", url: "/learning-pdfs/arrays/arrays-a-to-z-complete-guide.pdf", filename: "arrays-a-to-z-complete-guide.pdf", title: "Arrays A to Z: Complete Learning Guide", subtitle: "Arrays · Section 01 · Comprehensive Theory, Java Syntax, Operations, Patterns & Complexity", pageCount: 13, noteIds: [] },
   { id: "arr-pdf-logical-building", categoryId: "arrays", url: "/learning-pdfs/arrays/arrays-basic-logical-building.pdf", filename: "arrays-basic-logical-building.pdf", title: "Basic Logical Building — Arrays Workbook", subtitle: "Arrays · Section 02 · 14 Foundational Problems with Java Solutions, Dry Runs & Test Cases", pageCount: 24, noteIds: [] },
-  { id: "pf-pdf-a-to-z", categoryId: "programming-fundamentals", url: "/learning-pdfs/fundamentals/fundamentals-a-to-z-complete-guide.pdf", filename: "fundamentals-a-to-z-complete-guide.pdf", title: "Programming Fundamentals A to Z: Complete Guide", subtitle: "Fundamentals · Level 1 · Execution, Algorithms, Variables, Loops, Methods, Arrays, Recursion & Big-O", pageCount: 6, noteIds: [] },
-  { id: "pf-pdf-java-syntax", categoryId: "programming-fundamentals", url: "/learning-pdfs/fundamentals/fundamentals-java-syntax-logic.pdf", filename: "fundamentals-java-syntax-logic.pdf", title: "Basic Logic & Java Syntax — Fundamentals Guide", subtitle: "Fundamentals · Level 2 · Java Structure, main(), Types, Operators, I/O, Conditionals, Loops & Methods", pageCount: 4, noteIds: [] },
-  { id: "str-pdf-a-to-z", categoryId: "strings", url: "/learning-pdfs/strings/strings-a-to-z-complete-guide.pdf", filename: "strings-a-to-z-complete-guide.pdf", title: "Strings A to Z: Complete Learning Guide", subtitle: "Strings · Level 1 · Immutability, String Pool, Frequency, Palindromes, Anagrams, Sliding Window & KMP", pageCount: 4, noteIds: [] },
+  { id: "pf-pdf-a-to-z", categoryId: "programming-fundamentals", url: "/learning-pdfs/fundamentals/fundamentals-a-to-z-complete-guide.pdf", filename: "fundamentals-a-to-z-complete-guide.pdf", title: "Programming Fundamentals A to Z: Complete Guide", subtitle: "Fundamentals · Level 1 · Execution, Algorithms, Variables, Loops, Methods, Arrays, Recursion & Big-O", pageCount: 9, noteIds: [] },
+  { id: "pf-pdf-java-syntax", categoryId: "programming-fundamentals", url: "/learning-pdfs/fundamentals/fundamentals-java-syntax-logic.pdf", filename: "fundamentals-java-syntax-logic.pdf", title: "Basic Logic & Java Syntax — Fundamentals Guide", subtitle: "Fundamentals · Level 2 · Java Structure, main(), Types, Operators, I/O, Conditionals, Loops & Methods", pageCount: 5, noteIds: [] },
+  { id: "str-pdf-a-to-z", categoryId: "strings", url: "/learning-pdfs/strings/strings-a-to-z-complete-guide.pdf", filename: "strings-a-to-z-complete-guide.pdf", title: "Strings A to Z: Complete Learning Guide", subtitle: "Strings · Level 1 · Immutability, String Pool, Frequency, Palindromes, Anagrams, Sliding Window & KMP", pageCount: 5, noteIds: [] },
   { id: "str-pdf-java-syntax", categoryId: "strings", url: "/learning-pdfs/strings/strings-java-syntax-guide.pdf", filename: "strings-java-syntax-guide.pdf", title: "Java String Syntax & Practical Methods Guide", subtitle: "Strings · Level 2 · Constructors, length/charAt/substring, equals/compareTo, Search, Split & StringBuilder", pageCount: 3, noteIds: [] }
 ];
 
@@ -10412,6 +10467,15 @@ function renderLearningCoachSheet() {
       ev.stopPropagation();
       const tid = btn.getAttribute("data-open-pdf-guide");
       if (tid) openCoachPdfReader(tid, btn);
+    });
+  });
+
+  container.querySelectorAll("[data-open-practice-q]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const qid = btn.getAttribute("data-open-practice-q");
+      const tid = btn.getAttribute("data-topic-id");
+      if (qid && tid) openPracticeWorkspace(tid, qid);
     });
   });
 
@@ -11957,11 +12021,181 @@ function updateMentorContextStatusUI(dataOverride = null) {
   }
 }
 
+let currentPracticeSpec = null;
+
+function openPracticeWorkspace(topicId, questionId) {
+  const spec = window.DSA_PRACTICE_SPECS?.PRACTICE_SPECS_BY_ID?.[questionId];
+  if (!spec) {
+    if (typeof showToast === "function") showToast("Practice specification unavailable for this question.", "error");
+    return;
+  }
+  currentPracticeSpec = { ...spec, topicId };
+
+  const appShell = document.querySelector(".app-shell");
+  if (appShell) appShell.hidden = true;
+  if ($("memberHome")) $("memberHome").hidden = true;
+  if ($("profileRoutePage")) $("profileRoutePage").hidden = true;
+  if ($("aiMentorPage")) $("aiMentorPage").hidden = true;
+
+  const page = $("practiceWorkspacePage");
+  if (!page) return;
+  page.hidden = false;
+  document.body?.classList?.remove("is-coach-active", "is-overview-active", "is-aimentor-active");
+  document.body?.classList?.add("is-practice-active");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+
+  if ($("practiceProblemTitle")) $("practiceProblemTitle").textContent = spec.title;
+  if ($("practiceTopicBadge")) $("practiceTopicBadge").textContent = `${spec.topic} · ${spec.level}`;
+  const diffEl = $("practiceDiffBadge");
+  if (diffEl) {
+    diffEl.textContent = spec.difficulty;
+    diffEl.className = `coach-diff-badge is-${(spec.difficulty || "beginner").toLowerCase()}`;
+  }
+  if ($("practiceProblemStatement")) $("practiceProblemStatement").textContent = spec.statement;
+  if ($("practiceInputFormat")) $("practiceInputFormat").textContent = spec.inputFormat;
+  if ($("practiceOutputFormat")) $("practiceOutputFormat").textContent = spec.outputFormat;
+  if ($("practiceConstraints")) $("practiceConstraints").textContent = spec.constraints;
+
+  const exWrap = $("practiceExamplesList");
+  if (exWrap) {
+    exWrap.innerHTML = (spec.examples || []).map((ex, i) => `
+      <div class="practice-ws-ex-card"><strong>Example ${i + 1}:</strong>\nInput: ${escapeHtml(ex.input)}\nOutput: ${escapeHtml(ex.output)}</div>
+    `).join("");
+  }
+
+  const codeEl = $("practiceCodeInput");
+  if (codeEl) {
+    let saved = null;
+    try { saved = localStorage.getItem(`dsaverse_practice_code_${spec.id}`); } catch {}
+    codeEl.value = (saved && saved.trim()) ? saved : spec.starterCode;
+  }
+
+  const verdictEl = $("practiceVerdictBadge");
+  if (verdictEl) {
+    verdictEl.textContent = "Not Run";
+    verdictEl.className = "practice-ws-verdict is-idle";
+  }
+  if ($("practicePassCount")) $("practicePassCount").textContent = "Write your Java solution and click Run Tests.";
+  if ($("practiceErrorOutput")) { $("practiceErrorOutput").hidden = true; $("practiceErrorOutput").textContent = ""; }
+  if ($("practiceCasesTableWrap")) { $("practiceCasesTableWrap").hidden = true; $("practiceCasesTableWrap").innerHTML = ""; }
+  initPracticeWorkspaceEvents();
+}
+
+function closePracticeWorkspace() {
+  const page = $("practiceWorkspacePage");
+  if (page) page.hidden = true;
+  document.body?.classList?.remove("is-practice-active");
+  const appShell = document.querySelector(".app-shell");
+  if (appShell) appShell.hidden = false;
+  document.body?.classList?.add("is-coach-active");
+}
+
+function resetPracticeCode() {
+  if (!currentPracticeSpec) return;
+  const codeEl = $("practiceCodeInput");
+  if (codeEl) {
+    codeEl.value = currentPracticeSpec.starterCode;
+    try { localStorage.removeItem(`dsaverse_practice_code_${currentPracticeSpec.id}`); } catch {}
+  }
+}
+
+async function runPracticeTests() {
+  if (!currentPracticeSpec) return;
+  const codeEl = $("practiceCodeInput");
+  const runBtn = $("practiceRunBtn");
+  const verdictEl = $("practiceVerdictBadge");
+  const passEl = $("practicePassCount");
+  const errEl = $("practiceErrorOutput");
+  const casesWrap = $("practiceCasesTableWrap");
+  const sourceCode = codeEl ? codeEl.value : "";
+
+  try { localStorage.setItem(`dsaverse_practice_code_${currentPracticeSpec.id}`, sourceCode); } catch {}
+
+  if (runBtn) { runBtn.disabled = true; runBtn.textContent = "Running..."; }
+  if (verdictEl) { verdictEl.textContent = "Running"; verdictEl.className = "practice-ws-verdict is-running"; }
+  if (passEl) passEl.textContent = "Compiling and executing Java test cases...";
+  if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+  if (casesWrap) { casesWrap.hidden = true; casesWrap.innerHTML = ""; }
+
+  try {
+    const res = await apiRequest("/api/learning-coach/practice/run", {
+      method: "POST",
+      body: JSON.stringify({
+        questionId: currentPracticeSpec.id,
+        sourceCode,
+        language: "java"
+      })
+    });
+    const verdict = res.verdict || "Wrong Answer";
+    if (verdictEl) {
+      verdictEl.textContent = verdict;
+      verdictEl.className = `practice-ws-verdict ${verdict === "Accepted" ? "is-accepted" : "is-failed"}`;
+    }
+    if (passEl) {
+      passEl.textContent = `${res.passedCount ?? 0} / ${res.totalCount ?? 0} test cases passed`;
+    }
+    const errText = res.compileOutput || res.stderr || "";
+    if (errEl && errText && verdict !== "Accepted") {
+      errEl.hidden = false;
+      errEl.textContent = errText;
+    }
+    if (casesWrap && Array.isArray(res.results) && res.results.length > 0) {
+      casesWrap.hidden = false;
+      casesWrap.innerHTML = `
+        <table>
+          <thead><tr><th>Case</th><th>Input</th><th>Expected</th><th>Actual</th><th>Status</th></tr></thead>
+          <tbody>
+            ${res.results.map((r, idx) => `
+              <tr>
+                <td>#${idx + 1}</td>
+                <td>${escapeHtml(String(r.input ?? ""))}</td>
+                <td>${escapeHtml(String(r.expected ?? ""))}</td>
+                <td>${escapeHtml(String(r.actual ?? ""))}</td>
+                <td>${r.passed ? "PASS" : "FAIL"}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+  } catch (err) {
+    if (verdictEl) { verdictEl.textContent = "Error"; verdictEl.className = "practice-ws-verdict is-failed"; }
+    if (passEl) passEl.textContent = err?.message || "Execution request failed.";
+  } finally {
+    if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Run Tests"; }
+  }
+}
+
+function initPracticeWorkspaceEvents() {
+  const back = $("practiceBackToCoach");
+  if (back && !back.dataset.bound) {
+    back.dataset.bound = "true";
+    back.addEventListener("click", closePracticeWorkspace);
+  }
+  const runBtn = $("practiceRunBtn");
+  if (runBtn && !runBtn.dataset.bound) {
+    runBtn.dataset.bound = "true";
+    runBtn.addEventListener("click", runPracticeTests);
+  }
+  const resetBtn = $("practiceResetBtn");
+  if (resetBtn && !resetBtn.dataset.bound) {
+    resetBtn.dataset.bound = "true";
+    resetBtn.addEventListener("click", resetPracticeCode);
+  }
+  const clearBtn = $("practiceClearBtn");
+  if (clearBtn && !clearBtn.dataset.bound) {
+    clearBtn.dataset.bound = "true";
+    clearBtn.addEventListener("click", () => { if ($("practiceCodeInput")) $("practiceCodeInput").value = ""; });
+  }
+}
+
 async function openAiCodeMentorWorkspace(params = {}) {
-  const isStandalone = Boolean(params.isStandalone || (!params.slug && !params.submissionId));
+  const isLearningCoach = Boolean(params.isLearningCoachQuestion);
+  const isStandalone = !isLearningCoach && Boolean(params.isStandalone || (!params.slug && !params.submissionId));
   currentMentorProblem = {
     ...params,
     isStandalone,
+    isLearningCoachQuestion: isLearningCoach,
     title: params.title || (isStandalone ? "Custom Code Review" : "LeetCode Problem"),
     difficulty: params.difficulty || "Medium",
     status: params.status || "",
@@ -12067,10 +12301,10 @@ async function openAiCodeMentorWorkspace(params = {}) {
   } else {
     if (titleInput) titleInput.value = params.title || "";
     if (verdictSelect) verdictSelect.value = params.status || "";
-    if (urlInput) urlInput.value = params.url || (params.slug ? `https://leetcode.com/problems/${encodeURIComponent(params.slug)}/` : "");
-    if (descInput) descInput.value = "";
+    if (urlInput) urlInput.value = params.url || (params.slug && !isLearningCoach ? `https://leetcode.com/problems/${encodeURIComponent(params.slug)}/` : "");
+    if (descInput) descInput.value = params.description || "";
     if (contextTitle) contextTitle.textContent = params.title || data.title;
-    if (contextDesc) contextDesc.textContent = data.description;
+    if (contextDesc) contextDesc.textContent = params.description || data.description;
   }
   updateMentorContextStatusUI(data);
 
@@ -12146,6 +12380,10 @@ async function openAiCodeMentorWorkspace(params = {}) {
         resolvedCode = locallySaved;
         resolvedSourceType = "User Pasted"; // Provenance alias: "Previously Saved"
       }
+    }
+    if (!resolvedCode && params.starterCode && typeof params.starterCode === "string") {
+      resolvedCode = params.starterCode;
+      resolvedSourceType = "Java Practice Starter";
     }
     const langKey = params.submissionId
       ? `dsaverse_mentor_lang_sub_${params.submissionId}`
@@ -12603,6 +12841,7 @@ function initializeAiCodeMentor() {
     backBtn.dataset.bound = "true";
     backBtn.addEventListener("click", closeAiCodeMentorWorkspace);
   }
+  initPracticeWorkspaceEvents();
 
   // 2. Learning Mode switcher
   const normalTabBtn = $("mentorModeNormalBtn");

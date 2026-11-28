@@ -1768,6 +1768,66 @@
     </div>
   </main>
 
+  <main id="practiceWorkspacePage" class="practice-ws-page" hidden>
+    <div class="practice-ws-shell">
+      <div class="practice-ws-toolbar">
+        <button id="practiceBackToCoach" class="leetcode-profile-back" type="button">&larr; Back to Learning Coach</button>
+        <div class="practice-ws-header-meta">
+          <span class="practice-ws-brand">DSAverse Practice</span>
+          <span id="practiceTopicBadge" class="coach-pattern-tag">Programming Fundamentals</span>
+          <span id="practiceDiffBadge" class="coach-diff-badge is-beginner">Beginner</span>
+        </div>
+      </div>
+
+      <div class="practice-ws-grid">
+        <section class="practice-ws-problem" aria-label="Problem Statement">
+          <h1 id="practiceProblemTitle" class="practice-ws-title">Problem Title</h1>
+          <div class="practice-ws-block">
+            <h2>Problem Statement</h2>
+            <p id="practiceProblemStatement"></p>
+          </div>
+          <div class="practice-ws-block">
+            <h2>Input Format</h2>
+            <p id="practiceInputFormat"></p>
+          </div>
+          <div class="practice-ws-block">
+            <h2>Output Format</h2>
+            <p id="practiceOutputFormat"></p>
+          </div>
+          <div class="practice-ws-block">
+            <h2>Constraints</h2>
+            <p id="practiceConstraints"></p>
+          </div>
+          <div class="practice-ws-block">
+            <h2>Examples</h2>
+            <div id="practiceExamplesList" class="practice-ws-examples"></div>
+          </div>
+        </section>
+
+        <section class="practice-ws-editor-col" aria-label="Java Code Editor">
+          <div class="practice-ws-editor-bar">
+            <div class="practice-ws-lang-pill">Language: <strong>Java (OpenJDK)</strong></div>
+            <div class="practice-ws-editor-actions">
+              <button id="practiceResetBtn" class="btn btn-light btn-sm" type="button">Reset Code</button>
+              <button id="practiceClearBtn" class="btn btn-light btn-sm" type="button">Clear</button>
+              <button id="practiceRunBtn" class="btn btn-primary btn-sm" type="button">Run Tests</button>
+            </div>
+          </div>
+          <textarea id="practiceCodeInput" class="practice-ws-textarea" spellcheck="false" aria-label="Java Solution Editor"></textarea>
+
+          <section class="practice-ws-results" aria-label="Test Results">
+            <div class="practice-ws-results-head">
+              <span id="practiceVerdictBadge" class="practice-ws-verdict is-idle">Not Run</span>
+              <span id="practicePassCount" class="practice-ws-pass-count">Write your Java solution and click Run Tests.</span>
+            </div>
+            <pre id="practiceErrorOutput" class="practice-ws-error" hidden></pre>
+            <div id="practiceCasesTableWrap" class="practice-ws-cases" hidden></div>
+          </section>
+        </section>
+      </div>
+    </div>
+  </main>
+
   <main id="aiMentorPage" class="ai-mentor-page" hidden>
     <div class="ai-mentor-shell">
       <!-- Top Navigation & Breadcrumb -->
@@ -3532,6 +3592,7 @@
   <script src="/learning-coach-fundamentals-data.js"></script>
   <script src="/learning-coach-arrays-data.js"></script>
   <script src="/learning-coach-strings-data.js"></script>
+  <script src="/learning-coach-practice-specs.js"></script>
   <script src="/characterverse-embed/characterverse-embed.js"></script>
   <script src="/script.js"></script>
 

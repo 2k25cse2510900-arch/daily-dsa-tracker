@@ -354,6 +354,7 @@ app.get("/learning-coach-roadmap-data.js", (req, res) => res.sendFile(path.join(
 app.get("/learning-coach-fundamentals-data.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-fundamentals-data.js")));
 app.get("/learning-coach-arrays-data.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-arrays-data.js")));
 app.get("/learning-coach-strings-data.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-strings-data.js")));
+app.get("/learning-coach-practice-specs.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-practice-specs.js")));
 app.get("/script.js", (req, res) => res.sendFile(path.join(__dirname, "script.js")));
 app.get("/dsa-world-3d.js", (req, res) => res.sendFile(path.join(__dirname, "public", "dsa-world-3d.js")));
 app.get("/vendor/three.module.min.js", (_req, res, next) => {

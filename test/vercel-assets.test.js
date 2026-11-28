@@ -157,6 +157,7 @@ test("prepareVercelAssets syncs a complete temp project structure without deleti
       "learning-coach-fundamentals-data.js",
       "learning-coach-arrays-data.js",
       "learning-coach-strings-data.js",
+      "learning-coach-practice-specs.js",
       "script.js"
     ];
     for (const f of rootFiles) fs.writeFileSync(path.join(tmpRoot, f), `// ${f}`);
