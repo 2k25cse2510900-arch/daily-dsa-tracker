@@ -82,4 +82,11 @@ test("Server allowlist and frontend script wire all 4 PDFs and 7-level layout fo
     assert.ok(scriptJs.includes(entry.url), `script.js missing PDF URL: ${entry.url}`);
   }
   assert.ok(scriptJs.includes('"programming-fundamentals": {') && scriptJs.includes("strings: {"), "script.js must configure 7-level layout for Fundamentals & Strings");
+  assert.ok(!scriptJs.includes("_syncRoadmapHeight"), "3D mount must NOT couple to #coachSheetContainer height");
+  assert.ok(scriptJs.includes('body.querySelector(".coach-road-gold-count")'), "Global Gold counter must update even when 3D canvas already exists");
+});
+
+test("Trackable totals match exact active 7-level section sums (Fundamentals=61, Strings=63)", () => {
+  assert.equal(DSA_FUNDAMENTALS_SHEET.trackableIds.length, 61);
+  assert.equal(DSA_STRINGS_SHEET.trackableIds.length, 63);
 });

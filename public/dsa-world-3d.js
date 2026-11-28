@@ -345,6 +345,15 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
   });
   // Sync initial completed chests with deduplicated reward store (never duplicates on reload)
   let rewardTotals = { totalXp: 0, totalCoins: 0, totalGems: 0, count: 0 };
+  const initialStore = loadRewardStore();
+  for (const k of Object.keys(initialStore.claimed)) {
+    const r = initialStore.claimed[k];
+    if (!r) continue;
+    rewardTotals.totalXp += r.xp || 0;
+    rewardTotals.totalCoins += r.coins || 0;
+    rewardTotals.totalGems += r.gems || 0;
+    rewardTotals.count += 1;
+  }
   topics.forEach((t, idx) => {
     if (progState.states[idx] === 'complete') {
       rewardTotals = grantTopicReward(t.id, idx, t.title);
@@ -829,6 +838,15 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
       if (cp.eligibleRing) {
         cp.eligibleRing.visible = i === progState.maxReachableIdx && state !== 'complete';
       }
+      if (state === 'complete') {
+        const res = grantTopicReward(topic.id, i, topic.title);
+        rewardTotals = res;
+        updateRewardBadge();
+        if (res.granted && res.reward) {
+          triggerCompletionBurst(cpPositions[i]);
+          showRewardToast(`Chest Unlocked! +${res.reward.xp} XP · +${res.reward.coins} Coins${res.reward.gems ? ` · +${res.reward.gems} Gem` : ''}`);
+        }
+      }
       if (state === cp.state) return;
       cp.state = state;
       const col = state === 'complete' ? C_COMPLETE : state === 'partial' ? C_PARTIAL : C_INCOMPLETE;
@@ -848,16 +866,6 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
         cp.flagMesh.material.color.setHex(state === 'complete' ? C_COMPLETE : state === 'partial' ? C_PARTIAL : 0x6366f1);
       }
       cp.targetChestOpen = state === 'complete' ? 1 : 0;
-
-      if (state === 'complete') {
-        const res = grantTopicReward(topic.id, i, topic.title);
-        rewardTotals = res;
-        updateRewardBadge();
-        if (res.granted && res.reward) {
-          triggerCompletionBurst(cpPositions[i]);
-          showRewardToast(`Chest Unlocked! +${res.reward.xp} XP · +${res.reward.coins} Coins${res.reward.gems ? ` · +${res.reward.gems} Gem` : ''}`);
-        }
-      }
     });
     updateTrailColors(trailInfo, topics, getTopicConfig);
   }

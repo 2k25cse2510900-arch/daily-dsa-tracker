@@ -534,21 +534,31 @@ String out = sb.toString();`
   const LEGACY_TO_ACTIVE_MAP = {};
   for (const n of NOTES_SECTIONS) LEGACY_TO_ACTIVE_MAP[n.id] = "str-pdf-a-to-z";
   for (const j of JAVA_EXAMPLES) LEGACY_TO_ACTIVE_MAP[j.id] = "str-pdf-java-syntax";
+  for (const t of STR_FUNDAMENTALS) LEGACY_TO_ACTIVE_MAP[t.id] = "str-pdf-a-to-z";
+  for (const t of STR_JAVA_BASICS) LEGACY_TO_ACTIVE_MAP[t.id] = "str-pdf-java-syntax";
+  for (const t of STR_LOGIC_TOPICS) LEGACY_TO_ACTIVE_MAP[t.id] = "str-pdf-a-to-z";
+  for (const t of STR_TOOLS) LEGACY_TO_ACTIVE_MAP[t.id] = "str-pdf-java-syntax";
+  for (const t of STR_REVISION) LEGACY_TO_ACTIVE_MAP[t.id] = "str-pdf-a-to-z";
 
-  const TRACKABLE_IDS = [
-    "str-pdf-a-to-z",
-    "str-pdf-java-syntax",
+  const LEGACY_TRACKABLE_IDS = [
     ...NOTES_SECTIONS.map((s) => s.id),
     ...JAVA_EXAMPLES.map((s) => s.id),
-    ...PRACTICE_QUESTIONS.map((q) => q.id),
-    ...TRICKS_AND_PATTERNS.map((p) => p.id),
     ...STR_FUNDAMENTALS.map((t) => t.id),
     ...STR_JAVA_BASICS.map((t) => t.id),
     ...STR_LOGIC_TOPICS.map((t) => t.id),
     ...STR_TOOLS.map((t) => t.id),
+    ...STR_REVISION.map((t) => t.id)
+  ];
+
+  // Active 7-level trackable items only (2 PDFs + Tricks + Basic/Easy + Intermediate Patterns + Advanced Algos/Questions)
+  const TRACKABLE_IDS = [
+    "str-pdf-a-to-z",
+    "str-pdf-java-syntax",
+    ...TRICKS_AND_PATTERNS.map((p) => p.id),
+    ...STR_LEVEL_4_IDS,
     ...STR_INTERMEDIATE_PATTERNS.map((t) => t.id),
     ...STR_ADVANCED_ALGOS.map((t) => t.id),
-    ...STR_REVISION.map((t) => t.id)
+    ...ADV_Q_IDS
   ];
 
   const DSA_STRINGS_SHEET = {
@@ -565,6 +575,7 @@ String out = sb.toString();`
     tricksAndPatterns: TRICKS_AND_PATTERNS,
     externalResources: EXTERNAL_RESOURCES,
     trackableIds: TRACKABLE_IDS,
+    legacyTrackableIds: LEGACY_TRACKABLE_IDS,
     legacyToActiveMap: LEGACY_TO_ACTIVE_MAP
   };
 

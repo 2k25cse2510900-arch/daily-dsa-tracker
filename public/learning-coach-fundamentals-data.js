@@ -402,15 +402,26 @@ int whole = (int) 3.99;            // Narrowing: 3`
   const LEGACY_TO_ACTIVE_MAP = {};
   for (const n of NOTES_SECTIONS) LEGACY_TO_ACTIVE_MAP[n.id] = "pf-pdf-a-to-z";
   for (const j of JAVA_EXAMPLES) LEGACY_TO_ACTIVE_MAP[j.id] = "pf-pdf-java-syntax";
+  for (const sec of ROADMAP_SECTIONS) {
+    for (const item of (sec.items || [])) {
+      LEGACY_TO_ACTIVE_MAP[item.id] = sec.order <= 7 ? "pf-pdf-java-syntax" : "pf-pdf-a-to-z";
+    }
+  }
 
+  const LEGACY_TRACKABLE_IDS = [
+    ...NOTES_SECTIONS.map((s) => s.id),
+    ...JAVA_EXAMPLES.map((s) => s.id),
+    ...ROADMAP_SECTIONS.flatMap((sec) => (sec.items || []).map((i) => i.id))
+  ];
+
+  // Active 7-level trackable items only (matches UI sections 1..6: 2 PDFs + Tricks + Beginner + Intermediate + Advanced)
   const TRACKABLE_IDS = [
     "pf-pdf-a-to-z",
     "pf-pdf-java-syntax",
-    ...NOTES_SECTIONS.map((s) => s.id),
-    ...JAVA_EXAMPLES.map((s) => s.id),
-    ...PRACTICE_QUESTIONS.map((q) => q.id),
     ...TRICKS_AND_PATTERNS.map((p) => p.id),
-    ...ROADMAP_SECTIONS.flatMap((sec) => (sec.items || []).map((i) => i.id))
+    ...PF_LEVEL_4_IDS,
+    ...PF_LEVEL_5_IDS,
+    ...PF_LEVEL_6_IDS
   ];
 
   const DSA_FUNDAMENTALS_SHEET = {
@@ -427,6 +438,7 @@ int whole = (int) 3.99;            // Narrowing: 3`
     tricksAndPatterns: TRICKS_AND_PATTERNS,
     externalResources: EXTERNAL_RESOURCES,
     trackableIds: TRACKABLE_IDS,
+    legacyTrackableIds: LEGACY_TRACKABLE_IDS,
     legacyToActiveMap: LEGACY_TO_ACTIVE_MAP
   };
 

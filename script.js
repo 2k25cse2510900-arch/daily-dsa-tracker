@@ -9920,13 +9920,15 @@ function renderGlobalMasterRoadmap() {
     return cfg && cfg.stats.totalCount > 0 && cfg.stats.completedCount === cfg.stats.totalCount;
   }).length;
 
-  /* ── If 3D world already running in this body, just refresh progress ── */
+  /* ── If 3D world already running in this body, sync Gold counter & refresh 3D state ── */
   if (_dsaWorld3d && body.querySelector("canvas")) {
+    const goldEl = body.querySelector(".coach-road-gold-count");
+    if (goldEl) goldEl.textContent = `${completedCategories}/${topics.length} Gold`;
     _dsaWorld3d.refresh();
     return;
   }
 
-  /* ── Build the 3D canvas container ── */
+  /* ── Build the 3D canvas container (independent of Roadmap Sheet height) ── */
   destroyDsaWorld3d();
   body.innerHTML = `
     <div class="coach-road-summary" style="margin-bottom:8px;">
@@ -9944,19 +9946,11 @@ function renderGlobalMasterRoadmap() {
   const mount = body.querySelector("#coach3dWorldMount");
   if (!mount) return;
 
-  function _syncRoadmapHeight() {
-    const sheet = $("coachSheetContainer");
-    if (!sheet || !mount) return;
-    const sheetH = sheet.getBoundingClientRect().height;
-    const targetH = Math.max(420, sheetH);
-    if (Math.abs(mount.clientHeight - targetH) > 2) {
-      mount.style.height = targetH + "px";
-      if (_dsaWorld3d) _dsaWorld3d.resize(mount.clientWidth, targetH);
-    }
+  function _computeIndependentMountHeight() {
+    return Math.max(520, Math.min(760, Math.round((window.innerHeight || 800) * 0.72)));
   }
 
-  const initH = Math.max(420, ($("coachSheetContainer")?.getBoundingClientRect().height ?? 600));
-  mount.style.height = initH + "px";
+  mount.style.height = _computeIndependentMountHeight() + "px";
 
   const loadToken = _dsaWorld3dLoadToken;
   import("/dsa-world-3d.js")
@@ -9979,13 +9973,17 @@ function renderGlobalMasterRoadmap() {
         },
       });
       if (window.ResizeObserver) {
-        const sheet = $("coachSheetContainer");
-        if (sheet) {
-          _dsaWorld3dObserver = new ResizeObserver(() => _syncRoadmapHeight());
-          _dsaWorld3dObserver.observe(sheet);
-        }
+        let lastW = mount.clientWidth;
+        _dsaWorld3dObserver = new ResizeObserver(() => {
+          if (!_dsaWorld3d || !document.body.contains(mount)) return;
+          const nextW = mount.clientWidth;
+          if (Math.abs(nextW - lastW) > 2) {
+            lastW = nextW;
+            _dsaWorld3d.resize(nextW, mount.clientHeight);
+          }
+        });
+        _dsaWorld3dObserver.observe(mount);
       }
-      _syncRoadmapHeight();
     })
     .catch((err) => {
       if (loadToken !== _dsaWorld3dLoadToken) return;

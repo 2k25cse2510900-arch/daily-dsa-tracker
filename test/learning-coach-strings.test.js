@@ -26,7 +26,7 @@ test("Strings data module defines 9-section roadmap, 26 Java examples, 36 verifi
 
   const uniqueCount = new Set(DSA_STRINGS_SHEET.trackableIds).size;
   assert.equal(DSA_STRINGS_SHEET.trackableIds.length, uniqueCount);
-  assert.ok(uniqueCount >= 120, `Expected >= 120 trackable Strings IDs, got ${uniqueCount}`);
+  assert.equal(uniqueCount, 63, `Expected 63 active 7-level Strings trackable IDs, got ${uniqueCount}`);
 
   for (const pat of DSA_STRINGS_SHEET.roadmapSections[6].items) {
     for (const key of ["whatIsIt", "whyUseIt", "whenToRecognize", "bruteForce", "optimized", "javaExample", "dryRun", "timeComplexity", "spaceComplexity", "commonMistakes", "relatedQuestions"]) {
