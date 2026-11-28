@@ -1,6 +1,18 @@
 "use strict";
 
 const crypto = require("node:crypto");
+const {
+  CANONICAL_TOPICS,
+  normalizeTopicAlias,
+  topicToSlug,
+  getBookDescription,
+  getSectionsForTopic,
+  resolveBookPlacement,
+  inspectPdfBuffer,
+  detectDuplicateSubmission,
+  verifySubmissionWithAI
+} = require("./weekly-concept-pipeline");
+const { MAX_WEEKS, scheduledSlots } = require("./tracker-calendar");
 
 const LIBRARY_CONTENT_TYPES = Object.freeze([
   "concept-note",
@@ -82,6 +94,9 @@ function createCommunityLibraryService({
   const reportsCol = db && typeof db.collection === "function" ? db.collection("libraryReports") : null;
   const suggestionsCol = db && typeof db.collection === "function" ? db.collection("libraryEditSuggestions") : null;
   const groupMembersCol = db && typeof db.collection === "function" ? db.collection("groupMembers") : null;
+  const weeklySubmissionsCol = db && typeof db.collection === "function" ? db.collection("weeklyConceptSubmissions") : null;
+  const pdfFilesCol = db && typeof db.collection === "function" ? db.collection("libraryPdfFiles") : null;
+  const dashboardCol = db && typeof db.collection === "function" ? db.collection("dashboard") : null;
 
   async function checkGroupMembership(userId, groupId) {
     if (!userId || !groupId) return false;
@@ -390,8 +405,8 @@ function createCommunityLibraryService({
     }
 
     // 3. Category / Filter options
-    if (options.topic && LIBRARY_TOPICS.includes(options.topic)) {
-      query.topic = options.topic;
+    if (options.topic && options.topic !== "ALL") {
+      query.topic = normalizeTopicAlias(options.topic) || options.topic;
     }
     if (options.difficulty && LIBRARY_DIFFICULTIES.includes(options.difficulty)) {
       query.difficulty = options.difficulty;
@@ -1008,11 +1023,638 @@ Return JSON:
     };
   }
 
+  // --- Weekly Concept <-> Community Library Integration ---
+
+  async function buildAccessibleQuery(user) {
+    const userId = user?.id || user?.userId;
+    const isAdmin = user?.role === "admin";
+    const query = { status: "published" };
+    if (!isAdmin) {
+      query.moderationStatus = { $ne: "hidden" };
+      const orClauses = [{ visibility: { $in: ["community", "public"] } }];
+      if (userId && groupMembersCol) {
+        const myGroups = await groupMembersCol.find({ userId, status: "approved" }).toArray();
+        const myGroupIds = myGroups.map(g => g.groupId);
+        if (myGroupIds.length > 0) {
+          orClauses.push({ visibility: "group", groupId: { $in: myGroupIds } });
+        }
+      }
+      query.$or = orClauses;
+    }
+    return query;
+  }
+
+  async function syncDashboardWeeklyConceptSlots(userId, groupId, weekNumber) {
+    if (!dashboardCol || !weeklySubmissionsCol || !userId || !weekNumber) return;
+    const weekSubs = await weeklySubmissionsCol
+      .find({ userId, weekNumber })
+      .toArray();
+    const qualifying = weekSubs.filter(s => s.status === "accepted" || s.status === "added_to_library");
+    const completedCount = Math.min(2, qualifying.length);
+    const slotValues = [
+      completedCount >= 1 ? "done" : "blank",
+      completedCount >= 2 ? "done" : "blank"
+    ];
+
+    const targetIds = groupId && groupId !== "default"
+      ? [`group:${groupId}`, "shared"]
+      : ["shared"];
+
+    for (const docId of targetIds) {
+      try {
+        const existing = await dashboardCol.findOne({ _id: docId });
+        if (!existing) continue;
+        await dashboardCol.updateOne(
+          { _id: docId },
+          { $set: { [`weeks.${weekNumber}.concepts.${userId}`]: slotValues, updatedAt: now() } }
+        );
+      } catch {
+        // Non-fatal if dashboard doc uses a different schema
+      }
+    }
+  }
+
+  async function insertAcceptedSubmissionIntoBook(submissionRecord, existingEntries) {
+    const topic = submissionRecord.finalTopic;
+    const placement = resolveBookPlacement(
+      topic,
+      submissionRecord.subtopic || "",
+      submissionRecord.extractedSummary || submissionRecord.title || "",
+      existingEntries
+    );
+
+    const resourceId = `lib_${crypto.randomUUID()}`;
+    const resource = {
+      _id: resourceId,
+      title: submissionRecord.title || `${topic}${submissionRecord.subtopic ? ` — ${submissionRecord.subtopic}` : ""} (Handwritten Notes)`,
+      description: submissionRecord.extractedSummary || `Handwritten ${topic} concept notes contributed via Weekly Concept.`,
+      contentType: "concept-note",
+      topic,
+      bookSlug: topicToSlug(topic),
+      subtopic: submissionRecord.subtopic || placement.sectionTitle,
+      sectionKey: placement.sectionKey,
+      sectionTitle: placement.sectionTitle,
+      sectionOrder: placement.sectionOrder,
+      itemOrder: placement.itemOrder,
+      difficulty: "Medium",
+      tags: [topicToSlug(topic), "handwritten", `week-${submissionRecord.weekNumber}`].filter(Boolean),
+      content: submissionRecord.extractedSummary || `Verified handwritten concept PDF (${submissionRecord.pageCount} page${submissionRecord.pageCount === 1 ? "" : "s"}).`,
+      keyConcepts: submissionRecord.keyConcepts || [],
+      pdfId: submissionRecord.pdfId,
+      fileHash: submissionRecord.fileHash,
+      fileName: submissionRecord.fileName,
+      fileSize: submissionRecord.fileSize,
+      pageCount: submissionRecord.pageCount,
+      submissionId: submissionRecord._id,
+      weekNumber: submissionRecord.weekNumber,
+      validationStatus: "accepted",
+      duplicateCheckResult: "unique",
+      author: {
+        id: submissionRecord.userId,
+        name: submissionRecord.userName || "DSA Community Member",
+        role: submissionRecord.userRole || "member"
+      },
+      visibility: submissionRecord.groupId && submissionRecord.visibility === "group" ? "group" : "community",
+      groupId: submissionRecord.visibility === "group" ? submissionRecord.groupId : null,
+      groupName: submissionRecord.groupName || null,
+      status: "published",
+      version: 1,
+      helpfulCount: 0,
+      bookmarkCount: 0,
+      moderationStatus: "approved",
+      moderationReason: null,
+      createdAt: now(),
+      updatedAt: now()
+    };
+
+    if (resourcesCol) {
+      await resourcesCol.insertOne(resource);
+    }
+
+    return { resource, placement };
+  }
+
+  async function submitWeeklyConceptPdf(user, payload = {}, pipelineOptions = {}) {
+    if (!user?.id) throw libraryError("AUTHENTICATION_REQUIRED", "Sign in required to submit weekly concepts.", 401);
+    if (!weeklySubmissionsCol || !resourcesCol) {
+      throw libraryError("DATABASE_UNAVAILABLE", "Submission repository is offline.", 503);
+    }
+
+    const weekNumber = Number(payload.weekNumber);
+    if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > MAX_WEEKS) {
+      throw libraryError("INVALID_WEEK", "Choose a valid week number.", 400);
+    }
+    if (scheduledSlots(weekNumber).length === 0) {
+      throw libraryError("UNSCHEDULED_WEEK", `Week ${weekNumber} has no scheduled concept slots.`, 400);
+    }
+
+    let pdfBuffer = null;
+    if (Buffer.isBuffer(payload.pdfBuffer)) {
+      pdfBuffer = payload.pdfBuffer;
+    } else {
+      const rawBase64 = String(payload.pdfBase64 || "").replace(/^data:application\/pdf;base64,/i, "").trim();
+      if (!rawBase64) {
+        throw libraryError("PDF_REQUIRED", "A PDF file is required.", 400);
+      }
+      pdfBuffer = Buffer.from(rawBase64, "base64");
+    }
+    if (!pdfBuffer || pdfBuffer.length === 0) {
+      throw libraryError("PDF_REQUIRED", "A PDF file is required.", 400);
+    }
+    const fileName = sanitizeText(payload.fileName || "concept-notes.pdf", 120) || "concept-notes.pdf";
+    const userSelectedTopic = sanitizeText(payload.topic || "", 80);
+    const userSubtopic = sanitizeText(payload.subtopic || "", 80);
+    const customTitle = sanitizeText(payload.title || "", 120).trim();
+    const groupId = payload.groupId ? String(payload.groupId).trim() : null;
+    const visibility = payload.visibility === "group" && groupId ? "group" : "community";
+
+    // Validation A: PDF Integrity
+    const pdfMeta = inspectPdfBuffer(pdfBuffer);
+    const submissionId = `wcs_${crypto.randomUUID()}`;
+
+    if (!pdfMeta.valid) {
+      const rejectedRecord = {
+        _id: submissionId,
+        userId: user.id,
+        userName: user.name || user.displayName || "DSA Community Member",
+        userRole: user.role || "member",
+        groupId,
+        visibility,
+        weekNumber,
+        title: customTitle || fileName,
+        userSelectedTopic,
+        aiDetectedTopic: null,
+        finalTopic: normalizeTopicAlias(userSelectedTopic) || "General",
+        subtopic: userSubtopic,
+        status: "rejected",
+        validationStatus: "rejected",
+        validationMethod: "pdf_integrity_check",
+        validationReason: pdfMeta.reason,
+        validationCode: pdfMeta.code,
+        fileHash: null,
+        fileName,
+        fileSize: pdfBuffer.length,
+        pageCount: 0,
+        pdfId: null,
+        libraryEntryId: null,
+        createdAt: now(),
+        updatedAt: now()
+      };
+      await weeklySubmissionsCol.insertOne(rejectedRecord);
+      return { submission: rejectedRecord, progress: await getWeeklyConceptProgress(user, weekNumber, groupId) };
+    }
+
+    // Validations B-E: Handwriting, DSA Relevance, Topic Classification, Educational Quality
+    const aiResult = await verifySubmissionWithAI(pdfBuffer, pdfMeta, userSelectedTopic, pipelineOptions);
+    const finalTopic = normalizeTopicAlias(aiResult.finalTopic || userSelectedTopic) || "Arrays";
+    const finalSubtopic = userSubtopic || aiResult.subtopic || "";
+
+    // Load existing library entries and user's same-week submissions for duplicate detection
+    const [existingLibraryEntries, sameWeekUserSubmissions] = await Promise.all([
+      resourcesCol.find({ status: "published" }).toArray(),
+      weeklySubmissionsCol.find({ userId: user.id, weekNumber }).toArray()
+    ]);
+
+    // Validation F: Duplicate Detection (unless already rejected by B-E)
+    let dupCheck = { isDuplicate: false, reason: "unique", message: "Unique contribution." };
+    if (aiResult.outcome !== "rejected") {
+      dupCheck = detectDuplicateSubmission({
+        fileHash: pdfMeta.fileHash,
+        canonicalTopic: finalTopic,
+        subtopic: finalSubtopic,
+        contentSummary: aiResult.extractedSummary || customTitle || pdfMeta.extractedText,
+        keyConcepts: aiResult.keyConcepts || [],
+        existingLibraryEntries,
+        sameWeekUserSubmissions
+      });
+    }
+
+    // Store original PDF safely as binary (avoids +33% base64 bloat in MongoDB BSON)
+    let pdfId = null;
+    if (aiResult.outcome !== "rejected" && !dupCheck.isDuplicate && pdfFilesCol) {
+      pdfId = `pdf_${crypto.randomUUID()}`;
+      await pdfFilesCol.insertOne({
+        _id: pdfId,
+        data: pdfBuffer,
+        fileHash: pdfMeta.fileHash,
+        fileName,
+        fileSize: pdfMeta.fileSize,
+        pageCount: pdfMeta.pageCount,
+        ownerId: user.id,
+        submissionId,
+        visibility,
+        groupId,
+        status: aiResult.outcome === "accepted" ? "published" : "pending_review",
+        createdAt: now()
+      });
+    }
+
+    let finalStatus = aiResult.outcome;
+    let validationReason = aiResult.reason;
+    if (dupCheck.isDuplicate) {
+      finalStatus = "duplicate";
+      validationReason = dupCheck.message;
+    }
+
+    const baseRecord = {
+      _id: submissionId,
+      userId: user.id,
+      userName: user.name || user.displayName || "DSA Community Member",
+      userRole: user.role || "member",
+      groupId,
+      visibility,
+      weekNumber,
+      title: customTitle || `${finalTopic}${finalSubtopic ? ` — ${finalSubtopic}` : ""}`,
+      userSelectedTopic,
+      aiDetectedTopic: aiResult.aiDetectedTopic || null,
+      finalTopic,
+      subtopic: finalSubtopic,
+      status: finalStatus,
+      validationStatus: finalStatus,
+      validationMethod: aiResult.validationMethod,
+      validationReason,
+      isHandwritten: aiResult.isHandwritten,
+      isDsaRelated: aiResult.isDsaRelated,
+      educationalQuality: aiResult.educationalQuality || null,
+      extractedSummary: aiResult.extractedSummary || "",
+      keyConcepts: aiResult.keyConcepts || [],
+      duplicateCheckResult: dupCheck.reason,
+      duplicateOfResourceId: dupCheck.matchingResourceId || null,
+      duplicateOfTitle: dupCheck.matchingTitle || null,
+      fileHash: pdfMeta.fileHash,
+      fileName,
+      fileSize: pdfMeta.fileSize,
+      pageCount: pdfMeta.pageCount,
+      pdfId,
+      libraryEntryId: null,
+      bookSlug: null,
+      sectionKey: null,
+      sectionTitle: null,
+      sectionOrder: null,
+      createdAt: now(),
+      updatedAt: now()
+    };
+
+    if (finalStatus === "accepted") {
+      const { resource, placement } = await insertAcceptedSubmissionIntoBook(baseRecord, existingLibraryEntries);
+      baseRecord.status = "added_to_library";
+      baseRecord.libraryEntryId = resource._id;
+      baseRecord.bookSlug = resource.bookSlug;
+      baseRecord.sectionKey = placement.sectionKey;
+      baseRecord.sectionTitle = placement.sectionTitle;
+      baseRecord.sectionOrder = placement.sectionOrder;
+    }
+
+    await weeklySubmissionsCol.insertOne(baseRecord);
+
+    if (baseRecord.status === "added_to_library") {
+      await syncDashboardWeeklyConceptSlots(user.id, groupId, weekNumber);
+    }
+
+    const progress = await getWeeklyConceptProgress(user, weekNumber, groupId);
+    return { submission: baseRecord, progress };
+  }
+
+  async function getWeeklyConceptProgress(user, weekNumber, _groupId = null) {
+    if (!user?.id) throw libraryError("AUTHENTICATION_REQUIRED", "Sign in required.", 401);
+    const wk = Number(weekNumber) || 1;
+    const isScheduled = scheduledSlots(wk).length > 0;
+    const subs = weeklySubmissionsCol
+      ? await weeklySubmissionsCol.find({ userId: user.id, weekNumber: wk }).sort({ createdAt: -1 }).toArray()
+      : [];
+
+    const qualifying = subs.filter(s => s.status === "accepted" || s.status === "added_to_library");
+    const completedCount = isScheduled ? Math.min(2, qualifying.length) : 0;
+    const isCompleted = isScheduled && completedCount >= 2;
+
+    return {
+      weekNumber: wk,
+      scheduled: isScheduled,
+      completedCount,
+      requiredCount: 2,
+      isCompleted,
+      statusLabel: !isScheduled
+        ? "No scheduled concepts this week"
+        : isCompleted
+          ? "2/2 — Weekly Concept Completed"
+          : `${completedCount}/2 — ${completedCount === 0 ? "No qualifying submission yet" : "One valid submission accepted"}`,
+      submissions: subs
+    };
+  }
+
+  async function listMyWeeklySubmissions(user, options = {}) {
+    if (!user?.id) throw libraryError("AUTHENTICATION_REQUIRED", "Sign in required.", 401);
+    if (!weeklySubmissionsCol) return [];
+    const query = { userId: user.id };
+    if (options.weekNumber) query.weekNumber = Number(options.weekNumber);
+    return weeklySubmissionsCol.find(query).sort({ createdAt: -1 }).toArray();
+  }
+
+  async function listPendingWeeklySubmissions(user) {
+    if (user?.role !== "admin") throw libraryError("FORBIDDEN", "Administrator permission required.", 403);
+    if (!weeklySubmissionsCol) return [];
+    return weeklySubmissionsCol.find({ status: "pending_review" }).sort({ createdAt: 1 }).toArray();
+  }
+
+  async function reviewWeeklySubmission(adminUser, submissionId, body = {}) {
+    if (adminUser?.role !== "admin") throw libraryError("FORBIDDEN", "Administrator permission required.", 403);
+    if (!weeklySubmissionsCol || !resourcesCol) throw libraryError("DATABASE_UNAVAILABLE", "Database offline.", 503);
+
+    const sub = await weeklySubmissionsCol.findOne({ _id: submissionId });
+    if (!sub) throw libraryError("SUBMISSION_NOT_FOUND", "Weekly concept submission not found.", 404);
+    if (sub.status !== "pending_review") {
+      throw libraryError("INVALID_STATE", "Only pending_review submissions can be reviewed.", 400);
+    }
+
+    const decision = body.decision === "approve" ? "approve" : "reject";
+    if (decision === "reject") {
+      const reason = sanitizeText(body.reason || "Rejected by reviewer.", 300);
+      await weeklySubmissionsCol.updateOne(
+        { _id: submissionId },
+        {
+          $set: {
+            status: "rejected",
+            validationStatus: "rejected",
+            validationReason: reason,
+            reviewedBy: adminUser.id,
+            reviewedAt: now(),
+            updatedAt: now()
+          }
+        }
+      );
+      await syncDashboardWeeklyConceptSlots(sub.userId, sub.groupId, sub.weekNumber);
+      return { submission: await weeklySubmissionsCol.findOne({ _id: submissionId }) };
+    }
+
+    // Approve: re-run duplicate check & insert into book
+    const finalTopic = normalizeTopicAlias(body.finalTopic || sub.finalTopic || sub.userSelectedTopic) || "Arrays";
+    const finalSubtopic = sanitizeText(body.subtopic || sub.subtopic || "", 80);
+    const [existingLibraryEntries, sameWeekUserSubmissions] = await Promise.all([
+      resourcesCol.find({ status: "published" }).toArray(),
+      weeklySubmissionsCol.find({ userId: sub.userId, weekNumber: sub.weekNumber }).toArray()
+    ]);
+
+    const dupCheck = detectDuplicateSubmission({
+      fileHash: sub.fileHash,
+      canonicalTopic: finalTopic,
+      subtopic: finalSubtopic,
+      contentSummary: sub.extractedSummary || sub.title,
+      keyConcepts: sub.keyConcepts || [],
+      existingLibraryEntries,
+      sameWeekUserSubmissions: sameWeekUserSubmissions.filter(s => s._id !== submissionId)
+    });
+
+    if (dupCheck.isDuplicate) {
+      await weeklySubmissionsCol.updateOne(
+        { _id: submissionId },
+        {
+          $set: {
+            status: "duplicate",
+            validationStatus: "duplicate",
+            validationReason: dupCheck.message,
+            duplicateCheckResult: dupCheck.reason,
+            duplicateOfResourceId: dupCheck.matchingResourceId || null,
+            duplicateOfTitle: dupCheck.matchingTitle || null,
+            reviewedBy: adminUser.id,
+            reviewedAt: now(),
+            updatedAt: now()
+          }
+        }
+      );
+      return { submission: await weeklySubmissionsCol.findOne({ _id: submissionId }) };
+    }
+
+    const updatedSub = { ...sub, finalTopic, subtopic: finalSubtopic };
+    const { resource, placement } = await insertAcceptedSubmissionIntoBook(updatedSub, existingLibraryEntries);
+
+    if (pdfFilesCol && sub.pdfId) {
+      await pdfFilesCol.updateOne({ _id: sub.pdfId }, { $set: { status: "published" } });
+    }
+
+    await weeklySubmissionsCol.updateOne(
+      { _id: submissionId },
+      {
+        $set: {
+          status: "added_to_library",
+          validationStatus: "accepted",
+          validationReason: "Approved by reviewer and added to Community Library.",
+          finalTopic,
+          subtopic: finalSubtopic,
+          libraryEntryId: resource._id,
+          bookSlug: resource.bookSlug,
+          sectionKey: placement.sectionKey,
+          sectionTitle: placement.sectionTitle,
+          sectionOrder: placement.sectionOrder,
+          reviewedBy: adminUser.id,
+          reviewedAt: now(),
+          updatedAt: now()
+        }
+      }
+    );
+
+    await syncDashboardWeeklyConceptSlots(sub.userId, sub.groupId, sub.weekNumber);
+    return {
+      submission: await weeklySubmissionsCol.findOne({ _id: submissionId }),
+      resource
+    };
+  }
+
+  async function listBooks(user, options = {}) {
+    if (!resourcesCol) return { books: [], totalNotes: 0, totalContributors: 0 };
+    const query = await buildAccessibleQuery(user);
+    if (options.topic && options.topic !== "ALL") {
+      query.topic = normalizeTopicAlias(options.topic) || options.topic;
+    }
+    if (options.contentType && options.contentType !== "ALL" && LIBRARY_CONTENT_TYPES.includes(options.contentType)) {
+      query.contentType = options.contentType;
+    }
+
+    const items = await resourcesCol.find(query).toArray();
+    const search = typeof options.search === "string" ? options.search.trim().toLowerCase() : "";
+
+    const filteredItems = search
+      ? items.filter(item =>
+          (item.title || "").toLowerCase().includes(search) ||
+          (item.topic || "").toLowerCase().includes(search) ||
+          (item.subtopic || "").toLowerCase().includes(search) ||
+          (item.description || "").toLowerCase().includes(search) ||
+          (item.author?.name || "").toLowerCase().includes(search) ||
+          (Array.isArray(item.tags) && item.tags.some(t => t.toLowerCase().includes(search)))
+        )
+      : items;
+
+    const bookMap = new Map();
+    const allContributors = new Set();
+
+    for (const item of filteredItems) {
+      const topic = normalizeTopicAlias(item.topic || "General") || "General";
+      const slug = topicToSlug(topic);
+      if (item.author?.id) allContributors.add(item.author.id);
+
+      if (!bookMap.has(topic)) {
+        bookMap.set(topic, {
+          topic,
+          slug,
+          description: getBookDescription(topic),
+          noteCount: 0,
+          contributors: new Set(),
+          sections: new Set(),
+          lastUpdated: item.updatedAt || item.createdAt || null
+        });
+      }
+      const book = bookMap.get(topic);
+      book.noteCount++;
+      if (item.author?.id) book.contributors.add(item.author.id);
+      if (item.sectionTitle) book.sections.add(item.sectionTitle);
+      const itemDate = item.updatedAt || item.createdAt;
+      if (itemDate && (!book.lastUpdated || new Date(itemDate) > new Date(book.lastUpdated))) {
+        book.lastUpdated = itemDate;
+      }
+    }
+
+    let books = [...bookMap.values()].map(b => ({
+      topic: b.topic,
+      slug: b.slug,
+      description: b.description,
+      noteCount: b.noteCount,
+      contributorCount: b.contributors.size,
+      sectionCount: b.sections.size,
+      lastUpdated: b.lastUpdated
+    }));
+
+    if (options.sort === "notes") {
+      books.sort((a, b) => b.noteCount - a.noteCount || a.topic.localeCompare(b.topic));
+    } else if (options.sort === "alpha") {
+      books.sort((a, b) => a.topic.localeCompare(b.topic));
+    } else {
+      books.sort((a, b) => new Date(b.lastUpdated || 0) - new Date(a.lastUpdated || 0));
+    }
+
+    return {
+      books,
+      totalNotes: filteredItems.length,
+      totalContributors: allContributors.size,
+      availableTopics: [...new Set([...CANONICAL_TOPICS, ...books.map(b => b.topic)])]
+    };
+  }
+
+  async function getBookDetail(user, topicSlugOrName) {
+    if (!topicSlugOrName) throw libraryError("TOPIC_REQUIRED", "Book topic is required.", 400);
+    if (!resourcesCol) throw libraryError("DATABASE_UNAVAILABLE", "Database offline.", 503);
+
+    const query = await buildAccessibleQuery(user);
+    const allAccessible = await resourcesCol.find(query).toArray();
+
+    const targetSlug = topicToSlug(topicSlugOrName);
+    const matching = allAccessible.filter(item => {
+      const canon = normalizeTopicAlias(item.topic || "");
+      return topicToSlug(canon) === targetSlug || topicToSlug(item.topic || "") === targetSlug;
+    });
+
+    if (matching.length === 0) {
+      throw libraryError("BOOK_NOT_FOUND", "No verified contributions found for this topic book yet.", 404);
+    }
+
+    const canonicalTopic = normalizeTopicAlias(matching[0].topic) || matching[0].topic;
+    const blueprint = getSectionsForTopic(canonicalTopic);
+    const sectionMap = new Map();
+
+    // Sort entries logically by sectionOrder, itemOrder, createdAt
+    matching.sort((a, b) =>
+      (a.sectionOrder || 99) - (b.sectionOrder || 99) ||
+      (a.itemOrder || 999) - (b.itemOrder || 999) ||
+      new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
+    );
+
+    const userId = user?.id || user?.userId;
+    let userBookmarksSet = new Set();
+    if (userId && bookmarksCol) {
+      const bms = await bookmarksCol.find({ userId }).toArray();
+      userBookmarksSet = new Set(bms.map(b => b.resourceId));
+    }
+
+    const contributors = new Set();
+    for (const item of matching) {
+      if (item.author?.id) contributors.add(item.author.id);
+      const secKey = item.sectionKey || "general";
+      const bpSec = blueprint.find(s => s.key === secKey);
+      const secTitle = item.sectionTitle || bpSec?.title || "Community Contributions";
+      const secOrder = item.sectionOrder || (bpSec ? blueprint.indexOf(bpSec) + 1 : 99);
+
+      if (!sectionMap.has(secKey)) {
+        sectionMap.set(secKey, {
+          key: secKey,
+          title: secTitle,
+          order: secOrder,
+          entries: []
+        });
+      }
+      sectionMap.get(secKey).entries.push({
+        ...item,
+        isBookmarked: userBookmarksSet.has(item._id),
+        isOwner: Boolean(userId && item.author?.id === userId)
+      });
+    }
+
+    const sections = [...sectionMap.values()].sort((a, b) => a.order - b.order);
+
+    return {
+      topic: canonicalTopic,
+      slug: topicToSlug(canonicalTopic),
+      description: getBookDescription(canonicalTopic),
+      noteCount: matching.length,
+      contributorCount: contributors.size,
+      sections
+    };
+  }
+
+  async function getPdfFile(user, pdfId) {
+    if (!pdfId) throw libraryError("PDF_ID_REQUIRED", "PDF ID is required.", 400);
+    if (!pdfFilesCol) throw libraryError("DATABASE_UNAVAILABLE", "PDF storage is offline.", 503);
+
+    const pdfDoc = await pdfFilesCol.findOne({ _id: pdfId });
+    if (!pdfDoc) throw libraryError("PDF_NOT_FOUND", "PDF file was not found.", 404);
+
+    const userId = user?.id || user?.userId;
+    const isAdmin = user?.role === "admin";
+    const isOwner = Boolean(userId && pdfDoc.ownerId === userId);
+
+    if (!isAdmin && !isOwner) {
+      // Must have a published, non-hidden, accessible libraryResource referencing this pdfId
+      const resource = resourcesCol ? await resourcesCol.findOne({ pdfId }) : null;
+      if (!resource) {
+        throw libraryError("FORBIDDEN", "This submission is not publicly available.", 403);
+      }
+      const isGroupMember = resource.visibility === "group" && resource.groupId
+        ? await checkGroupMembership(userId, resource.groupId)
+        : false;
+      if (!canAccessResource(resource, user, isGroupMember)) {
+        throw libraryError("FORBIDDEN", "You do not have permission to access this PDF.", 403);
+      }
+    }
+
+    const rawData = pdfDoc.data;
+    const buffer = Buffer.isBuffer(rawData)
+      ? rawData
+      : (rawData && rawData.buffer
+          ? Buffer.from(rawData.buffer)
+          : (rawData && rawData.type === "Buffer" && Array.isArray(rawData.data)
+              ? Buffer.from(rawData.data)
+              : Buffer.from(pdfDoc.dataBase64 || "", "base64")));
+
+    return {
+      fileName: pdfDoc.fileName || "concept-notes.pdf",
+      buffer,
+      pageCount: pdfDoc.pageCount || 1
+    };
+  }
+
   return {
     LIBRARY_CONTENT_TYPES,
     LIBRARY_TOPICS,
     LIBRARY_DIFFICULTIES,
     LIBRARY_VISIBILITIES,
+    CANONICAL_TOPICS,
     createResource,
     getResource,
     updateResource,
@@ -1035,7 +1677,15 @@ Return JSON:
     summarizeResource,
     explainConcept,
     generateRevisionPoints,
-    improveDraftClarity
+    improveDraftClarity,
+    submitWeeklyConceptPdf,
+    getWeeklyConceptProgress,
+    listMyWeeklySubmissions,
+    listPendingWeeklySubmissions,
+    reviewWeeklySubmission,
+    listBooks,
+    getBookDetail,
+    getPdfFile
   };
 }
 

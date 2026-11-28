@@ -32,6 +32,106 @@ function createCommunityLibraryRouter({
     return res.status(403).json({ error: "Administrator permission required." });
   };
 
+  // 0. Topic-Wise Books & Original PDF Access
+  router.get("/books", async (req, res) => {
+    try {
+      const user = resolveUser(req);
+      const result = await serviceFor().listBooks(user, req.query);
+      res.json({ success: true, ...result });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get("/books/:topicSlug", async (req, res) => {
+    try {
+      const user = resolveUser(req);
+      const book = await serviceFor().getBookDetail(user, req.params.topicSlug);
+      res.json({ success: true, book });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get("/pdfs/:pdfId", async (req, res) => {
+    try {
+      const user = resolveUser(req);
+      const file = await serviceFor().getPdfFile(user, req.params.pdfId);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `inline; filename="${file.fileName.replace(/"/g, "")}"`);
+      res.setHeader("Cache-Control", "private, max-age=300");
+      res.send(file.buffer);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  // 0b. Weekly Concept <-> Library Submission & Verification
+  router.get("/weekly-concepts", memberOnly, async (req, res) => {
+    try {
+      const user = resolveUser(req);
+      const weekNumber = Number(req.query.week) || 1;
+      const progress = await serviceFor().getWeeklyConceptProgress(user, weekNumber, req.query.groupId || null);
+      res.json({ success: true, ...progress });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get("/weekly-concepts/my", memberOnly, async (req, res) => {
+    try {
+      const user = resolveUser(req);
+      const submissions = await serviceFor().listMyWeeklySubmissions(user, req.query);
+      res.json({ success: true, submissions });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/weekly-concepts/submit", memberOnly, aiRateLimit, async (req, res) => {
+    try {
+      const user = resolveUser(req);
+      const payload = Buffer.isBuffer(req.body)
+        ? {
+            pdfBuffer: req.body,
+            weekNumber: req.query.weekNumber,
+            topic: req.query.topic,
+            subtopic: req.query.subtopic,
+            title: req.query.title,
+            fileName: req.query.fileName,
+            groupId: req.query.groupId,
+            visibility: req.query.visibility
+          }
+        : req.body;
+      const result = await serviceFor().submitWeeklyConceptPdf(user, payload);
+      audit(req, "weekly-concept-pdf-submitted", result.submission?._id || "unknown");
+      res.status(201).json({ success: true, ...result });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get("/weekly-concepts/pending", requireAdmin, async (req, res) => {
+    try {
+      const user = resolveUser(req);
+      const submissions = await serviceFor().listPendingWeeklySubmissions(user);
+      res.json({ success: true, submissions });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/weekly-concepts/:id/review", requireAdmin, async (req, res) => {
+    try {
+      const user = resolveUser(req);
+      const result = await serviceFor().reviewWeeklySubmission(user, req.params.id, req.body);
+      audit(req, "weekly-concept-pdf-reviewed", req.params.id);
+      res.json({ success: true, ...result });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
   // 1. List / Search Resources (Public / Member)
   router.get("/resources", async (req, res) => {
     try {

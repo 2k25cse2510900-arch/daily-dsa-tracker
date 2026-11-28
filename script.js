@@ -23,7 +23,7 @@ const PAGE_INFO = {
   report: { title: "Weekly Report", id: "reportPage" },
   aimentor: { title: "AI Code Mentor", id: "aiMentorPage" },
   visualizer: { title: "Virtual Playground", id: "visualizerPage" },
-  library: { title: "Community DSA Library", id: "libraryPage" },
+  library: { title: "DSA Community Library", id: "libraryPage" },
   coach: { title: "Learning Coach", id: "learningCoachPage" }
 };
 
@@ -1347,6 +1347,9 @@ function renderConceptTable() {
   const allConcepts = state.members.flatMap(member => getConcepts(member.id));
   $("conceptCount").textContent =
     `${countDone(allConcepts)} proofs completed · ${countAbsent(allConcepts)} not submitted · ${allConcepts.filter(value => value === "blank").length} unmarked`;
+  if (typeof initWeeklyConceptUI === "function") {
+    initWeeklyConceptUI(currentWeek, "admin");
+  }
 }
 
 /* -------------------- OVERVIEW STATS -------------------- */
@@ -3368,6 +3371,9 @@ function renderMemberProgress() {
   }).join("");
   $("memberPreviousWeek").disabled = memberWeek <= 1;
   $("memberNextWeek").disabled = memberWeek >= MAX_WEEKS;
+  if (typeof initWeeklyConceptUI === "function") {
+    initWeeklyConceptUI(memberProgress.week, "member");
+  }
 }
 
 function setMemberDashboardLoading() {
@@ -18276,24 +18282,13 @@ function initLibraryPage() {
     });
   }
 
-  const topicFilter = $("libTopicFilter");
-  if (topicFilter) {
-    topicFilter.addEventListener("click", (e) => {
-      const pill = e.target?.closest?.(".lib-topic-pill");
-      if (!pill) return;
-      topicFilter.querySelectorAll(".lib-topic-pill").forEach(b => b.classList.toggle("active", b === pill));
-      const chosen = pill.dataset.topic || "ALL";
+  const topicSelect = $("libFilterTopic");
+  if (topicSelect) {
+    topicSelect.addEventListener("change", (e) => {
+      const chosen = e.target.value || "ALL";
       libraryState.topic = chosen === "ALL" ? "" : chosen;
       libraryState.page = 1;
-      fetchBrowseResources();
-    });
-  }
-
-  const diffFilter = $("libFilterDifficulty");
-  if (diffFilter) {
-    diffFilter.addEventListener("change", (e) => {
-      libraryState.difficulty = e.target.value;
-      libraryState.page = 1;
+      closeBookReaderView();
       fetchBrowseResources();
     });
   }
@@ -18301,8 +18296,9 @@ function initLibraryPage() {
   const typeFilter = $("libFilterType");
   if (typeFilter) {
     typeFilter.addEventListener("change", (e) => {
-      libraryState.contentType = e.target.value;
+      libraryState.contentType = e.target.value === "ALL" ? "" : e.target.value;
       libraryState.page = 1;
+      closeBookReaderView();
       fetchBrowseResources();
     });
   }
@@ -18312,6 +18308,7 @@ function initLibraryPage() {
     sortSelect.addEventListener("change", (e) => {
       libraryState.sortBy = e.target.value;
       libraryState.page = 1;
+      closeBookReaderView();
       fetchBrowseResources();
     });
   }
@@ -18320,48 +18317,32 @@ function initLibraryPage() {
   if (resetBtn) {
     resetBtn.addEventListener("click", () => {
       if (searchInput) searchInput.value = "";
-      if (topicFilter) {
-        topicFilter.querySelectorAll(".lib-topic-pill").forEach(b => b.classList.toggle("active", b.dataset.topic === "ALL"));
-      }
-      if (diffFilter) diffFilter.value = "ALL";
+      if (topicSelect) topicSelect.value = "ALL";
       if (typeFilter) typeFilter.value = "ALL";
-      if (sortSelect) sortSelect.value = "newest";
+      if (sortSelect) sortSelect.value = "updated";
       libraryState.searchQuery = "";
       libraryState.topic = "";
       libraryState.difficulty = "";
       libraryState.contentType = "";
-      libraryState.sortBy = "newest";
+      libraryState.sortBy = "updated";
       libraryState.page = 1;
+      closeBookReaderView();
       fetchBrowseResources();
     });
   }
 
-  // 3. Pagination
-  const prevBtn = $("libPrevPageBtn");
-  if (prevBtn) {
-    prevBtn.addEventListener("click", () => {
-      if (libraryState.page > 1) {
-        libraryState.page--;
-        fetchBrowseResources();
-      }
+  const backToBooksBtn = $("libBackToBooksBtn");
+  if (backToBooksBtn) {
+    backToBooksBtn.addEventListener("click", () => {
+      closeBookReaderView();
     });
   }
 
-  const nextBtn = $("libNextPageBtn");
-  if (nextBtn) {
-    nextBtn.addEventListener("click", () => {
-      if (libraryState.page < libraryState.totalPages) {
-        libraryState.page++;
-        fetchBrowseResources();
-      }
-    });
-  }
-
-  // 4. Create Resource Button
-  const createBtn = $("libCreateResourceBtn");
-  if (createBtn) {
-    createBtn.addEventListener("click", () => {
-      openResourceEditorModal();
+  // 4. Redirect Contribution Action to Weekly Concept
+  const goWeeklyBtn = $("libGoWeeklyConceptBtn");
+  if (goWeeklyBtn) {
+    goWeeklyBtn.addEventListener("click", () => {
+      goToWeeklyConceptSubmission();
     });
   }
 
@@ -18639,35 +18620,190 @@ function loadActiveLibraryPanel() {
   }
 }
 
+function goToWeeklyConceptSubmission() {
+  if (typeof viewerRole !== "undefined" && viewerRole === "member") {
+    const memberProgressBtn = $("memberProgressNav");
+    if (memberProgressBtn) memberProgressBtn.click();
+    const wrap = $("memberConceptSubmitWrap");
+    if (wrap) wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  if (typeof showPage === "function") {
+    showPage("concepts");
+  }
+}
+
+function closeBookReaderView() {
+  const shelf = $("libBookshelfView");
+  const reader = $("libBookReaderView");
+  if (shelf) shelf.hidden = false;
+  if (reader) reader.hidden = true;
+}
+
 async function fetchBrowseResources() {
   const grid = $("libResourceGrid");
   const countEl = $("libResultsCount");
+  const metaWrap = $("libResultsMeta");
   if (!grid) return;
 
-  grid.innerHTML = '<div class="lib-empty-state"><i class="fa fa-spinner fa-spin lib-empty-icon"></i><div class="lib-empty-title">Loading Community Resources...</div></div>';
+  closeBookReaderView();
+  grid.innerHTML = '<div class="lib-empty-state"><div class="lib-empty-title">Loading DSA Books...</div></div>';
 
   try {
     const params = new URLSearchParams();
     if (libraryState.searchQuery) params.set("search", libraryState.searchQuery);
     if (libraryState.topic) params.set("topic", libraryState.topic);
-    if (libraryState.difficulty) params.set("difficulty", libraryState.difficulty);
     if (libraryState.contentType) params.set("contentType", libraryState.contentType);
-    if (libraryState.sortBy) params.set("sortBy", libraryState.sortBy);
-    params.set("page", String(libraryState.page));
-    params.set("limit", String(libraryState.limit));
+    if (libraryState.sortBy) params.set("sort", libraryState.sortBy);
 
-    const res = await apiRequest('/api/library/resources?' + params.toString());
-    const resources = res.resources || [];
-    libraryState.resources = resources;
-    libraryState.total = res.total || resources.length;
-    libraryState.totalPages = res.totalPages || Math.max(1, Math.ceil(libraryState.total / libraryState.limit));
+    const res = await apiRequest('/api/library/books?' + params.toString());
+    const books = res.books || [];
+    const totalNotes = res.totalNotes || 0;
+    const totalContributors = res.totalContributors || 0;
 
-    if (countEl) countEl.textContent = `Showing ${resources.length} of ${libraryState.total} notes`;
+    if (metaWrap) metaWrap.hidden = books.length === 0;
+    if (countEl && books.length > 0) {
+      countEl.textContent = `${books.length} Topic Book${books.length === 1 ? "" : "s"} · ${totalNotes} Verified Note${totalNotes === 1 ? "" : "s"} · ${totalContributors} Contributor${totalContributors === 1 ? "" : "s"}`;
+    }
 
-    renderResourceCards(grid, resources);
-    updatePaginationUI();
+    renderBookCards(grid, books);
   } catch (err) {
-    grid.innerHTML = '<div class="lib-empty-state"><i class="fa fa-exclamation-triangle lib-empty-icon" style="color:#ef4444;"></i><div class="lib-empty-title">Could not load resources</div><div class="lib-empty-desc">' + (err.message || "") + '</div></div>';
+    if (metaWrap) metaWrap.hidden = true;
+    grid.innerHTML = '<div class="lib-empty-state"><div class="lib-empty-title">Could not load library books</div><div class="lib-empty-desc">' + escapeHTML(err.message || "") + '</div></div>';
+  }
+}
+
+function renderBookCards(container, books) {
+  if (!books || books.length === 0) {
+    container.innerHTML = `
+      <div class="lib-empty-state lib-empty-bookshelf" style="grid-column: 1 / -1;">
+        <div class="lib-empty-icon-badge" aria-hidden="true">&#128218;</div>
+        <div class="lib-empty-title">Your community books are waiting for their first verified contribution.</div>
+        <div class="lib-empty-desc">
+          ${libraryState.searchQuery || libraryState.topic
+            ? "No topic books match your current search or filter. Try resetting filters to explore the library."
+            : "Handwritten concept PDFs submitted and verified through Weekly Concept automatically build these topic-wise DSA books."}
+        </div>
+        <button class="btn btn-primary" type="button" onclick="goToWeeklyConceptSubmission()">
+          Submit Handwritten Concept
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  const escapeFn = typeof escapeHTML === "function" ? escapeHTML : (v => String(v || ""));
+  const palettes = [
+    "linear-gradient(135deg, #2563eb, #1d4ed8)",
+    "linear-gradient(135deg, #0d9488, #0f766e)",
+    "linear-gradient(135deg, #7c3aed, #5b21b6)",
+    "linear-gradient(135deg, #d97706, #b45309)",
+    "linear-gradient(135deg, #db2777, #9d174d)",
+    "linear-gradient(135deg, #059669, #047857)"
+  ];
+
+  container.innerHTML = books.map((book, idx) => {
+    const slug = escapeFn(book.slug || "");
+    const topic = escapeFn(book.topic || "DSA Topic");
+    const desc = escapeFn(book.description || "Verified community handwritten notes and patterns.");
+    const updatedStr = book.lastUpdated ? new Date(book.lastUpdated).toLocaleDateString() : "Recently";
+    const spineBg = palettes[idx % palettes.length];
+
+    return `
+      <article class="lib-book-card" data-book-slug="${slug}" onclick="openBookReader('${slug}')">
+        <div class="lib-book-spine" style="background:${spineBg}">
+          <span class="lib-book-spine-tag">DSA BOOK</span>
+          <h3 class="lib-book-spine-title">${topic}</h3>
+        </div>
+        <div class="lib-book-body">
+          <p class="lib-book-desc">${desc}</p>
+          <div class="lib-book-stats">
+            <span><strong>${book.noteCount || 0}</strong> verified note${book.noteCount === 1 ? "" : "s"}</span>
+            <span><strong>${book.contributorCount || 0}</strong> contributor${book.contributorCount === 1 ? "" : "s"}</span>
+          </div>
+          <div class="lib-book-footer">
+            <span class="lib-book-updated">Updated ${escapeFn(updatedStr)}</span>
+            <span class="lib-book-open-cta">Open Book &rarr;</span>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+async function openBookReader(topicSlug) {
+  const shelf = $("libBookshelfView");
+  const reader = $("libBookReaderView");
+  const titleEl = $("libBookReaderTitle");
+  const descEl = $("libBookReaderDesc");
+  const metaEl = $("libBookReaderMeta");
+  const navEl = $("libBookSectionsNav");
+  const listEl = $("libBookSectionsList");
+  if (!reader || !listEl) return;
+
+  if (shelf) shelf.hidden = true;
+  reader.hidden = false;
+  listEl.innerHTML = '<div class="lib-empty-state"><div class="lib-empty-title">Opening book...</div></div>';
+
+  try {
+    const res = await apiRequest('/api/library/books/' + encodeURIComponent(topicSlug));
+    const book = res.book;
+    if (!book) throw new Error("Book not found.");
+
+    const escapeFn = typeof escapeHTML === "function" ? escapeHTML : (v => String(v || ""));
+    if (titleEl) titleEl.textContent = book.topic;
+    if (descEl) descEl.textContent = book.description || "";
+    if (metaEl) {
+      metaEl.textContent = `${book.noteCount} verified note${book.noteCount === 1 ? "" : "s"} · ${book.contributorCount} contributor${book.contributorCount === 1 ? "" : "s"}`;
+    }
+
+    const sections = book.sections || [];
+    if (navEl) {
+      navEl.innerHTML = sections.map((sec, i) => `
+        <a class="lib-section-jump" href="#book-sec-${escapeFn(sec.key)}">${i + 1}. ${escapeFn(sec.title)} (${(sec.entries || []).length})</a>
+      `).join("");
+    }
+
+    listEl.innerHTML = sections.map((sec, i) => `
+      <section class="lib-book-section" id="book-sec-${escapeFn(sec.key)}">
+        <div class="lib-book-section-head">
+          <h4>${i + 1}. ${escapeFn(sec.title)}</h4>
+          <span>${(sec.entries || []).length} resource${(sec.entries || []).length === 1 ? "" : "s"}</span>
+        </div>
+        <div class="lib-book-entries">
+          ${(sec.entries || []).map(entry => {
+            const eId = escapeFn(entry._id || entry.id);
+            const eTitle = escapeFn(entry.title || "Handwritten Concept Notes");
+            const eAuthor = escapeFn(entry.author?.name || "DSA Contributor");
+            const eDate = entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : "";
+            const eDesc = escapeFn(entry.description || entry.content || "");
+            const pdfBtn = entry.pdfId
+              ? `<a class="btn btn-sm btn-primary" href="/api/library/pdfs/${escapeFn(entry.pdfId)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Open PDF</a>`
+              : "";
+            return `
+              <div class="lib-book-entry-card" onclick="openResourceDetailModal('${eId}')">
+                <div class="lib-book-entry-main">
+                  <h5>${eTitle}</h5>
+                  <p>${eDesc}</p>
+                  <div class="lib-book-entry-meta">
+                    <span>By <strong>${eAuthor}</strong></span>
+                    ${entry.weekNumber ? `<span>Week ${entry.weekNumber}</span>` : ""}
+                    ${entry.pageCount ? `<span>${entry.pageCount} page${entry.pageCount === 1 ? "" : "s"}</span>` : ""}
+                    ${eDate ? `<span>${escapeFn(eDate)}</span>` : ""}
+                  </div>
+                </div>
+                <div class="lib-book-entry-actions">
+                  ${pdfBtn}
+                  <button class="btn btn-sm btn-light" type="button" onclick="event.stopPropagation(); openResourceDetailModal('${eId}')">Details</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </section>
+    `).join("");
+  } catch (err) {
+    listEl.innerHTML = `<div class="lib-empty-state"><div class="lib-empty-title">Could not open book</div><div class="lib-empty-desc">${escapeHTML(err.message || "")}</div></div>`;
   }
 }
 
@@ -18675,14 +18811,8 @@ function renderResourceCards(container, resources) {
   if (!resources || resources.length === 0) {
     container.innerHTML = `
       <div class="lib-empty-state" style="grid-column: 1 / -1;">
-        <i class="fa fa-book-open lib-empty-icon"></i>
-        <div class="lib-empty-title">No educational notes found</div>
-        <div class="lib-empty-desc">
-          ${libraryState.searchQuery ? "No resources match your search criteria. Try modifying your keywords." : "Be the first to contribute a concept note, code snippet, or algorithm summary to the library!"}
-        </div>
-        <button class="btn btn-primary" onclick="openResourceEditorModal()">
-          <i class="fa fa-plus"></i> Create Note
-        </button>
+        <div class="lib-empty-title">No saved notes yet</div>
+        <div class="lib-empty-desc">Bookmark notes from any topic book to build your personal quick-revision shelf.</div>
       </div>
     `;
     return;
@@ -19242,19 +19372,304 @@ async function loadSavedPanel() {
   }
 }
 
-// Contributions Panel
+// Contributions Panel — shows user's Weekly Concept PDF submissions & status
 async function loadContributionsPanel() {
   const grid = $("libContributionsGrid");
   if (!grid) return;
-  grid.innerHTML = '<div class="lib-empty-state"><i class="fa fa-spinner fa-spin lib-empty-icon"></i><div class="lib-empty-title">Loading Your Contributions...</div></div>';
+  grid.innerHTML = '<div class="lib-empty-state"><div class="lib-empty-title">Loading Your Contributions...</div></div>';
 
   try {
-    const currentUid = typeof viewerProfile !== "undefined" && viewerProfile?.id ? viewerProfile.id : (typeof currentUser !== "undefined" && currentUser?.uid ? currentUser.uid : null);
-    const res = await apiRequest('/api/library/resources?authorId=' + (currentUid || ''));
-    const resources = res.resources || [];
-    renderResourceCards(grid, resources);
+    const res = await apiRequest('/api/library/weekly-concepts/my');
+    const subs = res.submissions || [];
+    if (subs.length === 0) {
+      grid.innerHTML = `
+        <div class="lib-empty-state" style="grid-column: 1 / -1;">
+          <div class="lib-empty-title">No Weekly Concept submissions yet</div>
+          <div class="lib-empty-desc">Submit your handwritten DSA concept PDFs in Weekly Concept to contribute to the Community Library.</div>
+          <button class="btn btn-primary" type="button" onclick="goToWeeklyConceptSubmission()">Go to Weekly Concept</button>
+        </div>
+      `;
+      return;
+    }
+    grid.innerHTML = renderWeeklySubmissionCards(subs, { showBookLink: true });
   } catch (err) {
-    grid.innerHTML = '<div class="lib-empty-state"><i class="fa fa-exclamation-triangle lib-empty-icon" style="color:#ef4444;"></i><div class="lib-empty-title">Could not load contributions</div><div class="lib-empty-desc">' + (err.message || "") + '</div></div>';
+    grid.innerHTML = '<div class="lib-empty-state"><div class="lib-empty-title">Could not load contributions</div><div class="lib-empty-desc">' + escapeHTML(err.message || "") + '</div></div>';
+  }
+}
+
+const WEEKLY_STATUS_META = {
+  added_to_library: { label: "Added to Library", cls: "wc-status-accepted" },
+  accepted: { label: "Accepted", cls: "wc-status-accepted" },
+  pending_review: { label: "Pending Review", cls: "wc-status-pending" },
+  duplicate: { label: "Duplicate", cls: "wc-status-duplicate" },
+  rejected: { label: "Rejected", cls: "wc-status-rejected" },
+  failed: { label: "Failed", cls: "wc-status-rejected" }
+};
+
+function renderWeeklySubmissionCards(submissions, opts = {}) {
+  const escapeFn = typeof escapeHTML === "function" ? escapeHTML : (v => String(v || ""));
+  return submissions.map(sub => {
+    const st = WEEKLY_STATUS_META[sub.status] || { label: sub.status || "Processing", cls: "wc-status-pending" };
+    const title = escapeFn(sub.title || sub.fileName || "Handwritten Concept PDF");
+    const userTopic = escapeFn(sub.userSelectedTopic || "—");
+    const finalTopic = escapeFn(sub.finalTopic || "—");
+    const aiTopic = sub.aiDetectedTopic ? escapeFn(sub.aiDetectedTopic) : null;
+    const reason = escapeFn(sub.validationReason || "");
+    const placement = sub.sectionTitle ? `${escapeFn(sub.finalTopic)} &rsaquo; ${escapeFn(sub.sectionTitle)}` : "";
+    const dupInfo = sub.duplicateOfTitle ? `Matches existing: "${escapeFn(sub.duplicateOfTitle)}"` : "";
+    const pdfBtn = sub.pdfId
+      ? `<a class="btn btn-sm btn-light" href="/api/library/pdfs/${escapeFn(sub.pdfId)}" target="_blank" rel="noopener noreferrer">Open PDF</a>`
+      : "";
+    const bookBtn = opts.showBookLink && sub.bookSlug && (sub.status === "added_to_library" || sub.status === "accepted")
+      ? `<button class="btn btn-sm btn-primary" type="button" onclick="switchLibraryPanel('browse'); openBookReader('${escapeFn(sub.bookSlug)}')">View in Book</button>`
+      : "";
+    const reviewBtns = opts.adminReview && sub.status === "pending_review"
+      ? `<button class="btn btn-sm btn-primary" type="button" onclick="reviewPendingSubmission('${escapeFn(sub._id)}', 'approve')">Approve</button>
+         <button class="btn btn-sm btn-light" type="button" onclick="reviewPendingSubmission('${escapeFn(sub._id)}', 'reject')">Reject</button>`
+      : "";
+
+    return `
+      <div class="wc-sub-card">
+        <div class="wc-sub-card-head">
+          <div>
+            <strong>${title}</strong>
+            <div class="wc-sub-meta">Week ${sub.weekNumber || 1} &middot; ${escapeFn(sub.fileName || "")}${sub.pageCount ? ` &middot; ${sub.pageCount}p` : ""}</div>
+          </div>
+          <span class="wc-status-badge ${st.cls}">${escapeFn(st.label)}</span>
+        </div>
+        <div class="wc-sub-details">
+          <span>Selected: <strong>${userTopic}</strong></span>
+          ${aiTopic ? `<span>Detected: <strong>${aiTopic}</strong></span>` : ""}
+          <span>Canonical: <strong>${finalTopic}</strong></span>
+          ${placement ? `<span>Placement: <strong>${placement}</strong></span>` : ""}
+        </div>
+        ${reason ? `<p class="wc-sub-reason">${reason}</p>` : ""}
+        ${dupInfo ? `<p class="wc-sub-dup">${dupInfo}</p>` : ""}
+        <div class="wc-sub-actions">
+          ${pdfBtn}
+          ${bookBtn}
+          ${reviewBtns}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+let wcUiWired = false;
+const MAX_WEEKLY_PDF_BYTES = 10 * 1024 * 1024;
+
+function formatPdfSizeMb(bytes) {
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function initWeeklyConceptUI(weekNumber, mode = "admin") {
+  const wk = Number(weekNumber) || 1;
+  const isMember = mode === "member";
+  const formId = isMember ? "memberWcSubmitForm" : "wcSubmitForm";
+  const form = $(formId);
+  const fileEl = $(isMember ? "memberWcPdfFileInput" : "wcPdfFileInput");
+  const statusEl = $(isMember ? "memberWcUploadStatusText" : "wcUploadStatusText");
+
+  if (fileEl && !fileEl.dataset.wcSizeBound) {
+    fileEl.dataset.wcSizeBound = "1";
+    fileEl.addEventListener("change", () => {
+      const f = fileEl.files?.[0];
+      if (!statusEl) return;
+      if (!f) {
+        statusEl.textContent = "";
+        return;
+      }
+      if (f.size > MAX_WEEKLY_PDF_BYTES) {
+        statusEl.textContent = `Upload Failed: "${f.name}" is ${formatPdfSizeMb(f.size)}, which exceeds the 10.00 MB limit.`;
+      } else {
+        statusEl.textContent = `Selected: ${f.name} (${formatPdfSizeMb(f.size)} / 10.00 MB max)`;
+      }
+    });
+  }
+
+  if (form && !form.dataset.wcBound) {
+    form.dataset.wcBound = "1";
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await submitWeeklyConceptPdfFromForm(mode, isMember ? (memberWeek || wk) : (currentWeek || wk));
+    });
+  }
+
+  refreshWeeklyConceptProgress(wk, mode);
+  if (mode === "admin" && typeof isAdmin !== "undefined" && isAdmin) {
+    loadPendingReviewQueue();
+  }
+}
+
+async function refreshWeeklyConceptProgress(weekNumber, mode = "admin") {
+  const badge = $(mode === "member" ? "memberWcProgressBadge" : "wcProgressBadge");
+  const listEl = $(mode === "member" ? "memberWcSubmissionsList" : "wcMyWeekSubmissions");
+  try {
+    const res = await apiRequest(`/api/library/weekly-concepts?week=${encodeURIComponent(weekNumber)}`);
+    if (badge) {
+      badge.textContent = res.statusLabel || `${res.completedCount || 0}/2`;
+      badge.classList.toggle("is-complete", Boolean(res.isCompleted));
+      if (res.isCompleted) {
+        badge.innerHTML = `&#10003; ${escapeHTML(res.statusLabel || "2/2 — Weekly Concept Completed")}`;
+      }
+    }
+    if (listEl) {
+      const subs = res.submissions || [];
+      listEl.innerHTML = subs.length
+        ? renderWeeklySubmissionCards(subs, { showBookLink: false })
+        : `<p class="wc-empty-hint">No submissions for Week ${weekNumber} yet. Upload 2 unique handwritten DSA concept PDFs.</p>`;
+    }
+  } catch {
+    if (badge) badge.textContent = "0/2 — No qualifying submission yet";
+  }
+}
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || "");
+      const idx = res.indexOf(",");
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error("Could not read PDF file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function uploadRawPdfWithProgress(url, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url, true);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Content-Type", "application/pdf");
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && typeof onProgress === "function") {
+        onProgress(evt.loaded, evt.total);
+      }
+    };
+
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = JSON.parse(xhr.responseText || "{}");
+      } catch {
+        data = {};
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data);
+      } else {
+        const err = new Error(data.error || (xhr.status === 413 ? "Uploaded PDF exceeds the 10 MB maximum file size limit." : `HTTP ${xhr.status}`));
+        err.status = xhr.status;
+        reject(err);
+      }
+    };
+
+    xhr.onerror = () => reject(new Error("Network error while uploading PDF."));
+    xhr.send(file);
+  });
+}
+
+async function submitWeeklyConceptPdfFromForm(mode, weekNumber) {
+  const isMember = mode === "member";
+  const topicEl = $(isMember ? "memberWcTopicSelect" : "wcTopicSelect");
+  const subtopicEl = $(isMember ? "memberWcSubtopicInput" : "wcSubtopicInput");
+  const titleEl = $(isMember ? null : "wcTitleInput");
+  const fileEl = $(isMember ? "memberWcPdfFileInput" : "wcPdfFileInput");
+  const btn = $(isMember ? "memberWcSubmitPdfBtn" : "wcSubmitPdfBtn");
+  const statusEl = $(isMember ? "memberWcUploadStatusText" : "wcUploadStatusText");
+
+  const file = fileEl?.files?.[0];
+  if (!file) {
+    if (statusEl) statusEl.textContent = "Upload Failed: Please choose a PDF file.";
+    return;
+  }
+  if (file.size > MAX_WEEKLY_PDF_BYTES) {
+    if (statusEl) statusEl.textContent = `Upload Failed: "${file.name}" is ${formatPdfSizeMb(file.size)}, which exceeds the 10.00 MB limit.`;
+    return;
+  }
+
+  if (btn) btn.disabled = true;
+  if (statusEl) statusEl.textContent = `Uploading 0% (0.00 MB / ${formatPdfSizeMb(file.size)})...`;
+
+  try {
+    const params = new URLSearchParams({
+      weekNumber: String(weekNumber),
+      topic: topicEl?.value || "Arrays",
+      subtopic: subtopicEl?.value?.trim() || "",
+      title: titleEl?.value?.trim() || "",
+      fileName: file.name || "concept-notes.pdf"
+    });
+
+    const res = await uploadRawPdfWithProgress(
+      `/api/library/weekly-concepts/submit?${params.toString()}`,
+      file,
+      (loaded, total) => {
+        if (!statusEl) return;
+        const pct = Math.min(100, Math.round((loaded / total) * 100));
+        if (pct < 100) {
+          statusEl.textContent = `Uploading ${pct}% (${formatPdfSizeMb(loaded)} / ${formatPdfSizeMb(total)})...`;
+        } else {
+          statusEl.textContent = "Verifying PDF integrity, handwriting & DSA relevance...";
+        }
+      }
+    );
+
+    const sub = res.submission || {};
+    const outcomeLabels = {
+      added_to_library: "Accepted & Added to Library",
+      accepted: "Accepted",
+      pending_review: "Pending Review",
+      duplicate: "Duplicate",
+      rejected: sub.validationMethod === "pdf_integrity_check" ? "Verification Failed" : "Rejected"
+    };
+    const label = outcomeLabels[sub.status] || sub.status || "Processed";
+    if (statusEl) {
+      statusEl.textContent = `${label}: ${sub.validationReason || ""}`;
+    }
+    if (fileEl) fileEl.value = "";
+    if (subtopicEl) subtopicEl.value = "";
+    if (titleEl) titleEl.value = "";
+
+    await refreshWeeklyConceptProgress(weekNumber, mode);
+    if (mode === "admin" && typeof loadShared === "function") {
+      loadShared().catch(() => {});
+    }
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `Upload Failed: ${err.message || "Could not submit PDF"}`;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function loadPendingReviewQueue() {
+  const sec = $("wcPendingReviewSection");
+  const listEl = $("wcPendingReviewList");
+  if (!sec || !listEl) return;
+  sec.hidden = false;
+  try {
+    const res = await apiRequest("/api/library/weekly-concepts/pending");
+    const subs = res.submissions || [];
+    listEl.innerHTML = subs.length
+      ? renderWeeklySubmissionCards(subs, { adminReview: true })
+      : '<p class="wc-empty-hint">No submissions pending review.</p>';
+  } catch {
+    listEl.innerHTML = '<p class="wc-empty-hint">Could not load pending review queue.</p>';
+  }
+}
+
+async function reviewPendingSubmission(submissionId, decision) {
+  try {
+    await apiRequest(`/api/library/weekly-concepts/${encodeURIComponent(submissionId)}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision })
+    });
+    showToast(decision === "approve" ? "Approved and added to Community Library!" : "Submission rejected.", "success");
+    await loadPendingReviewQueue();
+    await refreshWeeklyConceptProgress(currentWeek, "admin");
+  } catch (err) {
+    showToast(err.message || "Could not review submission", "error");
   }
 }
 

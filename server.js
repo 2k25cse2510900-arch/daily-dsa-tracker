@@ -332,6 +332,8 @@ const codingRaceArenaService = () => createCodingRaceArenaService({
 app.disable("x-powered-by");
 app.set("trust proxy", production ? 1 : false);
 app.use(helmet({ crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }, contentSecurityPolicy: { directives: { "default-src": ["'self'"], "script-src": ["'self'", "https://www.gstatic.com", "https://apis.google.com"], "style-src": ["'self'", "'unsafe-inline'"], "img-src": ["'self'", "data:", "blob:"], "connect-src": ["'self'", "blob:", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://www.googleapis.com", "https://*.firebaseapp.com", "https://*.web.app"], "frame-src": ["'self'", "https://accounts.google.com", "https://*.firebaseapp.com", "https://*.web.app"], "object-src": ["'self'"], "frame-ancestors": ["'self'"] } } }));
+app.use("/api/library/weekly-concepts/submit", express.raw({ type: "application/pdf", limit: "10500kb" }));
+app.use("/api/library/weekly-concepts/submit", express.json({ limit: "15mb", strict: true }));
 app.use(express.json({ limit: "1mb", strict: true }));
 app.use("/api", (req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 // The public dashboard shell must not depend on either database readiness or
@@ -1941,7 +1943,11 @@ app.use("/characterverse-embed", express.static(characterVerseEmbedPublicDir, { 
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
-  res.status(error.status || 500).json({ error: error.status === 413 ? "Request too large." : "Request could not be completed." });
+  const isPdfSubmit = req.originalUrl && req.originalUrl.startsWith("/api/library/weekly-concepts/submit");
+  const msg = error.status === 413
+    ? (isPdfSubmit ? "Uploaded PDF exceeds the 10 MB maximum file size limit." : "Request too large.")
+    : "Request could not be completed.";
+  res.status(error.status || 500).json({ error: msg });
 });
 
 function startLocalServer() {

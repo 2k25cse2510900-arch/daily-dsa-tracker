@@ -391,6 +391,65 @@
             <span>Track written notes or proof for the two weekly concepts. Click a status box to cycle through Done → Not submitted → Not marked.</span>
           </div>
         </section>
+
+        <!-- WEEKLY CONCEPT HANDWRITTEN PDF SUBMISSION & REVIEW -->
+        <section class="panel wc-submission-panel" id="wcAdminSubmissionPanel">
+          <div class="panel-heading concepts-heading-row">
+            <div class="concepts-title-group">
+              <h3>Handwritten Concept PDF Submissions</h3>
+              <span class="wc-progress-pill" id="wcProgressBadge">0/2 — No qualifying submission yet</span>
+            </div>
+          </div>
+          <form id="wcSubmitForm" class="wc-submit-form">
+            <div class="wc-form-grid">
+              <div class="wc-field">
+                <label for="wcTopicSelect">DSA Topic</label>
+                <select id="wcTopicSelect" required>
+                  <option value="Arrays">Arrays</option>
+                  <option value="Strings">Strings</option>
+                  <option value="Two Pointers">Two Pointers</option>
+                  <option value="Sliding Window">Sliding Window</option>
+                  <option value="Binary Search">Binary Search</option>
+                  <option value="Linked Lists">Linked Lists</option>
+                  <option value="Stacks & Queues">Stacks &amp; Queues</option>
+                  <option value="Trees & BST">Trees &amp; BST</option>
+                  <option value="Graphs">Graphs</option>
+                  <option value="Dynamic Programming">Dynamic Programming</option>
+                  <option value="Greedy">Greedy</option>
+                  <option value="Backtracking">Backtracking</option>
+                  <option value="Recursion">Recursion</option>
+                  <option value="Sorting & Searching">Sorting &amp; Searching</option>
+                  <option value="Bit Manipulation">Bit Manipulation</option>
+                  <option value="Heaps">Heaps</option>
+                  <option value="Tries">Tries</option>
+                  <option value="Hashing">Hashing</option>
+                  <option value="Math & Geometry">Math &amp; Geometry</option>
+                </select>
+              </div>
+              <div class="wc-field">
+                <label for="wcSubtopicInput">Subtopic / Pattern (optional)</label>
+                <input id="wcSubtopicInput" type="text" maxlength="80" placeholder="e.g. Palindrome Patterns, Prefix Sum">
+              </div>
+              <div class="wc-field">
+                <label for="wcTitleInput">Note Title (optional)</label>
+                <input id="wcTitleInput" type="text" maxlength="120" placeholder="e.g. Two Pointers Opposite-Direction Dry Run">
+              </div>
+              <div class="wc-field">
+                <label for="wcPdfFileInput">Handwritten Concept PDF (max 10 MB)</label>
+                <input id="wcPdfFileInput" type="file" accept="application/pdf,.pdf" required>
+              </div>
+            </div>
+            <div class="wc-form-actions">
+              <button id="wcSubmitPdfBtn" class="btn btn-primary" type="submit">Submit Handwritten PDF</button>
+              <span id="wcUploadStatusText" class="wc-upload-status" role="status"></span>
+            </div>
+          </form>
+          <div id="wcMyWeekSubmissions" class="wc-submissions-list"></div>
+          <div id="wcPendingReviewSection" class="wc-pending-review-section admin-only" hidden>
+            <h4>Pending Review Queue (Admin Verification)</h4>
+            <div id="wcPendingReviewList" class="wc-submissions-list"></div>
+          </div>
+        </section>
       </section>
 
       <!-- MEMBERS -->
@@ -937,138 +996,92 @@
         </div>
       </section>
 
-            <!-- MODULE 9: COMMUNITY DSA LIBRARY -->
+      <!-- MODULE 9: DSA COMMUNITY LIBRARY -->
       <section id="libraryPage" class="page library-page">
-        <!-- Library Top Header Bar -->
         <div class="library-header-bar">
           <div class="lib-header-content">
-            <div class="lib-module-tag">MODULE 9 &middot; COLLABORATIVE KNOWLEDGE BASE</div>
-            <h2 class="lib-main-title">Community DSA Library</h2>
-            <p class="lib-main-subtitle">Create, organize, discover, and learn from peer DSA notes, problem approaches, algorithm summaries, and revision flashcards.</p>
+            <h2 class="lib-main-title">DSA Community Library</h2>
+            <p class="lib-main-subtitle">Learn from the community. Build knowledge together.</p>
           </div>
           <div class="lib-header-actions">
-            <button id="libCreateResourceBtn" class="btn btn-primary lib-create-btn" type="button">
-              <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
-              Create Note
+            <button id="libGoWeeklyConceptBtn" class="btn btn-primary lib-create-btn" type="button">
+              Submit via Weekly Concept
             </button>
           </div>
         </div>
 
-        <!-- Subnavigation Tabs -->
         <div class="lib-subnav-cluster" role="tablist" aria-label="Library Navigation">
-          <button class="lib-subnav-btn active" data-lib-tab="browse" type="button" role="tab" aria-selected="true">
-            <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z"/></svg>
-            Browse Library
-          </button>
-          <button class="lib-subnav-btn" data-lib-tab="saved" type="button" role="tab" aria-selected="false">
-            <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z"/></svg>
-            My Saved Notes
-          </button>
-          <button class="lib-subnav-btn" data-lib-tab="contributions" type="button" role="tab" aria-selected="false">
-            <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
-            My Contributions
-          </button>
-          <button class="lib-subnav-btn" data-lib-tab="collections" type="button" role="tab" aria-selected="false">
-            <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z"/></svg>
-            Collections
-          </button>
-          <button class="lib-subnav-btn" data-lib-tab="suggestions" type="button" role="tab" aria-selected="false">
-            <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/></svg>
-            Suggestions
-          </button>
-          <button class="lib-subnav-btn admin-only" data-lib-tab="moderation" type="button" role="tab" aria-selected="false" hidden>
-            <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
-            Moderation Queue
-          </button>
+          <button class="lib-subnav-btn active" data-lib-tab="browse" type="button" role="tab" aria-selected="true">Explore Books</button>
+          <button class="lib-subnav-btn" data-lib-tab="contributions" type="button" role="tab" aria-selected="false">My Contributions</button>
+          <button class="lib-subnav-btn" data-lib-tab="saved" type="button" role="tab" aria-selected="false">Saved</button>
+          <button class="lib-subnav-btn" data-lib-tab="collections" type="button" role="tab" aria-selected="false">Collections</button>
+          <button class="lib-subnav-btn admin-only" data-lib-tab="moderation" type="button" role="tab" aria-selected="false" hidden>Review Queue</button>
         </div>
 
-        <!-- TAB 1: BROWSE ALL -->
         <div id="libBrowsePanel" class="lib-panel-view active">
-          <!-- Search & Filter Card -->
           <div class="lib-toolbar-card">
             <div class="lib-search-box">
               <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
-              <input type="text" id="libSearchInput" placeholder="Search notes by title, topic, author, problem slug, or tags (e.g. binary search, dp, two sum)..." autocomplete="off">
+              <input type="text" id="libSearchInput" placeholder="Search books, topics, concepts, or contributors..." autocomplete="off">
               <button id="libSearchBtn" class="btn btn-sm btn-primary" type="button">Search</button>
             </div>
-
-            <!-- Topic Pills Filter -->
-            <div class="lib-topic-filter" id="libTopicFilter" role="group" aria-label="Topic Filter">
-              <button class="lib-topic-pill active" data-topic="ALL" type="button">All Topics</button>
-              <button class="lib-topic-pill" data-topic="Arrays" type="button">Arrays</button>
-              <button class="lib-topic-pill" data-topic="Strings" type="button">Strings</button>
-              <button class="lib-topic-pill" data-topic="Linked Lists" type="button">Linked Lists</button>
-              <button class="lib-topic-pill" data-topic="Stacks & Queues" type="button">Stacks &amp; Queues</button>
-              <button class="lib-topic-pill" data-topic="Trees & BST" type="button">Trees &amp; BST</button>
-              <button class="lib-topic-pill" data-topic="Graphs" type="button">Graphs</button>
-              <button class="lib-topic-pill" data-topic="Dynamic Programming" type="button">Dynamic Programming</button>
-              <button class="lib-topic-pill" data-topic="Two Pointers" type="button">Two Pointers</button>
-              <button class="lib-topic-pill" data-topic="Sliding Window" type="button">Sliding Window</button>
-              <button class="lib-topic-pill" data-topic="Binary Search" type="button">Binary Search</button>
-              <button class="lib-topic-pill" data-topic="Greedy" type="button">Greedy</button>
-              <button class="lib-topic-pill" data-topic="Bit Manipulation" type="button">Bit Manipulation</button>
-            </div>
-
-            <!-- Secondary Filters Row -->
             <div class="lib-secondary-filters">
               <div class="lib-filter-select-wrap">
-                <label for="libFilterDifficulty">Difficulty:</label>
-                <select id="libFilterDifficulty" class="lib-select-sm">
-                  <option value="ALL">All Difficulties</option>
-                  <option value="Beginner">Beginner</option>
-                  <option value="Easy">Easy</option>
-                  <option value="Medium">Medium</option>
-                  <option value="Hard">Hard</option>
-                  <option value="Advanced">Advanced</option>
+                <label for="libFilterTopic">Topic:</label>
+                <select id="libFilterTopic" class="lib-select-sm">
+                  <option value="ALL">All Topics</option>
+                  <option value="Arrays">Arrays</option>
+                  <option value="Strings">Strings</option>
+                  <option value="Two Pointers">Two Pointers</option>
+                  <option value="Sliding Window">Sliding Window</option>
+                  <option value="Binary Search">Binary Search</option>
+                  <option value="Linked Lists">Linked Lists</option>
+                  <option value="Stacks &amp; Queues">Stacks &amp; Queues</option>
+                  <option value="Trees &amp; BST">Trees &amp; BST</option>
+                  <option value="Graphs">Graphs</option>
+                  <option value="Dynamic Programming">Dynamic Programming</option>
+                  <option value="Greedy">Greedy</option>
+                  <option value="Backtracking">Backtracking</option>
+                  <option value="Recursion">Recursion</option>
+                  <option value="Bit Manipulation">Bit Manipulation</option>
                 </select>
               </div>
-
               <div class="lib-filter-select-wrap">
                 <label for="libFilterType">Content Type:</label>
                 <select id="libFilterType" class="lib-select-sm">
                   <option value="ALL">All Types</option>
-                  <option value="concept-note">Concept Note</option>
+                  <option value="concept-note">Handwritten Concept</option>
                   <option value="algorithm-summary">Algorithm Summary</option>
-                  <option value="problem-note">Problem Note</option>
-                  <option value="problem-approach">Problem Approach</option>
-                  <option value="complexity-analysis">Complexity Analysis</option>
-                  <option value="code-snippet">Code Snippet</option>
                   <option value="dry-run-example">Dry Run Example</option>
-                  <option value="interview-prep">Interview Prep</option>
                   <option value="revision-sheet">Revision Sheet</option>
-                  <option value="roadmap">Roadmap</option>
                 </select>
               </div>
-
               <div class="lib-filter-select-wrap">
                 <label for="libSortSelect">Sort by:</label>
                 <select id="libSortSelect" class="lib-select-sm">
-                  <option value="newest" selected>Most Recent</option>
-                  <option value="helpful">Most Helpful</option>
-                  <option value="bookmarks">Most Saved</option>
-                  <option value="updated">Recently Updated</option>
+                  <option value="updated" selected>Recently Updated</option>
+                  <option value="notes">Most Notes</option>
+                  <option value="alpha">Alphabetical</option>
                 </select>
               </div>
-
-              <button id="libResetFiltersBtn" class="btn btn-sm btn-light" type="button">Reset Filters</button>
+              <button id="libResetFiltersBtn" class="btn btn-sm btn-light" type="button">Reset</button>
             </div>
           </div>
-
-          <!-- Active Results Count & View Options -->
-          <div class="lib-results-meta">
-            <span id="libResultsCount">Showing notes...</span>
+          <div id="libBookshelfView">
+            <div class="lib-results-meta" id="libResultsMeta" hidden><span id="libResultsCount"></span></div>
+            <div id="libResourceGrid" class="lib-books-grid" aria-live="polite"></div>
           </div>
-
-          <!-- Resources Grid Container -->
-          <div id="libResourceGrid" class="lib-resource-grid" aria-live="polite">
-            <!-- Populated dynamically via script.js -->
-          </div>
-
-          <!-- Pagination Controller -->
-          <div class="lib-pagination-bar" id="libPaginationBar">
-            <button id="libPrevPageBtn" class="btn btn-sm btn-light" type="button" disabled>&larr; Previous</button>
-            <span id="libPageIndicator">Page 1 of 1</span>
-            <button id="libNextPageBtn" class="btn btn-sm btn-light" type="button" disabled>Next &rarr;</button>
+          <div id="libBookReaderView" class="lib-book-reader" hidden>
+            <div class="lib-book-reader-nav">
+              <button id="libBackToBooksBtn" class="btn btn-sm btn-light" type="button">&larr; Back to Books</button>
+              <div id="libBookReaderMeta" class="lib-book-reader-meta"></div>
+            </div>
+            <div class="lib-book-reader-header">
+              <h3 id="libBookReaderTitle"></h3>
+              <p id="libBookReaderDesc"></p>
+            </div>
+            <div id="libBookSectionsNav" class="lib-book-sections-nav"></div>
+            <div id="libBookSectionsList" class="lib-book-sections-list"></div>
           </div>
         </div>
 
@@ -1618,7 +1631,57 @@
       <div class="member-week-controls"><button class="btn btn-light" id="memberPreviousWeek" type="button">Previous week</button><strong id="memberWeekLabel">Week 1</strong><button class="btn btn-light" id="memberNextWeek" type="button">Next week</button></div>
       <div class="member-progress-grid">
         <section class="panel"><h2>Daily submissions</h2><p>Mark each scheduled day you completed.</p><div id="memberDailyProgress" class="member-progress-list"></div></section>
-        <section class="panel"><h2>Weekly concepts</h2><p>Mark each weekly concept proof you completed.</p><div id="memberConceptProgress" class="member-progress-list"></div></section>
+        <section class="panel">
+          <h2>Weekly concepts</h2>
+          <p>Submit 2 unique handwritten DSA concept PDFs each week to earn your completion tick and contribute to the DSA Community Library.</p>
+          <div id="memberConceptProgress" class="member-progress-list"></div>
+          <div id="memberConceptSubmitWrap" class="member-wc-submit-wrap">
+            <div class="wc-member-header">
+              <strong id="memberWcProgressBadge" class="wc-progress-pill">0/2 — No qualifying submission yet</strong>
+            </div>
+            <form id="memberWcSubmitForm" class="wc-submit-form">
+              <div class="wc-form-grid">
+                <div class="wc-field">
+                  <label for="memberWcTopicSelect">DSA Topic</label>
+                  <select id="memberWcTopicSelect" required>
+                    <option value="Arrays">Arrays</option>
+                    <option value="Strings">Strings</option>
+                    <option value="Two Pointers">Two Pointers</option>
+                    <option value="Sliding Window">Sliding Window</option>
+                    <option value="Binary Search">Binary Search</option>
+                    <option value="Linked Lists">Linked Lists</option>
+                    <option value="Stacks & Queues">Stacks &amp; Queues</option>
+                    <option value="Trees & BST">Trees &amp; BST</option>
+                    <option value="Graphs">Graphs</option>
+                    <option value="Dynamic Programming">Dynamic Programming</option>
+                    <option value="Greedy">Greedy</option>
+                    <option value="Backtracking">Backtracking</option>
+                    <option value="Recursion">Recursion</option>
+                    <option value="Sorting & Searching">Sorting &amp; Searching</option>
+                    <option value="Bit Manipulation">Bit Manipulation</option>
+                    <option value="Heaps">Heaps</option>
+                    <option value="Tries">Tries</option>
+                    <option value="Hashing">Hashing</option>
+                    <option value="Math & Geometry">Math &amp; Geometry</option>
+                  </select>
+                </div>
+                <div class="wc-field">
+                  <label for="memberWcSubtopicInput">Subtopic / Pattern (optional)</label>
+                  <input id="memberWcSubtopicInput" type="text" maxlength="80" placeholder="e.g. Palindrome Patterns">
+                </div>
+                <div class="wc-field">
+                  <label for="memberWcPdfFileInput">Handwritten Concept PDF (max 10 MB)</label>
+                  <input id="memberWcPdfFileInput" type="file" accept="application/pdf,.pdf" required>
+                </div>
+              </div>
+              <div class="wc-form-actions">
+                <button id="memberWcSubmitPdfBtn" class="btn btn-primary" type="submit">Submit Handwritten PDF</button>
+                <span id="memberWcUploadStatusText" class="wc-upload-status" role="status"></span>
+              </div>
+            </form>
+            <div id="memberWcSubmissionsList" class="wc-submissions-list"></div>
+          </div>
+        </section>
       </div>
     </div>
     <section id="memberPersonalDashboard" class="member-personal-dashboard" aria-labelledby="memberPersonalDashboardTitle">

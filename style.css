@@ -26074,3 +26074,393 @@ body.coach-pdf-open .mobile-header {
     max-width: 110px;
   }
 }
+
+/* ==========================================================================
+   DSA COMMUNITY LIBRARY BOOKSHELF & WEEKLY CONCEPT INTEGRATION
+   ========================================================================== */
+
+.lib-books-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.lib-book-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface, #ffffff);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+.lib-book-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.1);
+  border-color: rgba(37, 99, 235, 0.35);
+}
+
+.lib-book-spine {
+  padding: 20px 18px;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lib-book-spine-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.lib-book-spine-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.lib-book-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.lib-book-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted, #475569);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.lib-book-stats {
+  display: flex;
+  gap: 14px;
+  font-size: 0.82rem;
+  color: var(--text, #1e293b);
+}
+
+.lib-book-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 10px;
+  border-top: 1px solid rgba(15, 23, 42, 0.07);
+  font-size: 0.82rem;
+}
+
+.lib-book-updated {
+  color: var(--muted, #64748b);
+}
+
+.lib-book-open-cta {
+  font-weight: 600;
+  color: #2563eb;
+}
+
+.lib-empty-bookshelf {
+  padding: 44px 24px;
+  text-align: center;
+  background: var(--surface, #ffffff);
+  border: 1px dashed rgba(37, 99, 235, 0.28);
+  border-radius: 16px;
+}
+
+.lib-empty-icon-badge {
+  font-size: 2.2rem;
+  margin-bottom: 10px;
+}
+
+.lib-book-reader {
+  margin-top: 16px;
+  background: var(--surface, #ffffff);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 16px;
+  padding: 22px;
+}
+
+.lib-book-reader-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.lib-book-reader-meta {
+  font-size: 0.86rem;
+  color: var(--muted, #475569);
+  font-weight: 600;
+}
+
+.lib-book-reader-header h3 {
+  margin: 0 0 6px;
+  font-size: 1.45rem;
+}
+
+.lib-book-reader-header p {
+  margin: 0 0 16px;
+  color: var(--muted, #475569);
+}
+
+.lib-book-sections-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.lib-section-jump {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lib-book-sections-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.lib-book-section {
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  padding-top: 16px;
+}
+
+.lib-book-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.lib-book-section-head h4 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.lib-book-section-head span {
+  font-size: 0.82rem;
+  color: var(--muted, #64748b);
+}
+
+.lib-book-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lib-book-entry-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 12px;
+  background: #f8fafc;
+  cursor: pointer;
+}
+
+.lib-book-entry-card:hover {
+  border-color: rgba(37, 99, 235, 0.35);
+}
+
+.lib-book-entry-main h5 {
+  margin: 0 0 4px;
+  font-size: 0.98rem;
+}
+
+.lib-book-entry-main p {
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  color: var(--muted, #475569);
+}
+
+.lib-book-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: var(--muted, #64748b);
+}
+
+.lib-book-entry-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Weekly Concept PDF Submission & Progress */
+.wc-submission-panel {
+  margin-top: 20px;
+}
+
+.wc-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.wc-progress-pill.is-complete {
+  background: rgba(5, 150, 105, 0.14);
+  color: #047857;
+}
+
+.wc-submit-form {
+  margin: 14px 0 18px;
+}
+
+.wc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.wc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wc-field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted, #475569);
+}
+
+.wc-field input,
+.wc-field select {
+  padding: 8px 10px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  background: #ffffff;
+}
+
+.wc-form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.wc-upload-status {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted, #475569);
+}
+
+.wc-submissions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wc-sub-card {
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #ffffff;
+}
+
+.wc-sub-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.wc-sub-meta {
+  font-size: 0.8rem;
+  color: var(--muted, #64748b);
+  margin-top: 2px;
+}
+
+.wc-status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.wc-status-accepted { background: rgba(5, 150, 105, 0.14); color: #047857; }
+.wc-status-pending { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+.wc-status-duplicate { background: rgba(124, 58, 237, 0.14); color: #6d28d9; }
+.wc-status-rejected { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
+
+.wc-sub-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: var(--text, #1e293b);
+}
+
+.wc-sub-reason,
+.wc-sub-dup {
+  margin: 6px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted, #475569);
+}
+
+.wc-sub-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.wc-pending-review-section {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.wc-empty-hint {
+  font-size: 0.88rem;
+  color: var(--muted, #64748b);
+  margin: 6px 0;
+}
+
+.member-wc-submit-wrap {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+@media (max-width: 720px) {
+  .lib-book-entry-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .lib-book-entry-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
