@@ -2479,6 +2479,11 @@ function populateLeaderboardMonthOptions(availableMonths = [], selectedMonth = "
   }
 }
 
+function leaderboardMemberButton(member) {
+  if (!member?.id) return `<strong>${escapeHTML(member?.name || "Member")}</strong>`;
+  return `<button type="button" class="leaderboard-member-link" data-profile-member-id="${escapeHTML(member.id)}"><strong>${escapeHTML(member.name)}</strong></button>`;
+}
+
 function renderMonthlyLeaderboard(data) {
   monthlyLeaderboardCache = data;
   leaderboardSelectedMonth = data.month || leaderboardSelectedMonth;
@@ -2508,7 +2513,7 @@ function renderMonthlyLeaderboard(data) {
     const className = member.qualified && member.rank <= 3 ? `leaderboard-rank-${member.rank}` : "";
     const hasEligible = member.eligibleDays > 0 && member.completionRate !== null && member.completionRate !== undefined;
     const value = consistencyPresentation(hasEligible ? member.completionRate : null);
-    return `<tr class="${className}"><td>${rankCell}</td><td><strong>${escapeHTML(member.name)}</strong></td><td>${member.eligibleDays}</td><td>${member.completedDays}/${member.eligibleDays}</td><td>${member.conceptsCompleted}/${member.conceptsPossible}</td><td>${consistencyMeterMarkup(hasEligible ? member.completionRate : null, `${member.name} completion`)}<small class="${value.tone}">${hasEligible ? value.text : "Not yet eligible"} ${hasEligible ? perfectBadgeMarkup(value) : ""}</small></td></tr>`;
+    return `<tr class="${className}"><td>${rankCell}</td><td>${leaderboardMemberButton(member)}</td><td>${member.eligibleDays}</td><td>${member.completedDays}/${member.eligibleDays}</td><td>${member.conceptsCompleted}/${member.conceptsPossible}</td><td>${consistencyMeterMarkup(hasEligible ? member.completionRate : null, `${member.name} completion`)}<small class="${value.tone}">${hasEligible ? value.text : "Not yet eligible"} ${hasEligible ? perfectBadgeMarkup(value) : ""}</small></td></tr>`;
   }).join("") || `<tr><td colspan="6">No members yet.</td></tr>`;
 }
 
@@ -2538,6 +2543,21 @@ function initializeLeaderboardControls() {
       if (leaderboardPeriodMode === "month") {
         loadMonthlyLeaderboard(leaderboardSelectedMonth).catch(error => showToast(error.message, "error"));
       }
+    });
+  }
+  const myProfileBtn = $("myProfileNavBtn");
+  if (myProfileBtn) {
+    myProfileBtn.addEventListener("click", () => {
+      if (memberProfile?.id) openProfileRoute(memberProfile.id, true);
+    });
+  }
+  const rowsEl = $("leaderboardRows");
+  if (rowsEl) {
+    rowsEl.addEventListener("click", event => {
+      const btn = event.target.closest("[data-profile-member-id]");
+      if (!btn) return;
+      const memberId = btn.dataset.profileMemberId;
+      if (memberId) openProfileRoute(memberId, true);
     });
   }
 }
@@ -2579,7 +2599,7 @@ function renderViewerLeaderboard(data) {
     const memberDailyPossible = member.dailyPossible ?? dailyPossible;
     const memberConceptsPossible = member.conceptsPossible ?? conceptsPossible;
     const value = consistencyPresentation(memberPossible ? member.percent : null);
-    return `<tr class="${className}"><td>${rankCell}</td><td><strong>${escapeHTML(member.name)}</strong></td><td>${member.dailyDone}/${memberDailyPossible}</td><td>${member.conceptsDone}/${memberConceptsPossible}</td><td><strong>${member.score}/${memberPossible}</strong></td><td>${consistencyMeterMarkup(memberPossible ? member.percent : null, `${member.name} completion`)}<small class="${value.tone}">${memberPossible ? value.text : "Not yet eligible"} ${memberPossible ? perfectBadgeMarkup(value) : ""}</small></td></tr>`;
+    return `<tr class="${className}"><td>${rankCell}</td><td>${leaderboardMemberButton(member)}</td><td>${member.dailyDone}/${memberDailyPossible}</td><td>${member.conceptsDone}/${memberConceptsPossible}</td><td><strong>${member.score}/${memberPossible}</strong></td><td>${consistencyMeterMarkup(memberPossible ? member.percent : null, `${member.name} completion`)}<small class="${value.tone}">${memberPossible ? value.text : "Not yet eligible"} ${memberPossible ? perfectBadgeMarkup(value) : ""}</small></td></tr>`;
   }).join("") || `<tr><td colspan="6">No members yet.</td></tr>`;
 }
 
@@ -2603,6 +2623,7 @@ function renderLeaderboard() {
   });
 
   const rankings = state.members.map(member => ({
+    id: member.id,
     name: member.name,
     ...memberStats(member.id)
   })).sort((a, b) =>
@@ -2654,7 +2675,7 @@ function renderLeaderboard() {
     return `
       <tr class="${placeClass.trim()}">
         <td>${rankCell}</td>
-        <td><strong>${escapeHTML(member.name)}</strong></td>
+        <td>${leaderboardMemberButton(member)}</td>
         <td>${member.dailyDone}/${member.dailyPossible}</td>
         <td>${member.conceptsDone}/${member.conceptsPossible}</td>
         <td><strong>${member.overallDone}/${member.possible}</strong></td>
@@ -3521,6 +3542,7 @@ function setRoleUI() {
   $("adminSwitchMemberBtn").hidden = !isAdmin;
   $("memberSwitchAdminBtn").hidden = !isMember;
   $("adminPersonalProfileBtn").hidden = !(authenticated && memberProfile?.id);
+  if ($("myProfileNavBtn")) $("myProfileNavBtn").hidden = !(authenticated && memberProfile?.id);
   if (authenticated && memberProfile?.name) {
     const displayName = memberProfile.name.replace(/\s*\(ADMIN\)\s*$/i, "").trim();
     $("adminProfileName").textContent = displayName;
@@ -4538,10 +4560,13 @@ function renderProfileMonthlyOverview(data, memberId) {
   const statsEl = $("routeProfileMonthlyStats");
   if (statsEl) {
     const rateText = overview.completionRate !== null && overview.completionRate !== undefined ? `${overview.completionRate}%` : "—";
+    const rankText = overview.monthlyRank ? `#${overview.monthlyRank}${overview.monthlyParticipants ? ` / ${overview.monthlyParticipants}` : ""}` : "—";
     statsEl.innerHTML = `
       <div class="profile-monthly-stat"><span>COMPLETION RATE</span><strong>${rateText}</strong></div>
       <div class="profile-monthly-stat"><span>ELIGIBLE DAYS</span><strong>${overview.completedDays}/${overview.eligibleDays}</strong></div>
       <div class="profile-monthly-stat"><span>CONCEPTS</span><strong>${overview.conceptsCompleted}/${overview.conceptsPossible}</strong></div>
+      <div class="profile-monthly-stat"><span>MONTHLY STREAK</span><strong>${overview.monthlyStreak ?? 0}d</strong></div>
+      <div class="profile-monthly-stat"><span>GROUP RANK</span><strong>${rankText}</strong></div>
       <div class="profile-monthly-stat"><span>MISSED / PENDING</span><strong>${overview.missedDays} / ${overview.pendingDays}</strong></div>
     `;
   }
@@ -4574,6 +4599,163 @@ function renderProfileMonthlyOverview(data, memberId) {
   }
 }
 
+function renderProfileHeatmap(data) {
+  const section = $("routeProfileHeatmapSection");
+  const grid = $("routeProfileHeatmapGrid");
+  const jump = $("routeProfileHeatmapMonthJump");
+  if (!section || !grid) return;
+  const cells = Array.isArray(data?.heatmap) ? data.heatmap : [];
+  if (!cells.length) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  const weeks = [];
+  let currentCol = [];
+  const firstDow = new Date(`${cells[0].date}T00:00:00Z`).getUTCDay();
+  for (let p = 0; p < firstDow; p++) currentCol.push(null);
+  for (const cell of cells) {
+    currentCol.push(cell);
+    if (currentCol.length === 7) {
+      weeks.push(currentCol);
+      currentCol = [];
+    }
+  }
+  if (currentCol.length) {
+    while (currentCol.length < 7) currentCol.push(null);
+    weeks.push(currentCol);
+  }
+  const monthsSeen = [];
+  const weekMonthLabels = weeks.map(col => {
+    const firstValid = col.find(c => c && c.date.endsWith("-01")) || col.find(Boolean);
+    if (!firstValid) return "";
+    const ym = firstValid.date.slice(0, 7);
+    if (monthsSeen[monthsSeen.length - 1]?.ym === ym) return "";
+    const label = new Date(`${ym}-15T12:00:00`).toLocaleDateString(undefined, { month: "short" });
+    monthsSeen.push({ ym, label, colIndex: weeks.indexOf(col) });
+    return label;
+  });
+  if (jump) {
+    jump.innerHTML = monthsSeen.map(m => `<option value="${m.colIndex}">${escapeHTML(m.label)} ${m.ym.slice(0, 4)}</option>`).join("");
+    jump.onchange = () => {
+      const targetCol = grid.querySelector(`[data-hm-col="${jump.value}"]`);
+      if (targetCol) targetCol.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+    };
+  }
+  grid.innerHTML = `<div class="hm-weeks">${weeks.map((col, idx) => `
+    <div class="hm-week" data-hm-col="${idx}">
+      <span class="hm-month-lbl">${weekMonthLabels[idx] || ""}</span>
+      ${col.map(c => {
+        if (!c) return `<span class="hm-cell is-pad" aria-hidden="true"></span>`;
+        if (c.status === null) {
+          const reason = c.isBeforeJoin || c.isBeforeGroup ? "Not yet joined" : c.isBreak ? "Official break" : "Sunday";
+          return `<span class="hm-cell is-blank" title="${c.date}: ${reason}" aria-label="${c.date}: ${reason}"></span>`;
+        }
+        const statusText = c.status === "done" ? (c.level >= 3 ? "Daily + Concept Done" : "Daily Done") : c.status === "missed" ? "Missed" : "Pending";
+        return `<span class="hm-cell lvl-${c.level} ${c.status === "missed" ? "is-missed" : ""}" title="${c.date}: ${statusText}" aria-label="${c.date}: ${statusText}"></span>`;
+      }).join("")}
+    </div>
+  `).join("")}</div>`;
+}
+
+function renderProfileBadges(data, memberId, isSelf) {
+  const section = $("routeProfileBadgesSection");
+  const grid = $("routeProfileBadgesGrid");
+  const showcaseEl = $("routeProfileShowcaseBadges");
+  const badges = Array.isArray(data?.badges) ? data.badges : [];
+  let showcase = Array.isArray(data?.showcaseBadges) ? [...data.showcaseBadges] : [];
+  if (showcaseEl) {
+    const pinned = showcase.map(id => badges.find(b => b.id === id && b.unlocked)).filter(Boolean);
+    showcaseEl.innerHTML = pinned.length
+      ? pinned.map(b => `<span class="profile-v2-showcase-chip tier-${escapeHTML(b.tier)}" title="${escapeHTML(b.description)}"><span>${b.icon}</span><b>${escapeHTML(b.name)}</b></span>`).join("")
+      : "";
+  }
+  if (!section || !grid) return;
+  if (!badges.length) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  grid.innerHTML = badges.map(b => {
+    const isPinned = showcase.includes(b.id);
+    const pinBtn = isSelf && b.unlocked
+      ? `<button type="button" class="btn btn-light profile-v2-pin-btn${isPinned ? " is-pinned" : ""}" data-badge-id="${escapeHTML(b.id)}">${isPinned ? "Pinned ★" : "Pin"}</button>`
+      : "";
+    return `
+      <article class="profile-v2-badge-card tier-${escapeHTML(b.tier)} ${b.unlocked ? "is-unlocked" : "is-locked"}">
+        <div class="profile-v2-badge-top">
+          <span class="profile-v2-badge-icon" aria-hidden="true">${b.icon}</span>
+          <span class="profile-v2-tier-tag">${escapeHTML(b.tier.toUpperCase())}</span>
+        </div>
+        <h3>${escapeHTML(b.name)}</h3>
+        <p>${escapeHTML(b.description)}</p>
+        <div class="profile-v2-badge-meta">
+          <small>${b.unlocked ? `Unlocked ${String(b.unlockedAt || "").slice(0, 10)}` : `Unlock: ${escapeHTML(b.condition)}`}</small>
+          ${pinBtn}
+        </div>
+      </article>
+    `;
+  }).join("");
+  if (isSelf) {
+    grid.onclick = async event => {
+      const btn = event.target.closest("[data-badge-id]");
+      if (!btn) return;
+      const id = btn.dataset.badgeId;
+      let next = showcase.includes(id) ? showcase.filter(x => x !== id) : [...showcase, id].slice(-3);
+      try {
+        const res = await apiRequest(`/api/profile/${encodeURIComponent(memberId)}/showcase`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ badgeIds: next })
+        });
+        data.showcaseBadges = res.showcaseBadges || next;
+        renderProfileBadges(data, memberId, isSelf);
+        showToast("Showcase badges updated.");
+      } catch (err) {
+        showToast(err.message || "Could not update showcase.", "error");
+      }
+    };
+  }
+}
+
+function renderProfileCoinsAndTimeline(data) {
+  const section = $("routeProfileActivitySection");
+  const coinsGrid = $("routeProfileCoinsGrid");
+  const timeline = $("routeProfileTimeline");
+  if (!section) return;
+  const coins = data?.coins;
+  const events = Array.isArray(data?.recentActivity) ? data.recentActivity : [];
+  if (!coins && !events.length) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  if (coinsGrid && coins) {
+    coinsGrid.innerHTML = `
+      <div class="profile-monthly-stat"><span>CURRENT BALANCE</span><strong>${Number(coins.balance || 0).toLocaleString()}</strong></div>
+      <div class="profile-monthly-stat"><span>LIFETIME EARNED</span><strong>+${Number(coins.lifetimeEarned || 0).toLocaleString()}</strong></div>
+      <div class="profile-monthly-stat"><span>LIFETIME SPENT</span><strong>-${Number(coins.lifetimeSpent || 0).toLocaleString()}</strong></div>
+    `;
+  }
+  if (timeline) {
+    timeline.innerHTML = events.length
+      ? events.map(ev => `
+          <div class="profile-v2-tl-item type-${escapeHTML(ev.type || "activity")}">
+            <div class="profile-v2-tl-main">
+              <strong>${escapeHTML(ev.title)}</strong>
+              <small>${escapeHTML(ev.detail || "")}</small>
+            </div>
+            <div class="profile-v2-tl-right">
+              ${ev.xp ? `<span class="tl-xp">+${ev.xp} XP</span>` : ""}
+              ${ev.coins !== undefined ? `<span class="tl-coins">${ev.coins >= 0 ? "+" : ""}${ev.coins} coins</span>` : ""}
+              <time>${escapeHTML(ev.date || "")}</time>
+            </div>
+          </div>
+        `).join("")
+      : `<p class="phase-schedule-note">No verified activity recorded yet.</p>`;
+  }
+}
+
 async function openProfileRoute(memberId, pushHistory = false) {
   if (!/^[\w-]{1,100}$/.test(memberId || "") || (!isAdmin && !isMember)) return;
   const route = `/profile/${encodeURIComponent(memberId)}`;
@@ -4586,7 +4768,7 @@ async function openProfileRoute(memberId, pushHistory = false) {
   $("routeProfileUsername").textContent = "Not linked";
   $("routeProfileLink").hidden = true;
   $("routeProfileMessage").hidden = true;
-  ["routeProfileTotal", "routeProfileEasy", "routeProfileMedium", "routeProfileHard"].forEach(id => { $(id).textContent = "—"; });
+  ["routeProfileTotal", "routeProfileTotalBreak", "routeProfileEasy", "routeProfileMedium", "routeProfileHard", "routeProfileStreakStat", "routeProfileActiveDaysStat", "routeProfileTasksStat", "routeProfileXpStat", "routeProfileCoinsStat"].forEach(id => { if ($(id)) $(id).textContent = "—"; });
   currentProfileMemberId = memberId;
   const dailyDate = $("routeProfileDailyDate");
   const dailyStatus = $("routeProfileDailyStatus");
@@ -4619,6 +4801,7 @@ async function openProfileRoute(memberId, pushHistory = false) {
     }
     if (data.stats) {
       $("routeProfileTotal").textContent = data.stats.total.toLocaleString();
+      if ($("routeProfileTotalBreak")) $("routeProfileTotalBreak").textContent = data.stats.total.toLocaleString();
       $("routeProfileEasy").textContent = data.stats.easy.toLocaleString();
       $("routeProfileMedium").textContent = data.stats.medium.toLocaleString();
       $("routeProfileHard").textContent = data.stats.hard.toLocaleString();
@@ -4627,9 +4810,33 @@ async function openProfileRoute(memberId, pushHistory = false) {
     } else {
       $("routeProfileSource").textContent = "LeetCode statistics are unavailable until the public profile can be verified.";
     }
+    if (data.streaks) {
+      if ($("routeProfileStreakStat")) $("routeProfileStreakStat").textContent = `${data.streaks.currentStreak}d`;
+      if ($("routeProfileLongestStreakStat")) $("routeProfileLongestStreakStat").textContent = `Longest: ${data.streaks.longestStreak}d`;
+      if ($("routeProfileActiveDaysStat")) $("routeProfileActiveDaysStat").textContent = `${data.streaks.totalActiveDays}`;
+      if ($("routeProfileTasksStat")) $("routeProfileTasksStat").textContent = `${data.streaks.totalTasksCompleted}`;
+      if ($("routeProfileTasksSub")) $("routeProfileTasksSub").textContent = `${data.streaks.totalDailyCompleted} daily · ${data.streaks.totalConceptsCompleted} concepts`;
+    }
+    if (data.xp) {
+      if ($("routeProfileLevelPill")) { $("routeProfileLevelPill").textContent = `LVL ${data.xp.level}`; $("routeProfileLevelPill").hidden = false; }
+      if ($("routeProfileXpWrap")) $("routeProfileXpWrap").hidden = false;
+      if ($("routeProfileXpLabel")) $("routeProfileXpLabel").textContent = `Level ${data.xp.level} · ${data.xp.totalXp.toLocaleString()} XP`;
+      if ($("routeProfileXpNext")) $("routeProfileXpNext").textContent = `${data.xp.currentLevelXp} / ${data.xp.nextLevelXp} XP to Lv ${data.xp.level + 1}`;
+      if ($("routeProfileXpBar")) $("routeProfileXpBar").style.width = `${data.xp.progressPercent}%`;
+      if ($("routeProfileXpTrack")) $("routeProfileXpTrack").setAttribute("aria-valuenow", String(data.xp.progressPercent));
+      if ($("routeProfileXpStat")) $("routeProfileXpStat").textContent = `Lv ${data.xp.level}`;
+      if ($("routeProfileXpSub")) $("routeProfileXpSub").textContent = `${data.xp.totalXp.toLocaleString()} XP`;
+    }
+    if (data.coins) {
+      if ($("routeProfileCoinsStat")) $("routeProfileCoinsStat").textContent = Number(data.coins.balance || 0).toLocaleString();
+      if ($("routeProfileCoinsSub")) $("routeProfileCoinsSub").textContent = `Lifetime: +${Number(data.coins.lifetimeEarned || 0).toLocaleString()}`;
+    }
     const isSelf = (isAdmin || isMember) && Boolean(memberProfile?.id) && memberProfile.id === memberId;
     renderProfileDailyActivity(data, isSelf);
     renderProfileMonthlyOverview(data, memberId);
+    renderProfileHeatmap(data);
+    renderProfileBadges(data, memberId, isSelf);
+    renderProfileCoinsAndTimeline(data);
     if (characterBtn) {
       if (isSelf) {
         characterBtn.href = `/characterverse/?returnTo=${encodeURIComponent('/profile/' + memberId)}`;

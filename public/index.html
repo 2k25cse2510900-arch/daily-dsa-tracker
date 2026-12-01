@@ -126,6 +126,10 @@
             <span id="memberModeIndicator" class="admin-mode-indicator" hidden>Member Mode · Read only</span>
           </div>
           <div class="topbar-command-cluster">
+            <button class="btn btn-light my-profile-nav-btn" id="myProfileNavBtn" type="button" hidden>
+              <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span>My Profile</span>
+            </button>
             <button class="btn btn-light" id="loginBtn" type="button">Admin login</button>
             <button class="btn btn-light admin-only" id="adminSwitchMemberBtn" type="button" hidden>Switch to Member Mode</button>
             <button class="btn btn-light" id="memberSwitchAdminBtn" type="button" hidden>Switch to Admin Mode</button>
@@ -1858,50 +1862,113 @@
   <main id="profileRoutePage" class="leetcode-profile-page" hidden>
     <div class="leetcode-profile-shell">
       <div class="leetcode-profile-toolbar"><a id="profileBackToDashboard" class="leetcode-profile-back" href="/">&#8592; Back to Dashboard</a></div>
-      <section class="leetcode-profile-card" aria-labelledby="routeProfileName">
-        <div class="leetcode-profile-card-header">
-          <div class="leetcode-profile-identity">
-            <div class="leetcode-profile-avatar-wrapper">
-              <span id="routeProfileAvatar" class="leetcode-profile-avatar" aria-hidden="true">K</span>
-            </div>
-            <div class="leetcode-profile-title-block">
-              <h1 id="routeProfileName">Loading profile…</h1>
-              <p id="routeProfileEmail" hidden></p>
-            </div>
-          </div>
-          <div class="leetcode-profile-card-actions">
-            <a id="routeProfileCharacterBtn" class="btn btn-primary view-character-btn" href="/characterverse" hidden>
-              <svg class="view-character-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M10 2a4 4 0 100 8 4 4 0 000-8zm-6 14a6 6 0 1112 0H4z"/></svg>
-              View Your Character
-            </a>
-          </div>
-        </div>
-
-        <div class="leetcode-profile-layout">
-          <div class="leetcode-profile-main-col">
-            <div class="leetcode-profile-account">
-              <span>LeetCode username</span>
-              <strong id="routeProfileUsername">Not linked</strong>
-              <a id="routeProfileLink" href="https://leetcode.com/" target="_blank" rel="noopener noreferrer" hidden>Open public profile</a>
-            </div>
-            <p id="routeProfileMessage" class="leetcode-profile-message" role="status" hidden></p>
-            <div class="leetcode-profile-stats" aria-label="LeetCode questions solved">
-              <article><span>Total solved</span><strong id="routeProfileTotal">—</strong></article>
-              <article><span>Easy</span><strong id="routeProfileEasy">—</strong></article>
-              <article><span>Medium</span><strong id="routeProfileMedium">—</strong></article>
-              <article><span>Hard</span><strong id="routeProfileHard">—</strong></article>
-            </div>
-            <small id="routeProfileSource" class="leetcode-profile-source"></small>
-          </div>
-
-          <div class="leetcode-profile-portrait-col">
-            <div class="leetcode-profile-portrait-stage">
+      <section class="leetcode-profile-card profile-v2-hero" aria-labelledby="routeProfileName">
+        <div class="profile-v2-hero-grid">
+          <div class="leetcode-profile-portrait-col profile-v2-portrait-col">
+            <div class="leetcode-profile-portrait-stage profile-v2-portrait-stage">
               <div id="routeProfileCharacterMount" class="leetcode-profile-character-mount" aria-label="3D Character Avatar"></div>
               <div id="routeProfileCharacterFallback" class="portrait-stage-fallback" hidden role="status">
                 <p id="routeProfileCharacterStatus" class="portrait-fallback-text">Character model is loading...</p>
               </div>
             </div>
           </div>
+
+          <div class="profile-v2-hero-main">
+            <div class="leetcode-profile-card-header profile-v2-header">
+              <div class="leetcode-profile-identity">
+                <div class="leetcode-profile-avatar-wrapper">
+                  <span id="routeProfileAvatar" class="leetcode-profile-avatar" aria-hidden="true">K</span>
+                </div>
+                <div class="leetcode-profile-title-block">
+                  <div class="profile-v2-name-row">
+                    <h1 id="routeProfileName">Loading profile…</h1>
+                    <span id="routeProfileLevelPill" class="profile-v2-level-pill" hidden>LVL 1</span>
+                  </div>
+                  <p id="routeProfileEmail" hidden></p>
+                  <div class="leetcode-profile-account">
+                    <span>LeetCode:</span>
+                    <strong id="routeProfileUsername">Not linked</strong>
+                    <a id="routeProfileLink" href="https://leetcode.com/" target="_blank" rel="noopener noreferrer" hidden>Open public profile</a>
+                  </div>
+                </div>
+              </div>
+              <div class="leetcode-profile-card-actions">
+                <a id="routeProfileCharacterBtn" class="btn btn-primary view-character-btn" href="/characterverse" hidden>
+                  <svg class="view-character-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M10 2a4 4 0 100 8 4 4 0 000-8zm-6 14a6 6 0 1112 0H4z"/></svg>
+                  View Your Character
+                </a>
+              </div>
+            </div>
+
+            <div id="routeProfileXpWrap" class="profile-v2-xp-wrap" hidden>
+              <div class="profile-v2-xp-meta">
+                <span id="routeProfileXpLabel">Level 1 · 0 XP</span>
+                <span id="routeProfileXpNext">0 / 100 XP to next level</span>
+              </div>
+              <div class="profile-v2-xp-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="routeProfileXpTrack">
+                <div class="profile-v2-xp-fill" id="routeProfileXpBar" style="width:0%"></div>
+              </div>
+            </div>
+
+            <div id="routeProfileShowcaseBadges" class="profile-v2-showcase" aria-label="Showcased badges"></div>
+            <p id="routeProfileMessage" class="leetcode-profile-message" role="status" hidden></p>
+
+            <div class="profile-v2-kpis" aria-label="Profile highlights">
+              <article class="profile-v2-kpi"><span>STREAK</span><strong id="routeProfileStreakStat">—</strong><small id="routeProfileLongestStreakStat">Longest: —</small></article>
+              <article class="profile-v2-kpi"><span>ACTIVE DAYS</span><strong id="routeProfileActiveDaysStat">—</strong><small>Verified days</small></article>
+              <article class="profile-v2-kpi"><span>DSA TASKS</span><strong id="routeProfileTasksStat">—</strong><small id="routeProfileTasksSub">Daily &amp; concepts</small></article>
+              <article class="profile-v2-kpi"><span>LEVEL &amp; XP</span><strong id="routeProfileXpStat">—</strong><small id="routeProfileXpSub">Verified XP</small></article>
+              <article class="profile-v2-kpi"><span>COINS</span><strong id="routeProfileCoinsStat">—</strong><small id="routeProfileCoinsSub">Lifetime: —</small></article>
+              <article class="profile-v2-kpi"><span>LEETCODE</span><strong id="routeProfileTotal">—</strong><small>Problems solved</small></article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="leetcode-profile-card profile-v2-heatmap-section" id="routeProfileHeatmapSection" aria-labelledby="routeProfileHeatmapTitle" hidden>
+        <div class="profile-daily-header">
+          <div class="profile-daily-title-wrap">
+            <span class="profile-daily-kicker">CONSISTENCY GRAPH</span>
+            <h2 id="routeProfileHeatmapTitle" class="profile-daily-title">Yearly Activity Heatmap</h2>
+            <p id="routeProfileHeatmapSubtitle" class="profile-daily-date">Verified daily completions over the past 12 months</p>
+          </div>
+          <div class="profile-daily-actions">
+            <label class="week-picker"><span>MONTH</span><select id="routeProfileHeatmapMonthJump" aria-label="Jump to heatmap month"></select></label>
+          </div>
+        </div>
+        <div id="routeProfileHeatmapGrid" class="profile-v2-heatmap-wrap"></div>
+        <div class="profile-v2-heatmap-legend">
+          <span>Pre-join / Break: Blank</span>
+          <span class="hm-leg"><i class="hm-cell lvl-0"></i> Missed / Pending</span>
+          <span class="hm-leg"><i class="hm-cell lvl-2"></i> Daily Done</span>
+          <span class="hm-leg"><i class="hm-cell lvl-3"></i> Daily + Concept</span>
+        </div>
+      </section>
+
+      <section class="leetcode-profile-card profile-v2-badges-section" id="routeProfileBadgesSection" aria-labelledby="routeProfileBadgesTitle" hidden>
+        <div class="profile-daily-header">
+          <div class="profile-daily-title-wrap">
+            <span class="profile-daily-kicker">ACHIEVEMENTS &amp; SHOWCASE</span>
+            <h2 id="routeProfileBadgesTitle" class="profile-daily-title">Badges &amp; Milestones</h2>
+            <p id="routeProfileBadgesSubtitle" class="profile-daily-date">Earned from verified DSA activity. Pin up to 3 earned badges to your hero.</p>
+          </div>
+        </div>
+        <div id="routeProfileBadgesGrid" class="profile-v2-badges-grid"></div>
+      </section>
+
+      <section class="leetcode-profile-card profile-v2-leetcode-section" aria-labelledby="routeProfileLeetCodeTitle">
+        <div class="profile-daily-header">
+          <div class="profile-daily-title-wrap">
+            <span class="profile-daily-kicker">LEETCODE PERFORMANCE</span>
+            <h2 id="routeProfileLeetCodeTitle" class="profile-daily-title">Problem Breakdown</h2>
+            <small id="routeProfileSource" class="leetcode-profile-source"></small>
+          </div>
+        </div>
+        <div class="leetcode-profile-stats" aria-label="LeetCode questions solved">
+          <article><span>Total solved</span><strong id="routeProfileTotalBreak">—</strong></article>
+          <article><span>Easy</span><strong id="routeProfileEasy">—</strong></article>
+          <article><span>Medium</span><strong id="routeProfileMedium">—</strong></article>
+          <article><span>Hard</span><strong id="routeProfileHard">—</strong></article>
         </div>
       </section>
       <section class="leetcode-profile-card profile-daily-section" id="routeProfileDailySection" aria-labelledby="routeProfileDailyTitle">
@@ -1936,6 +2003,18 @@
         </div>
         <div id="routeProfileMonthlyStats" class="profile-monthly-stats"></div>
         <div id="routeProfileMonthlyCalendar" class="profile-monthly-calendar" role="grid" aria-label="Member monthly activity calendar"></div>
+      </section>
+
+      <section class="leetcode-profile-card profile-v2-activity-section" id="routeProfileActivitySection" aria-labelledby="routeProfileActivityTitle" hidden>
+        <div class="profile-daily-header">
+          <div class="profile-daily-title-wrap">
+            <span class="profile-daily-kicker">WALLET &amp; TIMELINE</span>
+            <h2 id="routeProfileActivityTitle" class="profile-daily-title">Coins &amp; Recent Activity</h2>
+            <p id="routeProfileCoinsSummary" class="profile-daily-date">Verified wallet balance and activity history</p>
+          </div>
+        </div>
+        <div id="routeProfileCoinsGrid" class="profile-monthly-stats"></div>
+        <div id="routeProfileTimeline" class="profile-v2-timeline"></div>
       </section>
 
       

@@ -127,20 +127,19 @@ function AvatarSceneFullBody({ characterData, onReady }) {
   const { camera } = useThree();
 
   useEffect(() => {
-    // Position camera so entire ~1.8 unit tall character fits in view
-    // fov=32 + distance=3.6 → full body visible without cropping feet or crown
-    camera.position.set(0, 0.72, 3.6);
-    camera.lookAt(0, 0.72, 0);
+    // Position camera so entire full-body character (head to feet) fits cleanly with headroom & footroom
+    camera.position.set(0, 0.85, 4.35);
+    camera.lookAt(0, 0.85, 0);
     camera.updateProjectionMatrix();
   }, [camera]);
 
   return (
     <>
-      <ambientLight intensity={1.2} color="#ffffff" />
-      <directionalLight position={[2.5, 5.0, 3.5]} intensity={1.6} color="#ffffff" />
-      <directionalLight position={[-2.5, 3.0, -2.5]} intensity={0.7} color="#e2d9f3" />
-      <directionalLight position={[0, -1.5, 2.5]} intensity={0.35} color="#c4b5fd" />
-      <pointLight position={[0, 1.6, 2.0]} intensity={0.5} color="#a855f7" distance={5} />
+      <ambientLight intensity={1.25} color="#fffaf0" />
+      <directionalLight position={[2.5, 5.0, 3.5]} intensity={1.65} color="#ffffff" />
+      <directionalLight position={[-2.5, 3.0, -2.5]} intensity={0.75} color="#ffd978" />
+      <directionalLight position={[0, -1.5, 2.5]} intensity={0.4} color="#ff7a24" />
+      <pointLight position={[0, 1.6, 2.0]} intensity={0.45} color="#ffc247" distance={5} />
 
       <group position={[0, 0, 0]}>
         <GLBCharacter characterData={characterData} onReady={onReady} />
@@ -210,7 +209,7 @@ export default function CharacterAvatar({
         <CanvasErrorBoundary onError={onError}>
           <Suspense fallback={null}>
             <Canvas
-              camera={{ position: [0, 0.72, 3.6], fov: 32 }}
+              camera={{ position: [0, 0.85, 4.35], fov: 34 }}
               gl={{
                 antialias: true,
                 alpha: true,

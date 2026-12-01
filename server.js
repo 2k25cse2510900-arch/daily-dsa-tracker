@@ -19,6 +19,10 @@ const {
   finalizeMonthlySnapshot,
   finalizeCompletedPeriodsForAllGroups
 } = require("./period-snapshots");
+const {
+  computeProfileActivityAndStreaks,
+  syncVerifiedXpAndBadges
+} = require("./profile-v2");
 const { safeMongoDiagnostic, safeMongoMessage } = require("./diagnostics");
 const { createRequiredIndexes } = require("./mongo-indexes");
 const { createAdminOnly, createAdminLoginHandler, createLogoutHandler } = require("./admin-auth");
@@ -181,26 +185,26 @@ function requireRuntime(req, res, next) {
 
 function validState(value) {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
-      !Array.isArray(value.members) || value.members.length > 500 ||
-      !value.weeks || typeof value.weeks !== "object" || Array.isArray(value.weeks) ||
-      !Number.isInteger(value.currentWeek) || value.currentWeek < 1 || value.currentWeek > MAX_WEEKS) return false;
+    !Array.isArray(value.members) || value.members.length > 500 ||
+    !value.weeks || typeof value.weeks !== "object" || Array.isArray(value.weeks) ||
+    !Number.isInteger(value.currentWeek) || value.currentWeek < 1 || value.currentWeek > MAX_WEEKS) return false;
 
   const ids = new Set();
   const names = new Set();
   for (const member of value.members) {
     if (!member || Object.keys(member).some(key => !["id", "name", "role", "email"].includes(key)) ||
-        typeof member.id !== "string" || !/^[\w-]{1,100}$/.test(member.id) ||
-        ids.has(member.id) || typeof member.name !== "string" || !member.name.trim() ||
-        member.name.length > 60 || names.has(member.name.trim().toLocaleLowerCase()) ||
-        typeof member.role !== "string" || member.role.length > 80 ||
-        (member.email !== undefined && (normalizeMemberEmail(member.email) !== member.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(member.email)))) return false;
+      typeof member.id !== "string" || !/^[\w-]{1,100}$/.test(member.id) ||
+      ids.has(member.id) || typeof member.name !== "string" || !member.name.trim() ||
+      member.name.length > 60 || names.has(member.name.trim().toLocaleLowerCase()) ||
+      typeof member.role !== "string" || member.role.length > 80 ||
+      (member.email !== undefined && (normalizeMemberEmail(member.email) !== member.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(member.email)))) return false;
     ids.add(member.id);
     names.add(member.name.trim().toLocaleLowerCase());
   }
   for (const [weekKey, week] of Object.entries(value.weeks)) {
     if (!/^(?:[1-9]|1[0-9]|2[0-7])$/.test(weekKey) || !week || typeof week !== "object" ||
-        Object.keys(week).some(key => !["daily", "concepts"].includes(key)) ||
-        !week.daily || typeof week.daily !== "object" || !week.concepts || typeof week.concepts !== "object") return false;
+      Object.keys(week).some(key => !["daily", "concepts"].includes(key)) ||
+      !week.daily || typeof week.daily !== "object" || !week.concepts || typeof week.concepts !== "object") return false;
     for (const [id, values] of Object.entries(week.daily)) {
       if (!ids.has(id) || !Array.isArray(values) || values.length !== 6 || values.some(x => x !== null && !STATUSES.has(x))) return false;
     }
@@ -212,7 +216,7 @@ function validState(value) {
 }
 
 function audit(req, action, affected) {
-  db.collection("audit").insertOne({ at: new Date(), admin: req.session?.adminEmail || "system", action, affected }).catch(() => {});
+  db.collection("audit").insertOne({ at: new Date(), admin: req.session?.adminEmail || "system", action, affected }).catch(() => { });
 }
 
 function isAdminSession(req) {
@@ -623,7 +627,7 @@ app.get("/api/session", async (req, res) => {
   if (req.session?.role === "member") {
     const member = await findActiveMemberById(req.session.memberId, req.session.firebaseUid, req.session.memberSessionVersion);
     if (member) return res.json({ authenticated: true, role: "member", member });
-    req.session.destroy(() => {});
+    req.session.destroy(() => { });
   }
   res.json({ authenticated: false, role: null, pages: PAGES.map(page => ({ page, public: false })) });
 });
@@ -798,7 +802,7 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
         if (db) {
           try {
             detail = await db.collection("leetcodeProblems").findOne({ _id: slug });
-          } catch {}
+          } catch { }
         }
         if (!detail) {
           detail = await fetchLeetCodeQuestionDetail(slug);
@@ -809,7 +813,7 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
                 { $set: { _id: slug, ...detail, updatedAt: new Date() } },
                 { upsert: true }
               );
-            } catch {}
+            } catch { }
           }
         }
         if (detail) detailsMap[slug] = detail;
@@ -831,6 +835,16 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
     }
 
     let monthlyOverview = null;
+    let streaks = null;
+    let heatmap = [];
+    let xpData = null;
+    let badges = [];
+    let showcaseBadges = [];
+    let recentActivity = [];
+    let profileGroup = null;
+    let profileGroupDoc = null;
+    let profileMemberRecord = null;
+
     try {
       let profileMembership = null;
       if (req.session?.activeGroupId) {
@@ -848,22 +862,21 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
       }
       const profileGroupId = profileMembership?.groupId || (member ? "legacy-dsa-group" : null);
       if (profileGroupId) {
-        const profileGroup = await db.collection("groups").findOne({ _id: profileGroupId });
+        profileGroup = await db.collection("groups").findOne({ _id: profileGroupId });
         if (profileGroup) {
           const tz = normalizeTimeZone(profileGroup.timezone, DEFAULT_TIMEZONE);
           const todayInTz = currentDateInTimeZone(tz, new Date());
           const currentYm = todayInTz.slice(0, 7);
-          const groupStartDate = resolveGroupStartDate(profileGroup);
-          const memberRecord = profileMembership
+          profileMemberRecord = profileMembership
             ? {
-                id: memberId,
-                name: profileMembership.displayName || member?.name || "Member",
-                joinedAt: profileMembership.joinedAt,
-                joinedDate: profileMembership.joinedDate,
-                legacy: Boolean(profileMembership.legacy)
-              }
+              id: memberId,
+              name: profileMembership.displayName || member?.name || "Member",
+              joinedAt: profileMembership.joinedAt,
+              joinedDate: profileMembership.joinedDate,
+              legacy: Boolean(profileMembership.legacy)
+            }
             : { id: memberId, name: member?.name || "Member", legacy: profileGroupId === "legacy-dsa-group" };
-          const memberStartDate = resolveMemberStartDate(memberRecord, profileGroup);
+          const memberStartDate = resolveMemberStartDate(profileMemberRecord, profileGroup);
           const firstMonth = memberStartDate.slice(0, 7) <= currentYm ? memberStartDate.slice(0, 7) : currentYm;
           const availableMonths = listMonthsBetween(firstMonth, currentYm).map(ym => ({
             month: ym,
@@ -871,15 +884,57 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
           }));
           const requestedMonth = typeof req.query.month === "string" && isValidYearMonth(req.query.month) ? req.query.month : currentYm;
           const selectedMonth = availableMonths.some(m => m.month === requestedMonth) ? requestedMonth : currentYm;
-          const groupDoc = await getGroupDashboardDocument(db, profileGroupId, []);
+          profileGroupDoc = await getGroupDashboardDocument(db, profileGroupId, []);
           const summary = scoreMemberMonth({
             yearMonth: selectedMonth,
-            weeks: groupDoc?.weeks || {},
+            weeks: profileGroupDoc?.weeks || {},
             group: profileGroup,
-            member: memberRecord,
+            member: profileMemberRecord,
             upToDateIso: selectedMonth === currentYm ? todayInTz : null,
             todayIso: todayInTz
           });
+
+          // Monthly streak (longest consecutive eligible done run in selected month)
+          let mRun = 0;
+          let monthlyStreak = 0;
+          for (const d of (summary?.days || [])) {
+            if (!d.eligible) continue;
+            if (d.status === "done") {
+              mRun += 1;
+              if (mRun > monthlyStreak) monthlyStreak = mRun;
+            } else if (d.date < todayInTz) {
+              mRun = 0;
+            }
+          }
+
+          // Monthly rank (archived snapshot if past month, else live)
+          let monthlyRank = null;
+          let monthlyParticipants = null;
+          try {
+            if (selectedMonth < currentYm) {
+              const snap = await db.collection("monthlySnapshots").findOne({ _id: `${profileGroupId}:${selectedMonth}` });
+              if (snap?.members) {
+                const row = snap.members.find(r => r.id === memberId);
+                monthlyRank = row?.rank ?? null;
+                monthlyParticipants = snap.participants ?? snap.members.length;
+              }
+            }
+            if (monthlyParticipants === null) {
+              const groupMembers = await db.collection("groupMembers").find({ groupId: profileGroupId, status: "approved" }).toArray();
+              const mRows = buildMonthlyLeaderboardRows({
+                yearMonth: selectedMonth,
+                group: profileGroup,
+                groupMembers,
+                groupDoc: profileGroupDoc,
+                upToDateIso: selectedMonth === currentYm ? todayInTz : null,
+                todayIso: todayInTz
+              });
+              const row = mRows.find(r => r.id === memberId);
+              monthlyRank = row?.rank ?? null;
+              monthlyParticipants = mRows.length;
+            }
+          } catch {}
+
           monthlyOverview = {
             groupId: profileGroupId,
             groupName: (profileGroup.name && profileGroup.name.trim()) ? profileGroup.name.trim() : "DSA Group",
@@ -887,11 +942,128 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
             currentMonth: currentYm,
             selectedMonth,
             availableMonths,
+            monthlyStreak,
+            monthlyRank,
+            monthlyParticipants,
+            finalized: selectedMonth < currentYm,
             ...summary
           };
+
+          const activity = computeProfileActivityAndStreaks({
+            memberId,
+            group: profileGroup,
+            member: profileMemberRecord,
+            weeks: profileGroupDoc?.weeks || {},
+            now: new Date()
+          });
+          streaks = {
+            currentStreak: activity.currentStreak,
+            longestStreak: activity.longestStreak,
+            totalActiveDays: activity.totalActiveDays,
+            totalDailyCompleted: activity.totalDailyCompleted,
+            totalConceptsCompleted: activity.totalConceptsCompleted,
+            totalTasksCompleted: activity.totalTasksCompleted
+          };
+          heatmap = activity.heatmap;
+
+          let hasGoldenMonth = false;
+          for (const m of availableMonths) {
+            if (m.month >= currentYm) continue;
+            const pastSummary = scoreMemberMonth({
+              yearMonth: m.month,
+              weeks: profileGroupDoc?.weeks || {},
+              group: profileGroup,
+              member: profileMemberRecord,
+              todayIso: todayInTz
+            });
+            if (pastSummary && pastSummary.eligibleDays > 0 && pastSummary.completionRate === 100) {
+              hasGoldenMonth = true;
+              break;
+            }
+          }
+
+          const synced = await syncVerifiedXpAndBadges(db, {
+            memberId,
+            activity,
+            hasGoldenMonth,
+            now: new Date()
+          });
+          xpData = synced.xp;
+          badges = synced.badges;
+          showcaseBadges = synced.showcaseBadges;
+
+          for (const date of activity.completedDates.slice(-10)) {
+            recentActivity.push({
+              type: "daily",
+              title: "Daily DSA Task Completed",
+              detail: date,
+              date,
+              xp: 25
+            });
+          }
+          for (const c of activity.conceptCompletions.slice(-6)) {
+            recentActivity.push({
+              type: "concept",
+              title: `Weekly Concept Completed (Week ${c.weekNumber})`,
+              detail: c.date,
+              date: c.date,
+              xp: 40
+            });
+          }
+          for (const b of badges.filter(x => x.unlocked && x.unlockedAt)) {
+            recentActivity.push({
+              type: "badge",
+              title: `Badge Unlocked: ${b.name}`,
+              detail: `${b.tier.toUpperCase()} tier`,
+              date: String(b.unlockedAt).slice(0, 10),
+              xp: b.tier === "gold" ? 200 : b.tier === "silver" ? 100 : 50
+            });
+          }
+        }
+      }
+    } catch { }
+
+    let coins = {
+      balance: cvDoc?.wallet?.coins ?? 0,
+      lifetimeEarned: 0,
+      lifetimeSpent: 0,
+      transactions: []
+    };
+    try {
+      const ledgerRows = await db.collection("characterVerseRewardLedger")
+        .find({ memberId, status: "applied" })
+        .sort({ appliedAt: -1, createdAt: -1 })
+        .limit(100)
+        .toArray();
+      let earned = 0;
+      let spent = 0;
+      for (const row of ledgerRows) {
+        const amt = Number(row.amount) || 0;
+        if (amt >= 0) earned += amt;
+        else spent += Math.abs(amt);
+      }
+      coins = {
+        balance: cvDoc?.wallet?.coins ?? 0,
+        lifetimeEarned: earned,
+        lifetimeSpent: spent,
+        transactions: ledgerRows.slice(0, 12).map(publicLedgerEntry)
+      };
+      for (const tx of coins.transactions.slice(0, 8)) {
+        const date = (tx.appliedAt || tx.createdAt) ? new Date(tx.appliedAt || tx.createdAt).toISOString().slice(0, 10) : null;
+        if (date) {
+          recentActivity.push({
+            type: tx.amount >= 0 ? "coin-reward" : "coin-purchase",
+            title: tx.reason || (tx.amount >= 0 ? "Coins Earned" : "Item Purchased"),
+            detail: `${tx.amount >= 0 ? "+" : ""}${tx.amount} coins`,
+            date,
+            coins: tx.amount
+          });
         }
       }
     } catch {}
+
+    recentActivity.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    recentActivity = recentActivity.slice(0, 18);
 
     res.json({
       id: memberId,
@@ -905,13 +1077,51 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
       statsUnavailable: Boolean(username && !stats),
       characterVerse: cvDoc?.appearance ? { appearance: cvDoc.appearance } : null,
       dailyActivity,
-      monthlyOverview
+      monthlyOverview,
+      streaks,
+      heatmap,
+      xp: xpData,
+      badges,
+      showcaseBadges,
+      coins,
+      recentActivity
     });
   } catch {
     res.status(503).json({ error: "Profile data is temporarily unavailable." });
   }
-});
-
+});
+
+app.put("/api/profile/:memberId/showcase", async (req, res, next) => {
+  if (isAdminSession(req)) return next();
+  return memberOnly(req, res, next);
+}, async (req, res) => {
+  const memberId = req.params.memberId;
+  if (!/^[\w-]{1,100}$/.test(memberId)) return res.status(400).json({ error: "Profile not found." });
+  const isOwner = !isAdminSession(req) && req.member?.id === memberId;
+  const member = isAdminSession(req) ? await findDashboardMemberById(memberId) : null;
+  const isAdminOwner = isAdminSession(req) && (req.session?.memberId === memberId || (member && normalizeMemberEmail(member.email) === normalizeMemberEmail(req.session.adminEmail)));
+  if (!isOwner && !isAdminOwner) return res.status(403).json({ error: "You can only customize your own badge showcase." });
+  const badgeIds = Array.isArray(req.body?.badgeIds)
+    ? [...new Set(req.body.badgeIds.filter(id => typeof id === "string" && /^[\w-]{1,60}$/.test(id)))].slice(0, 3)
+    : null;
+  if (!badgeIds) return res.status(400).json({ error: "Provide up to 3 valid badge IDs." });
+  try {
+    const xpProfile = await db.collection("memberXpProfiles").findOne({ _id: memberId });
+    const unlocked = xpProfile?.unlockedBadges || {};
+    const validIds = badgeIds.filter(id => Boolean(unlocked[id]));
+    await db.collection("memberXpProfiles").updateOne(
+      { _id: memberId },
+      { $set: { showcaseBadges: validIds, updatedAt: new Date() } },
+      { upsert: true }
+    );
+    return res.json({ showcaseBadges: validIds });
+  } catch {
+    return res.status(503).json({ error: "Could not save badge showcase." });
+  }
+});
+
+
+
 
 app.put("/api/admin/members/:memberId/firebase-link", adminOnly, async (req, res) => {
   const memberId = req.params.memberId;
@@ -977,10 +1187,12 @@ app.get("/api/data", adminOnly, async (req, res) => {
       joinedDate
     };
   });
-  res.json({ members, weeks: document.weeks, currentWeek: document.currentWeek, schedule, memberFirebaseStatus, leetcode: Object.fromEntries(document.members.map(member => {
-    const profile = profileForMember(member);
-    return profile ? [member.id, publicRecord(cacheById.get(member.id), profile, member.id)] : null;
-  }).filter(Boolean)) });
+  res.json({
+    members, weeks: document.weeks, currentWeek: document.currentWeek, schedule, memberFirebaseStatus, leetcode: Object.fromEntries(document.members.map(member => {
+      const profile = profileForMember(member);
+      return profile ? [member.id, publicRecord(cacheById.get(member.id), profile, member.id)] : null;
+    }).filter(Boolean))
+  });
 });
 
 async function resolveAuthorizedGroupContext(req, db, { requiredRole = null, allowEmpty = false } = {}) {
@@ -1647,32 +1859,32 @@ async function refreshLeetCodeProfiles({ force = false } = {}) {
     const acquired = await locks.findOne({ _id: "leetcode-refresh", token: lockToken });
     if (!acquired) return { skipped: true, inProgress: true };
     try {
-    const document = await db.collection("dashboard").findOne({ _id: "shared" });
-    if (!document) throw new Error("DASHBOARD_NOT_INITIALIZED");
-    const profiles = document.members.map(member => ({ member, profile: profileForMember(member) })).filter(item => item.profile);
-    const existing = new Map((await db.collection("leetcodeProfiles").find({}).toArray()).map(record => [record.memberId, record]));
-    if (!force && profiles.length && profiles.every(({ member }) => {
-      const fetched = existing.get(member.id)?.lastFetchedAt;
-      return fetched && Date.now() - new Date(fetched).getTime() < REFRESH_INTERVAL_MS;
-    })) return { skipped: true };
-    lastLeetcodeRefreshAt = Date.now();
-    const results = [];
-    for (const { member, profile } of profiles) {
-      try {
-        const stats = await fetchProfile(profile.username);
-        const record = { _id: member.id, memberId: member.id, username: profile.username, stats, status: "Success", lastFetchedAt: new Date(), error: null };
-        await db.collection("leetcodeProfiles").replaceOne({ _id: member.id }, record, { upsert: true });
-        results.push({ memberId: member.id, username: profile.username, status: "Success" });
-      } catch (error) {
-        const code = ["RATE_LIMITED", "PROFILE_UNAVAILABLE", "UPSTREAM_UNAVAILABLE", "INVALID_STATS", "UPSTREAM_ERROR"].includes(error.message) ? error.message : error.name === "AbortError" ? "TIMEOUT" : "UPSTREAM_UNAVAILABLE";
-        await db.collection("leetcodeProfiles").updateOne({ _id: member.id }, { $set: { memberId: member.id, username: profile.username, status: "Unavailable", error: code }, $setOnInsert: { stats: null, lastFetchedAt: null } }, { upsert: true });
-        results.push({ memberId: member.id, username: profile.username, status: "Unavailable", error: code });
+      const document = await db.collection("dashboard").findOne({ _id: "shared" });
+      if (!document) throw new Error("DASHBOARD_NOT_INITIALIZED");
+      const profiles = document.members.map(member => ({ member, profile: profileForMember(member) })).filter(item => item.profile);
+      const existing = new Map((await db.collection("leetcodeProfiles").find({}).toArray()).map(record => [record.memberId, record]));
+      if (!force && profiles.length && profiles.every(({ member }) => {
+        const fetched = existing.get(member.id)?.lastFetchedAt;
+        return fetched && Date.now() - new Date(fetched).getTime() < REFRESH_INTERVAL_MS;
+      })) return { skipped: true };
+      lastLeetcodeRefreshAt = Date.now();
+      const results = [];
+      for (const { member, profile } of profiles) {
+        try {
+          const stats = await fetchProfile(profile.username);
+          const record = { _id: member.id, memberId: member.id, username: profile.username, stats, status: "Success", lastFetchedAt: new Date(), error: null };
+          await db.collection("leetcodeProfiles").replaceOne({ _id: member.id }, record, { upsert: true });
+          results.push({ memberId: member.id, username: profile.username, status: "Success" });
+        } catch (error) {
+          const code = ["RATE_LIMITED", "PROFILE_UNAVAILABLE", "UPSTREAM_UNAVAILABLE", "INVALID_STATS", "UPSTREAM_ERROR"].includes(error.message) ? error.message : error.name === "AbortError" ? "TIMEOUT" : "UPSTREAM_UNAVAILABLE";
+          await db.collection("leetcodeProfiles").updateOne({ _id: member.id }, { $set: { memberId: member.id, username: profile.username, status: "Unavailable", error: code }, $setOnInsert: { stats: null, lastFetchedAt: null } }, { upsert: true });
+          results.push({ memberId: member.id, username: profile.username, status: "Unavailable", error: code });
+        }
+        if (results.length < profiles.length) await new Promise(resolve => setTimeout(resolve, REQUEST_GAP_MS));
       }
-      if (results.length < profiles.length) await new Promise(resolve => setTimeout(resolve, REQUEST_GAP_MS));
-    }
-    return { refreshed: results.length, results };
+      return { refreshed: results.length, results };
     } finally {
-      await locks.deleteOne({ _id: "leetcode-refresh", token: lockToken }).catch(() => {});
+      await locks.deleteOne({ _id: "leetcode-refresh", token: lockToken }).catch(() => { });
     }
   })().finally(() => { leetcodeRefreshPromise = null; });
   return leetcodeRefreshPromise;
@@ -1857,7 +2069,7 @@ async function finalizeActivityDate(date, members, recentByMember) {
         statuses[member.id] = { status: "Done", source: "automatic", attemptCount: result.attempts.length, updated };
         done++;
       } catch {
-          statuses[member.id] = { status: "Needs review", source: "automatic", detail: "Attempt verified, but tracker update failed.", attemptCount: result.attempts.length };
+        statuses[member.id] = { status: "Needs review", source: "automatic", detail: "Attempt verified, but tracker update failed.", attemptCount: result.attempts.length };
         needsReview++;
       }
     } else if (result.status === "Not Submitted" && position) {
@@ -2169,10 +2381,10 @@ function startLeetCodeActivityScheduler() {
     return dailyWorkspaceSyncPromise;
   };
   const collect = () => runLeetCodeActivityCycle()
-    .catch(() => {})
-    .then(() => finalizeCompletedPeriodsForAllGroups(db).catch(() => {}))
+    .catch(() => { })
+    .then(() => finalizeCompletedPeriodsForAllGroups(db).catch(() => { }))
     .then(syncDailyWorkspaces)
-    .catch(() => {});
+    .catch(() => { });
   collect();
   setInterval(collect, 15 * 60 * 1000).unref();
   const scheduleBoundary = () => {
@@ -2205,12 +2417,12 @@ app.use((error, req, res, next) => {
 function startLocalServer() {
   let activitySchedulerStarted = false;
   const initializeBackgroundJobs = () => initializeRuntime().then(() => {
-    refreshLeetCodeProfiles().catch(() => {});
+    refreshLeetCodeProfiles().catch(() => { });
     if (!process.env.VERCEL && !activitySchedulerStarted) {
       activitySchedulerStarted = true;
       startLeetCodeActivityScheduler();
     }
-  }).catch(() => {});
+  }).catch(() => { });
 
   const server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`DSA dashboard listening on port ${PORT}`);
@@ -2218,7 +2430,7 @@ function startLocalServer() {
     // instance that fails with EADDRINUSE never acquires MongoDB job locks.
     initializeBackgroundJobs();
     if (!process.env.VERCEL) setInterval(() => {
-      if (db) refreshLeetCodeProfiles().catch(() => {});
+      if (db) refreshLeetCodeProfiles().catch(() => { });
     }, REFRESH_INTERVAL_MS).unref();
     if (!process.env.VERCEL) setInterval(() => {
       if (!activitySchedulerStarted) initializeBackgroundJobs();
