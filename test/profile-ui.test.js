@@ -35,7 +35,7 @@ test("profile route presents four fetched-or-unavailable statistics and a dashbo
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const script = fs.readFileSync(path.join(root, "script.js"), "utf8");
   assert.match(html, /id="profileBackToDashboard"/);
-  for (const id of ["routeProfileTotal", "routeProfileEasy", "routeProfileMedium", "routeProfileHard"]) assert.match(html, new RegExp(`id="${id}"`));
+  for (const id of ["routeProfileTotal", "routeProfileLeetCodeChart"]) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(script, /LeetCode statistics are unavailable/);
   assert.match(script, /history\.replaceState\(\{\}, "", "\/"\)/);
 });

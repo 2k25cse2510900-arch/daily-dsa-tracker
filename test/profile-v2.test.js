@@ -162,13 +162,49 @@ test("Badge catalog unlocks First Step, 7/14/30-Day Streaks, Century Club, Golde
   assert.deepEqual(computeLevelFromXp(0), { level: 1, totalXp: 0, currentLevelXp: 0, nextLevelXp: 100, progressPercent: 0 });
 });
 
-test("Full-body Character framing, My Profile nav button, and clickable leaderboard links are wired", () => {
+test("Full-body Box3 Character framing, Superman support, Ember & Gold theme, circular chart, and nav are wired", () => {
+  const vm = require("node:vm");
   const charAvatar = fs.readFileSync(path.join(__dirname, "..", "characterverse", "src", "components", "viewer", "CharacterAvatar.jsx"), "utf8");
   const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const scriptJs = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
   const styleCss = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  const serverJs = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  const migrationJs = fs.readFileSync(path.join(__dirname, "..", "group-migration.js"), "utf8");
 
-  assert.equal(charAvatar.includes("camera.position.set(0, 0.85, 4.35)"), true);
+  // 1. Box3 bounding-box framing for all CharacterVerse characters (including Superman)
+  assert.equal(charAvatar.includes("new THREE.Box3().setFromObject(root)"), true);
+  assert.equal(charAvatar.includes("resolveCharacterDataFromAppearance"), true);
+  assert.equal(charAvatar.includes("camera.lookAt(center.x, center.y, center.z)"), true);
+
+  // 2. Ember & Gold theme, zero purple background in profile page, and global theme toggle in toolbar
+  assert.equal(indexHtml.includes('id="profileThemeToggle"'), true);
+  assert.equal(indexHtml.includes('data-theme-toggle'), true);
+  const profilePageCss = styleCss.slice(styleCss.indexOf(".leetcode-profile-page {"), styleCss.indexOf(".leetcode-profile-shell {"));
+  assert.equal(profilePageCss.includes("#0d0c0b"), true);
+  assert.equal(profilePageCss.includes("#ebe6f0"), false);
+
+  // 3. Compact circular LeetCode chart (no Easy/Medium/Hard labels, accurate proportions, zero-data safe)
+  assert.equal(indexHtml.includes('id="routeProfileLeetCodeChart"'), true);
+  assert.equal(indexHtml.includes('id="routeProfileLeetCodeTitle"'), false);
+  const fnStart = scriptJs.indexOf("function computeLeetCodeDonutSegments(");
+  const fnEnd = scriptJs.indexOf("function renderProfileLeetCodeChart(", fnStart);
+  const ctx = {};
+  vm.runInNewContext(scriptJs.slice(fnStart, fnEnd), ctx);
+  const donut = ctx.computeLeetCodeDonutSegments({ total: 100, easy: 50, medium: 49, hard: 1 });
+  assert.equal(donut.total, 100);
+  assert.equal(donut.segments.length, 3);
+  assert.equal(donut.segments[0].pct, 50);
+  assert.equal(donut.segments[2].pct, 1);
+  assert.ok(donut.segments[2].frac >= 0.04); // small segment stays interactable
+  const zeroDonut = ctx.computeLeetCodeDonutSegments({ total: 0, easy: 0, medium: 0, hard: 0 });
+  assert.equal(zeroDonut.total, 0);
+  assert.equal(zeroDonut.segments.length, 0);
+
+  // 4. Dec 2026 legacy-exam-break cleanup & single coin amount in timeline
+  assert.equal(migrationJs.includes('$pull: { breaks: { id: "legacy-exam-break" } }'), true);
+  assert.equal(serverJs.includes("detail: `${categoryLabel} · ${date}`"), true);
+
+  // 5. Navigation & sections
   assert.equal(indexHtml.includes('id="myProfileNavBtn"'), true);
   assert.equal(indexHtml.includes('id="routeProfileHeatmapSection"'), true);
   assert.equal(indexHtml.includes('id="routeProfileBadgesSection"'), true);

@@ -124,14 +124,47 @@ function AvatarScene({ characterData, onReady, isHovered, autoRotate = false }) 
  * No rotation, no orbit controls — purely a static front-facing showcase.
  */
 function AvatarSceneFullBody({ characterData, onReady }) {
-  const { camera } = useThree();
+  const { camera, size: viewportSize } = useThree();
+  const groupRef = useRef();
+  const [modelReadyTick, setModelReadyTick] = useState(0);
+
+  const handleModelReady = () => {
+    setModelReadyTick((t) => t + 1);
+    onReady?.();
+  };
 
   useEffect(() => {
-    // Position camera so entire full-body character (head to feet) fits cleanly with headroom & footroom
-    camera.position.set(0, 0.85, 4.35);
-    camera.lookAt(0, 0.85, 0);
-    camera.updateProjectionMatrix();
-  }, [camera]);
+    const root = groupRef.current;
+    if (!root) return;
+
+    const frameFromBoundingBox = () => {
+      root.updateWorldMatrix(true, true);
+      const box = new THREE.Box3().setFromObject(root);
+      if (box.isEmpty()) return;
+
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const vFov = THREE.MathUtils.degToRad(camera.fov || 34);
+      const aspect = camera.aspect || (viewportSize.width && viewportSize.height ? viewportSize.width / viewportSize.height : 0.72);
+      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+      const distV = (size.y * 0.5) / Math.tan(vFov / 2);
+      const distH = (size.x * 0.5) / Math.tan(hFov / 2);
+      const distance = Math.max(distV, distH) * 1.18 + size.z * 0.5;
+
+      camera.position.set(center.x, center.y, center.z + distance);
+      camera.lookAt(center.x, center.y, center.z);
+      camera.near = Math.max(0.05, distance * 0.05);
+      camera.far = Math.max(50, distance * 10);
+      camera.updateProjectionMatrix();
+    };
+
+    frameFromBoundingBox();
+    const rafId = requestAnimationFrame(frameFromBoundingBox);
+    return () => cancelAnimationFrame(rafId);
+  }, [camera, viewportSize.width, viewportSize.height, characterData?.id, modelReadyTick]);
 
   return (
     <>
@@ -141,8 +174,8 @@ function AvatarSceneFullBody({ characterData, onReady }) {
       <directionalLight position={[0, -1.5, 2.5]} intensity={0.4} color="#ff7a24" />
       <pointLight position={[0, 1.6, 2.0]} intensity={0.45} color="#ffc247" distance={5} />
 
-      <group position={[0, 0, 0]}>
-        <GLBCharacter characterData={characterData} onReady={onReady} />
+      <group ref={groupRef} position={[0, 0, 0]}>
+        <GLBCharacter characterData={characterData} onReady={handleModelReady} />
       </group>
     </>
   );

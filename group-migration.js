@@ -37,6 +37,10 @@ async function ensureLegacyGroup(db, now = new Date()) {
     { _id: LEGACY_GROUP_ID, breaks: { $exists: false } },
     { $set: { timezone: DEFAULT_TIMEZONE, breaks: [] } }
   );
+  await db.collection("groups").updateOne(
+    { _id: LEGACY_GROUP_ID },
+    { $pull: { breaks: { id: "legacy-exam-break" } } }
+  );
   for (const member of members) {
     await db.collection("groupMembers").updateOne({ groupId: LEGACY_GROUP_ID, userId: member.id }, {
       $setOnInsert: {

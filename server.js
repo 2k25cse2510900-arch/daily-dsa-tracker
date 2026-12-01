@@ -946,6 +946,9 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
             monthlyRank,
             monthlyParticipants,
             finalized: selectedMonth < currentYm,
+            note: (summary?.completedDays === 0 && dailyActivity?.acceptedCount > 0)
+              ? "Group daily tasks are finalized separately from raw LeetCode submissions."
+              : null,
             ...summary
           };
 
@@ -1051,10 +1054,11 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
       for (const tx of coins.transactions.slice(0, 8)) {
         const date = (tx.appliedAt || tx.createdAt) ? new Date(tx.appliedAt || tx.createdAt).toISOString().slice(0, 10) : null;
         if (date) {
+          const categoryLabel = tx.category ? String(tx.category).replace(/-/g, " ") : "Wallet transaction";
           recentActivity.push({
             type: tx.amount >= 0 ? "coin-reward" : "coin-purchase",
             title: tx.reason || (tx.amount >= 0 ? "Coins Earned" : "Item Purchased"),
-            detail: `${tx.amount >= 0 ? "+" : ""}${tx.amount} coins`,
+            detail: `${categoryLabel} · ${date}`,
             date,
             coins: tx.amount
           });

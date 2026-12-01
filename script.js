@@ -4718,6 +4718,116 @@ function renderProfileBadges(data, memberId, isSelf) {
   }
 }
 
+function computeLeetCodeDonutSegments(stats) {
+  const easy = Math.max(0, Number(stats?.easy) || 0);
+  const medium = Math.max(0, Number(stats?.medium) || 0);
+  const hard = Math.max(0, Number(stats?.hard) || 0);
+  const sum = easy + medium + hard;
+  const total = Math.max(sum, Number(stats?.total) || 0);
+  if (!sum) return { total, segments: [] };
+
+  const raw = [
+    { key: "easy", color: "#22c55e", count: easy, pct: Math.round((easy / sum) * 100), aria: `${easy} solved (${Math.round((easy / sum) * 100)}%)` },
+    { key: "medium", color: "#eab308", count: medium, pct: Math.round((medium / sum) * 100), aria: `${medium} solved (${Math.round((medium / sum) * 100)}%)` },
+    { key: "hard", color: "#ef4444", count: hard, pct: Math.round((hard / sum) * 100), aria: `${hard} solved (${Math.round((hard / sum) * 100)}%)` }
+  ].filter(s => s.count > 0);
+
+  // Ensure small non-zero segments remain visible and interactable (min 5% visual arc)
+  const minFrac = 0.05;
+  let fracs = raw.map(s => Math.max(minFrac, s.count / sum));
+  const fracSum = fracs.reduce((a, b) => a + b, 0);
+  fracs = fracs.map(f => f / fracSum);
+
+  let offset = 0;
+  const segments = raw.map((s, i) => {
+    const frac = fracs[i];
+    const seg = { ...s, frac, startFrac: offset, midFrac: offset + frac / 2 };
+    offset += frac;
+    return seg;
+  });
+  return { total, segments };
+}
+
+function renderProfileLeetCodeChart(stats) {
+  const wrap = $("routeProfileLeetCodeChart");
+  const totalEl = $("routeProfileTotal");
+  const captionEl = $("routeProfileTotalCaption");
+  if (!wrap || !totalEl || !captionEl) return;
+  const svg = wrap.querySelector(".lc-donut-svg");
+  if (!svg) return;
+
+  if (!stats) {
+    totalEl.textContent = "—";
+    captionEl.textContent = "Total";
+    svg.innerHTML = `<circle class="lc-donut-track" cx="70" cy="70" r="54"></circle>`;
+    return;
+  }
+
+  const { total, segments } = computeLeetCodeDonutSegments(stats);
+  const r = 54;
+  const circ = 2 * Math.PI * r;
+  totalEl.textContent = total.toLocaleString();
+  captionEl.textContent = "Total";
+
+  if (!segments.length) {
+    svg.innerHTML = `<circle class="lc-donut-track" cx="70" cy="70" r="${r}"></circle>`;
+    return;
+  }
+
+  const paths = segments.map(seg => {
+    const len = seg.frac * circ;
+    const dashOffset = -seg.startFrac * circ;
+    const angle = (seg.midFrac * 2 * Math.PI);
+    const lx = 70 + r * Math.cos(angle);
+    const ly = 70 + r * Math.sin(angle);
+    const pctLabel = seg.pct >= 8 ? `<text class="lc-donut-pct" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" transform="rotate(90 ${lx.toFixed(1)} ${ly.toFixed(1)})">${seg.pct}%</text>` : "";
+    return `
+      <circle class="lc-donut-seg" cx="70" cy="70" r="${r}"
+        stroke="${seg.color}"
+        stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}"
+        stroke-dashoffset="${dashOffset.toFixed(2)}"
+        tabindex="0"
+        role="button"
+        aria-label="${escapeHTML(seg.aria)}"
+        data-seg-key="${seg.key}"
+        data-seg-count="${seg.count}"
+        data-seg-pct="${seg.pct}"></circle>
+      ${pctLabel}
+    `;
+  }).join("");
+
+  svg.innerHTML = `<circle class="lc-donut-track" cx="70" cy="70" r="${r}"></circle>${paths}`;
+
+  let lockedKey = null;
+  const showSegment = segEl => {
+    svg.querySelectorAll(".lc-donut-seg").forEach(el => el.classList.toggle("is-active", el === segEl));
+    totalEl.textContent = Number(segEl.dataset.segCount).toLocaleString();
+    captionEl.textContent = `${segEl.dataset.segPct}%`;
+  };
+  const restoreTotal = () => {
+    if (lockedKey) return;
+    svg.querySelectorAll(".lc-donut-seg").forEach(el => el.classList.remove("is-active"));
+    totalEl.textContent = total.toLocaleString();
+    captionEl.textContent = "Total";
+  };
+
+  svg.querySelectorAll(".lc-donut-seg").forEach(segEl => {
+    segEl.addEventListener("pointerenter", () => { if (!lockedKey) showSegment(segEl); });
+    segEl.addEventListener("pointerleave", restoreTotal);
+    segEl.addEventListener("focus", () => showSegment(segEl));
+    segEl.addEventListener("blur", restoreTotal);
+    segEl.addEventListener("click", () => {
+      if (lockedKey === segEl.dataset.segKey) {
+        lockedKey = null;
+        restoreTotal();
+      } else {
+        lockedKey = segEl.dataset.segKey;
+        showSegment(segEl);
+      }
+    });
+  });
+}
+
 function renderProfileCoinsAndTimeline(data) {
   const section = $("routeProfileActivitySection");
   const coinsGrid = $("routeProfileCoinsGrid");
@@ -4768,7 +4878,8 @@ async function openProfileRoute(memberId, pushHistory = false) {
   $("routeProfileUsername").textContent = "Not linked";
   $("routeProfileLink").hidden = true;
   $("routeProfileMessage").hidden = true;
-  ["routeProfileTotal", "routeProfileTotalBreak", "routeProfileEasy", "routeProfileMedium", "routeProfileHard", "routeProfileStreakStat", "routeProfileActiveDaysStat", "routeProfileTasksStat", "routeProfileXpStat", "routeProfileCoinsStat"].forEach(id => { if ($(id)) $(id).textContent = "—"; });
+  ["routeProfileTotal", "routeProfileStreakStat", "routeProfileLongestStreakStatCard", "routeProfileActiveDaysStat", "routeProfileTasksStat", "routeProfileXpStat", "routeProfileCoinsStat"].forEach(id => { if ($(id)) $(id).textContent = "—"; });
+  if ($("routeProfileTotalCaption")) $("routeProfileTotalCaption").textContent = "Total";
   currentProfileMemberId = memberId;
   const dailyDate = $("routeProfileDailyDate");
   const dailyStatus = $("routeProfileDailyStatus");
@@ -4799,33 +4910,46 @@ async function openProfileRoute(memberId, pushHistory = false) {
       $("routeProfileLink").href = data.profileUrl;
       $("routeProfileLink").hidden = false;
     }
+    renderProfileLeetCodeChart(data.stats);
     if (data.stats) {
-      $("routeProfileTotal").textContent = data.stats.total.toLocaleString();
-      if ($("routeProfileTotalBreak")) $("routeProfileTotalBreak").textContent = data.stats.total.toLocaleString();
-      $("routeProfileEasy").textContent = data.stats.easy.toLocaleString();
-      $("routeProfileMedium").textContent = data.stats.medium.toLocaleString();
-      $("routeProfileHard").textContent = data.stats.hard.toLocaleString();
       const updated = data.statsUpdatedAt ? ` · Updated ${new Date(data.statsUpdatedAt).toLocaleString()}` : "";
       $("routeProfileSource").textContent = `${data.statsSource || "LeetCode public profile"}${updated}`;
     } else {
       $("routeProfileSource").textContent = "LeetCode statistics are unavailable until the public profile can be verified.";
     }
+    const charId = data.characterVerse?.appearance?.equippedCharacterId || data.characterVerse?.appearance?.selectedCharacterId;
+    if ($("routeProfileCharacterIdentity")) {
+      if (charId) {
+        const prettyChar = charId.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+        $("routeProfileCharacterIdentity").textContent = `Character: ${prettyChar}`;
+        $("routeProfileCharacterIdentity").hidden = false;
+      } else {
+        $("routeProfileCharacterIdentity").hidden = true;
+      }
+    }
     if (data.streaks) {
       if ($("routeProfileStreakStat")) $("routeProfileStreakStat").textContent = `${data.streaks.currentStreak}d`;
-      if ($("routeProfileLongestStreakStat")) $("routeProfileLongestStreakStat").textContent = `Longest: ${data.streaks.longestStreak}d`;
+      if ($("routeProfileLongestStreakStatCard")) $("routeProfileLongestStreakStatCard").textContent = `${data.streaks.longestStreak}d`;
       if ($("routeProfileActiveDaysStat")) $("routeProfileActiveDaysStat").textContent = `${data.streaks.totalActiveDays}`;
       if ($("routeProfileTasksStat")) $("routeProfileTasksStat").textContent = `${data.streaks.totalTasksCompleted}`;
       if ($("routeProfileTasksSub")) $("routeProfileTasksSub").textContent = `${data.streaks.totalDailyCompleted} daily · ${data.streaks.totalConceptsCompleted} concepts`;
     }
     if (data.xp) {
+      const remainingToNext = Math.max(0, data.xp.nextLevelXp - data.xp.currentLevelXp);
       if ($("routeProfileLevelPill")) { $("routeProfileLevelPill").textContent = `LVL ${data.xp.level}`; $("routeProfileLevelPill").hidden = false; }
       if ($("routeProfileXpWrap")) $("routeProfileXpWrap").hidden = false;
-      if ($("routeProfileXpLabel")) $("routeProfileXpLabel").textContent = `Level ${data.xp.level} · ${data.xp.totalXp.toLocaleString()} XP`;
-      if ($("routeProfileXpNext")) $("routeProfileXpNext").textContent = `${data.xp.currentLevelXp} / ${data.xp.nextLevelXp} XP to Lv ${data.xp.level + 1}`;
+      if ($("routeProfileXpLabel")) $("routeProfileXpLabel").textContent = `Level ${data.xp.level} · ${data.xp.totalXp.toLocaleString()} Lifetime XP`;
+      if ($("routeProfileXpNext")) $("routeProfileXpNext").textContent = `${data.xp.currentLevelXp} / ${data.xp.nextLevelXp} XP in Lv ${data.xp.level} (${remainingToNext} XP to Lv ${data.xp.level + 1})`;
       if ($("routeProfileXpBar")) $("routeProfileXpBar").style.width = `${data.xp.progressPercent}%`;
       if ($("routeProfileXpTrack")) $("routeProfileXpTrack").setAttribute("aria-valuenow", String(data.xp.progressPercent));
       if ($("routeProfileXpStat")) $("routeProfileXpStat").textContent = `Lv ${data.xp.level}`;
-      if ($("routeProfileXpSub")) $("routeProfileXpSub").textContent = `${data.xp.totalXp.toLocaleString()} XP`;
+      if ($("routeProfileXpSub")) $("routeProfileXpSub").textContent = `${data.xp.totalXp.toLocaleString()} Lifetime XP`;
+    }
+    if (data.monthlyOverview?.note && $("routeProfileMonthlyNote")) {
+      $("routeProfileMonthlyNote").textContent = data.monthlyOverview.note;
+      $("routeProfileMonthlyNote").hidden = false;
+    } else if ($("routeProfileMonthlyNote")) {
+      $("routeProfileMonthlyNote").hidden = true;
     }
     if (data.coins) {
       if ($("routeProfileCoinsStat")) $("routeProfileCoinsStat").textContent = Number(data.coins.balance || 0).toLocaleString();
