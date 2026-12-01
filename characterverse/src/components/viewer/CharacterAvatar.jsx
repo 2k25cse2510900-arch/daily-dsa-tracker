@@ -140,8 +140,13 @@ function AvatarSceneFullBody({ characterData, onReady }) {
 
   useFrame(() => {
     const root = groupRef.current;
-    if (!root || frameAttemptsRef.current >= 8) return;
+    if (!root || frameAttemptsRef.current >= 10) return;
     root.updateWorldMatrix(true, true);
+    root.traverse((child) => {
+      if (child.isSkinnedMesh && typeof child.computeBoundingBox === 'function') {
+        child.computeBoundingBox();
+      }
+    });
     const box = new THREE.Box3().setFromObject(root);
     if (box.isEmpty()) return;
 
@@ -157,7 +162,7 @@ function AvatarSceneFullBody({ characterData, onReady }) {
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
     const distV = (size.y * 0.5) / Math.tan(vFov / 2);
     const distH = (size.x * 0.5) / Math.tan(hFov / 2);
-    const distance = Math.max(distV, distH) * 1.12 + size.z * 0.5;
+    const distance = Math.max(distV, distH) * 1.28 + size.z * 0.5;
 
     camera.aspect = aspect;
     camera.position.set(center.x, center.y, center.z + distance);
@@ -166,12 +171,12 @@ function AvatarSceneFullBody({ characterData, onReady }) {
     camera.far = Math.max(50, distance * 10);
     camera.updateProjectionMatrix();
 
-    if (frameAttemptsRef.current === 0 || frameAttemptsRef.current === 7) {
+    if (frameAttemptsRef.current === 0 || frameAttemptsRef.current === 9) {
       setPlatformPos({
         x: center.x,
         y: box.min.y - 0.01,
         z: center.z,
-        radius: Math.max(0.48, Math.min(0.85, Math.max(size.x, size.z) * 0.48))
+        radius: Math.max(0.45, Math.min(0.8, Math.max(size.x, size.z) * 0.45))
       });
     }
     frameAttemptsRef.current += 1;
