@@ -171,8 +171,11 @@ test("Full-body Box3 Character framing, Superman support, Ember & Gold theme, ci
   const serverJs = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   const migrationJs = fs.readFileSync(path.join(__dirname, "..", "group-migration.js"), "utf8");
 
-  // 1. Box3 bounding-box framing & explicit 100% container dimensions for all CharacterVerse characters (including Superman)
-  assert.equal(charAvatar.includes("new THREE.Box3().setFromObject(root)"), true);
+  // 1. Box3 bounding-box framing (with SkinnedMesh getVertexPosition) & explicit 100% container dimensions
+  assert.equal(charAvatar.includes("new THREE.Box3()"), true);
+  assert.equal(charAvatar.includes("child.getVertexPosition"), true);
+  assert.equal(styleCss.includes(".profile-v2-three-col"), true);
+  assert.equal(styleCss.includes(".profile-toolbar-right"), true);
   assert.equal(charAvatar.includes("resolveCharacterDataFromAppearance"), true);
   assert.equal(charAvatar.includes("camera.lookAt(center.x, center.y, center.z)"), true);
   assert.equal(charAvatar.includes("width: '100%', height: '100%'"), true);

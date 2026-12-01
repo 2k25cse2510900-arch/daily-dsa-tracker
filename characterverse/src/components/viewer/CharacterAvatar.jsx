@@ -142,17 +142,28 @@ function AvatarSceneFullBody({ characterData, onReady }) {
     const root = groupRef.current;
     if (!root || frameAttemptsRef.current >= 12) return;
     root.updateWorldMatrix(true, true);
+
+    const box = new THREE.Box3();
+    const tempV = new THREE.Vector3();
     root.traverse((child) => {
-      if (child.isSkinnedMesh) {
-        if (child.skeleton && typeof child.skeleton.update === 'function') {
-          child.skeleton.update();
+      if (!child.isMesh || child.isPoints || !child.geometry?.attributes?.position) return;
+      const posAttr = child.geometry.attributes.position;
+      const count = posAttr.count;
+      const step = Math.max(1, Math.floor(count / 600));
+      if (child.isSkinnedMesh && child.skeleton) {
+        child.skeleton.update();
+        for (let i = 0; i < count; i += step) {
+          child.getVertexPosition(i, tempV);
+          tempV.applyMatrix4(child.matrixWorld);
+          box.expandByPoint(tempV);
         }
-        if (typeof child.computeBoundingBox === 'function') {
-          child.computeBoundingBox();
+      } else {
+        for (let i = 0; i < count; i += step) {
+          tempV.fromBufferAttribute(posAttr, i).applyMatrix4(child.matrixWorld);
+          box.expandByPoint(tempV);
         }
       }
     });
-    const box = new THREE.Box3().setFromObject(root);
     if (box.isEmpty()) return;
 
     const size = new THREE.Vector3();
@@ -167,7 +178,8 @@ function AvatarSceneFullBody({ characterData, onReady }) {
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
     const distV = (size.y * 0.5) / Math.tan(vFov / 2);
     const distH = (size.x * 0.5) / Math.tan(hFov / 2);
-    const distance = Math.max(distV, distH) * 1.32 + size.z * 0.5;
+    // 1.16 padding -> character occupies ~86% of panel height, centered head-to-feet
+    const distance = Math.max(distV, distH) * 1.16 + size.z * 0.5;
 
     camera.aspect = aspect;
     camera.position.set(center.x, center.y, center.z + distance);
@@ -181,7 +193,7 @@ function AvatarSceneFullBody({ characterData, onReady }) {
         x: center.x,
         y: box.min.y - 0.01,
         z: center.z,
-        radius: Math.max(0.45, Math.min(0.8, Math.max(size.x, size.z) * 0.45))
+        radius: Math.max(0.45, Math.min(0.75, Math.max(size.x, size.z) * 0.45))
       });
     }
     frameAttemptsRef.current += 1;
