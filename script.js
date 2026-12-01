@@ -4945,7 +4945,7 @@ async function openProfileRoute(memberId, pushHistory = false) {
     }
     if (data.streaks) {
       if ($("routeProfileStreakStat")) $("routeProfileStreakStat").textContent = `${data.streaks.currentStreak}d`;
-      if ($("routeProfileLongestStreakStatCard")) $("routeProfileLongestStreakStatCard").textContent = `${data.streaks.longestStreak}d`;
+      if ($("routeProfileLongestStreakSub")) $("routeProfileLongestStreakSub").textContent = `Longest: ${data.streaks.longestStreak}d`;
       if ($("routeProfileActiveDaysStat")) $("routeProfileActiveDaysStat").textContent = `${data.streaks.totalActiveDays}`;
       if ($("routeProfileTasksStat")) $("routeProfileTasksStat").textContent = `${data.streaks.totalTasksCompleted}`;
       if ($("routeProfileTasksSub")) $("routeProfileTasksSub").textContent = `${data.streaks.totalDailyCompleted} daily · ${data.streaks.totalConceptsCompleted} concepts`;

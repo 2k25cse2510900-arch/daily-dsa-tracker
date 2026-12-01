@@ -126,52 +126,56 @@ function AvatarScene({ characterData, onReady, isHovered, autoRotate = false }) 
 function AvatarSceneFullBody({ characterData, onReady }) {
   const { camera, size: viewportSize } = useThree();
   const groupRef = useRef();
-  const [modelReadyTick, setModelReadyTick] = useState(0);
+  const frameAttemptsRef = useRef(0);
+  const [platformPos, setPlatformPos] = useState({ x: 0, y: -1.01, z: 0, radius: 0.65 });
 
   const handleModelReady = () => {
-    setModelReadyTick((t) => t + 1);
+    frameAttemptsRef.current = 0;
     onReady?.();
   };
 
   useEffect(() => {
+    frameAttemptsRef.current = 0;
+  }, [viewportSize.width, viewportSize.height, characterData?.id]);
+
+  useFrame(() => {
     const root = groupRef.current;
-    if (!root) return;
+    if (!root || frameAttemptsRef.current >= 8) return;
+    root.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(root);
+    if (box.isEmpty()) return;
 
-    const frameFromBoundingBox = () => {
-      root.updateWorldMatrix(true, true);
-      const box = new THREE.Box3().setFromObject(root);
-      if (box.isEmpty()) return;
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
 
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
+    const vFov = THREE.MathUtils.degToRad(camera.fov || 34);
+    const aspect = (viewportSize.width && viewportSize.height)
+      ? (viewportSize.width / viewportSize.height)
+      : (camera.aspect || 0.72);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    const distV = (size.y * 0.5) / Math.tan(vFov / 2);
+    const distH = (size.x * 0.5) / Math.tan(hFov / 2);
+    const distance = Math.max(distV, distH) * 1.12 + size.z * 0.5;
 
-      const vFov = THREE.MathUtils.degToRad(camera.fov || 34);
-      const aspect = (viewportSize.width && viewportSize.height)
-        ? (viewportSize.width / viewportSize.height)
-        : (camera.aspect || 0.65);
-      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-      const distV = (size.y * 0.5) / Math.tan(vFov / 2);
-      const distH = (size.x * 0.5) / Math.tan(hFov / 2);
-      const distance = Math.max(distV, distH) * 1.26 + size.z * 0.5;
+    camera.aspect = aspect;
+    camera.position.set(center.x, center.y, center.z + distance);
+    camera.lookAt(center.x, center.y, center.z);
+    camera.near = Math.max(0.05, distance * 0.05);
+    camera.far = Math.max(50, distance * 10);
+    camera.updateProjectionMatrix();
 
-      camera.aspect = aspect;
-      camera.position.set(center.x, center.y, center.z + distance);
-      camera.lookAt(center.x, center.y, center.z);
-      camera.near = Math.max(0.05, distance * 0.05);
-      camera.far = Math.max(50, distance * 10);
-      camera.updateProjectionMatrix();
-    };
-
-    frameFromBoundingBox();
-    const rafId = requestAnimationFrame(frameFromBoundingBox);
-    const timerId = setTimeout(frameFromBoundingBox, 150);
-    return () => {
-      cancelAnimationFrame(rafId);
-      clearTimeout(timerId);
-    };
-  }, [camera, viewportSize.width, viewportSize.height, characterData?.id, modelReadyTick]);
+    if (frameAttemptsRef.current === 0 || frameAttemptsRef.current === 7) {
+      setPlatformPos({
+        x: center.x,
+        y: box.min.y - 0.01,
+        z: center.z,
+        radius: Math.max(0.48, Math.min(0.85, Math.max(size.x, size.z) * 0.48))
+      });
+    }
+    frameAttemptsRef.current += 1;
+  });
 
   return (
     <>
@@ -184,6 +188,14 @@ function AvatarSceneFullBody({ characterData, onReady }) {
       <group ref={groupRef} position={[0, 0, 0]}>
         <GLBCharacter characterData={characterData} onReady={handleModelReady} />
       </group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[platformPos.x, platformPos.y, platformPos.z]}>
+        <circleGeometry args={[platformPos.radius, 48]} />
+        <meshBasicMaterial color="#ff7a24" transparent opacity={0.22} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[platformPos.x, platformPos.y - 0.002, platformPos.z]}>
+        <ringGeometry args={[platformPos.radius * 0.88, platformPos.radius, 48]} />
+        <meshBasicMaterial color="#ffd978" transparent opacity={0.45} />
+      </mesh>
     </>
   );
 }

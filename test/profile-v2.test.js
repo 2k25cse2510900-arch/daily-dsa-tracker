@@ -209,7 +209,11 @@ test("Full-body Box3 Character framing, Superman support, Ember & Gold theme, ci
   assert.equal(migrationJs.includes('$pull: { breaks: { id: "legacy-exam-break" } }'), true);
   assert.equal(serverJs.includes("detail: `${categoryLabel} · ${date}`"), true);
 
-  // 5. Navigation & sections
+  // 5. Navigation, 3-col Hero, 5 KPIs, 3-col Lower Grid, & illuminated platform
+  assert.equal(charAvatar.includes("circleGeometry"), true);
+  assert.equal(serverJs.includes("loadMergedLeetCodeMap(db, [memberId])"), true);
+  assert.equal(indexHtml.includes('class="profile-v2-hero-right"'), true);
+  assert.equal(indexHtml.includes('class="profile-v2-three-col"'), true);
   assert.equal(indexHtml.includes('id="myProfileNavBtn"'), true);
   assert.equal(indexHtml.includes('id="routeProfileHeatmapSection"'), true);
   assert.equal(indexHtml.includes('id="routeProfileBadgesSection"'), true);

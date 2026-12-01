@@ -713,13 +713,52 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
   try {
     let member = await findDashboardMemberById(memberId);
     let personal = null;
+    let groupMemberDoc = null;
+    if (!member) {
+      groupMemberDoc = await db.collection("groupMembers").findOne({ userId: memberId, status: "approved" });
+      if (groupMemberDoc) {
+        member = { id: memberId, name: groupMemberDoc.displayName || "Member" };
+      }
+    }
     if (!member && isOwner) personal = await db.collection("memberProfiles").findOne({ _id: memberId, firebaseUid: req.session.firebaseUid, deactivatedAt: { $exists: false } });
     if (!isAdminSession(req) && !isOwner && !member) return res.status(403).json({ error: "You can only view group member profiles." });
     if (!member && !personal) return res.status(404).json({ error: "Profile not found." });
-    const username = member ? profileForMember(member)?.username || null : personal?.leetCodeUsername || null;
-    const profileRecord = username ? await db.collection("leetcodeProfiles").findOne({ _id: memberId, username }, { projection: { stats: 1, status: 1, lastFetchedAt: 1 } }) : null;
-    const rawStats = profileRecord?.status === "Success" ? profileRecord.stats : null;
-    const stats = publicSolvedStats(rawStats);
+
+    const mergedLc = await loadMergedLeetCodeMap(db, [memberId]);
+    const mergedEntry = mergedLc.get(memberId);
+    const username = mergedEntry?.username
+      || (member ? profileForMember(member)?.username || null : null)
+      || personal?.leetCodeUsername
+      || null;
+
+    let profileRecord = await db.collection("leetcodeProfiles").findOne(
+      { _id: memberId },
+      { projection: { username: 1, stats: 1, status: 1, lastFetchedAt: 1 } }
+    );
+    if (profileRecord && username && profileRecord.username && profileRecord.username.toLowerCase() !== username.toLowerCase()) {
+      profileRecord = null;
+    }
+    let rawStats = (profileRecord?.status === "Success" ? profileRecord.stats : null)
+      || (mergedEntry?.stats || null);
+    let stats = publicSolvedStats(rawStats);
+    if (!stats && username) {
+      try {
+        const fetched = await fetchProfile(username);
+        if (fetched?.status === "Success" && fetched.stats) {
+          rawStats = fetched.stats;
+          stats = publicSolvedStats(rawStats);
+          if (stats) {
+            const fetchedAt = new Date();
+            await db.collection("leetcodeProfiles").updateOne(
+              { _id: memberId },
+              { $set: { _id: memberId, memberId, username, status: "Success", stats: fetched.stats, lastFetchedAt: fetchedAt } },
+              { upsert: true }
+            );
+            profileRecord = { username, stats: fetched.stats, status: "Success", lastFetchedAt: fetchedAt };
+          }
+        }
+      } catch {}
+    }
     let cvDoc = null;
     try {
       cvDoc = await ensureCharacterVerseProfile(db.collection("characterVerseProfiles"), memberId);

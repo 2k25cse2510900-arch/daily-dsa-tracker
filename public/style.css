@@ -27406,3 +27406,82 @@ body.coach-pdf-open .mobile-header {
   stroke-width: 17;
   filter: drop-shadow(0 0 6px rgba(255, 217, 120, 0.45));
 }
+
+/* Profile V2.2 Reference Layout: Wide 3-Column Hero, 5 KPI Cards, 3-Column Lower Grid */
+.leetcode-profile-shell {
+  width: min(1240px, 100%);
+}
+.profile-v2-hero-grid {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) auto;
+  gap: 22px;
+  align-items: center;
+}
+.profile-v2-portrait-stage {
+  min-height: 310px;
+  height: 330px;
+}
+.profile-v2-centre-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.profile-v2-hero-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.profile-v2-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.profile-v2-three-col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.profile-v2-three-col > .leetcode-profile-card {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+}
+.profile-v2-three-col .profile-v2-badges-grid {
+  grid-template-columns: 1fr;
+  max-height: 430px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.profile-v2-three-col .profile-daily-content {
+  max-height: 430px;
+  overflow-y: auto;
+}
+@media (max-width: 1080px) {
+  .profile-v2-hero-grid {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .profile-v2-hero-right {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .profile-v2-three-col {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .profile-v2-hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .profile-v2-portrait-stage {
+    min-height: 300px;
+    height: 320px;
+  }
+  .profile-v2-hero-right {
+    justify-content: center;
+  }
+  .profile-v2-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
