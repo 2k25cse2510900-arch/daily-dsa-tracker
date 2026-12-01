@@ -1863,10 +1863,9 @@
     <div class="leetcode-profile-shell">
       <div class="leetcode-profile-toolbar">
         <a id="profileBackToDashboard" class="leetcode-profile-back" href="/">&#8592; Back to Dashboard</a>
-        <button class="theme-toggle-btn profile-theme-toggle" id="profileThemeToggle" data-theme-toggle type="button" aria-label="Switch theme" aria-pressed="false">
+        <button class="theme-toggle-btn profile-theme-toggle" id="profileThemeToggle" data-theme-toggle type="button" title="Switch theme" aria-label="Switch theme" aria-pressed="false">
           <svg class="ui-icon theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           <svg class="ui-icon theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          <span class="theme-toggle-label">Day / Night</span>
         </button>
       </div>
 
@@ -1932,6 +1931,14 @@
                   <div class="lc-donut-center" aria-live="polite">
                     <strong id="routeProfileTotal">—</strong>
                     <small id="routeProfileTotalCaption">Total</small>
+                  </div>
+                </div>
+                <div id="routeProfileLeetCodePctBox" class="lc-pct-box" aria-label="LeetCode distribution percentages">
+                  <h4>LeetCode</h4>
+                  <div class="lc-pct-list">
+                    <div class="lc-pct-item"><span class="lc-pct-dot dot-green" aria-hidden="true"></span><strong id="routeProfileEasyPct">—</strong></div>
+                    <div class="lc-pct-item"><span class="lc-pct-dot dot-yellow" aria-hidden="true"></span><strong id="routeProfileMediumPct">—</strong></div>
+                    <div class="lc-pct-item"><span class="lc-pct-dot dot-red" aria-hidden="true"></span><strong id="routeProfileHardPct">—</strong></div>
                   </div>
                 </div>
               </div>

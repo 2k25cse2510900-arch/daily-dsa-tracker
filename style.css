@@ -27324,3 +27324,85 @@ body.coach-pdf-open .mobile-header {
 [data-theme="light"] .profile-monthly-note {
   color: #b45309;
 }
+
+/* Profile V2.2 Corrections: Icon-only Theme Toggle, Separate LeetCode % Box, Click-only Donut, Tall Full-Body Stage */
+.profile-v2-portrait-stage {
+  min-height: 430px;
+  height: 440px;
+}
+@media (max-width: 680px) {
+  .profile-v2-portrait-stage {
+    min-height: 360px;
+    height: 370px;
+  }
+}
+.profile-theme-toggle {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 10px;
+}
+.profile-theme-toggle .theme-icon-moon { display: none; }
+.profile-theme-toggle .theme-icon-sun { display: block; }
+[data-theme="light"] .profile-theme-toggle .theme-icon-moon { display: block; }
+[data-theme="light"] .profile-theme-toggle .theme-icon-sun { display: none; }
+
+.profile-v2-chart-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.lc-pct-box {
+  background: rgba(13, 12, 11, 0.45);
+  border: 1px solid rgba(255, 194, 71, 0.2);
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-width: 96px;
+}
+[data-theme="light"] .lc-pct-box {
+  background: rgba(255, 245, 224, 0.85);
+  border-color: rgba(217, 119, 6, 0.24);
+}
+.lc-pct-box h4 {
+  margin: 0 0 8px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffd978;
+}
+[data-theme="light"] .lc-pct-box h4 {
+  color: #9a3412;
+}
+.lc-pct-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lc-pct-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.lc-pct-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+.lc-pct-dot.dot-green { background: #22c55e; }
+.lc-pct-dot.dot-yellow { background: #eab308; }
+.lc-pct-dot.dot-red { background: #ef4444; }
+.lc-donut-seg:hover {
+  stroke-width: 14;
+  filter: none;
+}
+.lc-donut-seg.is-active,
+.lc-donut-seg:focus-visible {
+  stroke-width: 17;
+  filter: drop-shadow(0 0 6px rgba(255, 217, 120, 0.45));
+}

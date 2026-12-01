@@ -148,12 +148,15 @@ function AvatarSceneFullBody({ characterData, onReady }) {
       box.getCenter(center);
 
       const vFov = THREE.MathUtils.degToRad(camera.fov || 34);
-      const aspect = camera.aspect || (viewportSize.width && viewportSize.height ? viewportSize.width / viewportSize.height : 0.72);
+      const aspect = (viewportSize.width && viewportSize.height)
+        ? (viewportSize.width / viewportSize.height)
+        : (camera.aspect || 0.65);
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
       const distV = (size.y * 0.5) / Math.tan(vFov / 2);
       const distH = (size.x * 0.5) / Math.tan(hFov / 2);
-      const distance = Math.max(distV, distH) * 1.18 + size.z * 0.5;
+      const distance = Math.max(distV, distH) * 1.26 + size.z * 0.5;
 
+      camera.aspect = aspect;
       camera.position.set(center.x, center.y, center.z + distance);
       camera.lookAt(center.x, center.y, center.z);
       camera.near = Math.max(0.05, distance * 0.05);
@@ -163,7 +166,11 @@ function AvatarSceneFullBody({ characterData, onReady }) {
 
     frameFromBoundingBox();
     const rafId = requestAnimationFrame(frameFromBoundingBox);
-    return () => cancelAnimationFrame(rafId);
+    const timerId = setTimeout(frameFromBoundingBox, 150);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(timerId);
+    };
   }, [camera, viewportSize.width, viewportSize.height, characterData?.id, modelReadyTick]);
 
   return (
@@ -236,7 +243,7 @@ export default function CharacterAvatar({
     return (
       <div
         className="character-avatar-3d-root relative w-full h-full select-none"
-        style={{ pointerEvents: 'none', userSelect: 'none' }}
+        style={{ width: '100%', height: '100%', position: 'relative', pointerEvents: 'none', userSelect: 'none' }}
         aria-hidden="true"
       >
         <CanvasErrorBoundary onError={onError}>

@@ -171,20 +171,25 @@ test("Full-body Box3 Character framing, Superman support, Ember & Gold theme, ci
   const serverJs = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   const migrationJs = fs.readFileSync(path.join(__dirname, "..", "group-migration.js"), "utf8");
 
-  // 1. Box3 bounding-box framing for all CharacterVerse characters (including Superman)
+  // 1. Box3 bounding-box framing & explicit 100% container dimensions for all CharacterVerse characters (including Superman)
   assert.equal(charAvatar.includes("new THREE.Box3().setFromObject(root)"), true);
   assert.equal(charAvatar.includes("resolveCharacterDataFromAppearance"), true);
   assert.equal(charAvatar.includes("camera.lookAt(center.x, center.y, center.z)"), true);
+  assert.equal(charAvatar.includes("width: '100%', height: '100%'"), true);
 
-  // 2. Ember & Gold theme, zero purple background in profile page, and global theme toggle in toolbar
+  // 2. Ember & Gold theme, zero purple background in profile page, and icon-only theme toggle
   assert.equal(indexHtml.includes('id="profileThemeToggle"'), true);
-  assert.equal(indexHtml.includes('data-theme-toggle'), true);
+  assert.equal(indexHtml.includes('Day / Night'), false);
   const profilePageCss = styleCss.slice(styleCss.indexOf(".leetcode-profile-page {"), styleCss.indexOf(".leetcode-profile-shell {"));
   assert.equal(profilePageCss.includes("#0d0c0b"), true);
   assert.equal(profilePageCss.includes("#ebe6f0"), false);
 
-  // 3. Compact circular LeetCode chart (no Easy/Medium/Hard labels, accurate proportions, zero-data safe)
+  // 3. Compact circular LeetCode chart (zero pct text on ring, separate LeetCode % box, click-only interaction)
   assert.equal(indexHtml.includes('id="routeProfileLeetCodeChart"'), true);
+  assert.equal(indexHtml.includes('id="routeProfileLeetCodePctBox"'), true);
+  assert.equal(indexHtml.includes('<h4>LeetCode</h4>'), true);
+  assert.equal(scriptJs.includes('class="lc-donut-pct"'), false);
+  assert.equal(scriptJs.includes('pointerenter'), false);
   assert.equal(indexHtml.includes('id="routeProfileLeetCodeTitle"'), false);
   const fnStart = scriptJs.indexOf("function computeLeetCodeDonutSegments(");
   const fnEnd = scriptJs.indexOf("function renderProfileLeetCodeChart(", fnStart);
