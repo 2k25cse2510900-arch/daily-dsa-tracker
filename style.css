@@ -26464,3 +26464,399 @@ body.coach-pdf-open .mobile-header {
     justify-content: flex-start;
   }
 }
+
+/* ==========================================================
+   GROUPS V2: MEMBERS CONTROL CENTER & BREAK CALENDAR
+   ========================================================== */
+.member-leetcode-form,
+.group-settings-form,
+.group-break-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-top: 12px;
+}
+
+.member-leetcode-form input {
+  flex: 1 1 240px;
+}
+
+.group-settings-form label,
+.group-break-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-soft, #cbd5e1);
+  flex: 1 1 180px;
+}
+
+.group-settings-form input,
+.group-settings-form select,
+.group-break-form input,
+.group-break-form select {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.72);
+  color: var(--text, #f8fafc);
+  font-size: 0.9rem;
+}
+
+.break-modules-fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 8px 14px;
+  flex: 1 1 100%;
+}
+
+.break-modules-fieldset legend {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f59e0b;
+  padding: 0 6px;
+}
+
+.break-modules-fieldset label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.break-form-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.group-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.group-leave-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.leave-transfer-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.group-invitations-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group-invite-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.85rem;
+}
+
+.group-member-owner-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.btn-xs {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+}
+
+.btn.danger {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.group-breaks-list {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.break-category h5 {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #f59e0b;
+}
+
+.break-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.break-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.break-card.is-active {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.break-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.break-card-dates {
+  margin: 6px 0;
+  font-size: 0.84rem;
+  color: var(--text-soft, #cbd5e1);
+}
+
+.break-card-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.module-pill {
+  font-size: 0.74rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.break-status-active {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+}
+
+.break-status-upcoming {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+.break-status-completed {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+.break-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-break-banner {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  font-size: 0.9rem;
+}
+
+.member-leetcode-id.is-connected,
+.tiny-tag.is-connected {
+  color: #34d399;
+}
+
+.group-break-notice {
+  margin: 10px 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 176, 0, 0.35);
+  background: rgba(255, 176, 0, 0.1);
+  color: #ffd166;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+/* Members Page — Dual-theme contrast, compact spacing, and dark/light group cards */
+#membersPage {
+  display: grid;
+  gap: 16px;
+}
+
+#membersPage .group-management-panel {
+  margin: 0;
+}
+
+#membersPage .panel-heading,
+#membersPage .members-list-heading {
+  border-bottom-color: var(--ds-border);
+}
+
+#membersPage .panel-heading h3,
+#membersPage .members-list-heading h3,
+#membersPage .member-info strong,
+#membersPage .group-detail h4,
+#membersPage .group-card strong {
+  color: var(--ds-text-primary);
+}
+
+#membersPage .panel-heading p,
+#membersPage .members-list-heading p,
+#membersPage .member-info small,
+#membersPage .group-detail p,
+#membersPage .group-members,
+#membersPage .group-empty,
+#membersPage .group-card span,
+#membersPage .group-management-forms label,
+#membersPage .group-settings-form label,
+#membersPage .group-break-form label {
+  color: var(--ds-text-secondary);
+}
+
+#membersPage .tiny-tag,
+#membersPage .members-list-heading .tiny-tag {
+  background: var(--ds-bg-raised);
+  border: 1px solid var(--ds-border);
+  color: var(--ds-text-secondary);
+}
+
+#membersPage .tiny-tag.is-connected {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.1);
+}
+
+.group-header-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#membersPage .group-card,
+#membersPage .group-detail {
+  background: var(--ds-bg-subtle);
+  border: 1px solid var(--ds-border);
+  color: var(--ds-text-primary);
+  border-radius: 10px;
+}
+
+#membersPage .group-detail {
+  padding: 12px 14px;
+}
+
+#membersPage .group-management-message {
+  color: var(--ds-primary);
+  min-height: 0;
+  margin: 8px 0 0;
+}
+
+#membersPage .group-management-message:empty {
+  display: none;
+}
+
+/* Profile Monthly Overview & Activity Calendar */
+.profile-monthly-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.profile-monthly-stat {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.profile-monthly-stat span {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+}
+.profile-monthly-stat strong {
+  font-size: 1.25rem;
+}
+.profile-monthly-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.profile-cal-head {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.65;
+  padding-bottom: 4px;
+}
+.profile-cal-cell {
+  min-height: 44px;
+  border-radius: 8px;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+}
+.profile-cal-cell.is-pad,
+.profile-cal-cell.is-prejoin {
+  border-color: transparent;
+  background: transparent;
+}
+.profile-cal-cell.is-sunday,
+.profile-cal-cell.is-break {
+  opacity: 0.35;
+}
+.profile-cal-cell.is-done {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #4ade80;
+}
+.profile-cal-cell.is-missed {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #f87171;
+}
+.profile-cal-cell.is-pending {
+  background: rgba(148, 163, 184, 0.08);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+.profile-cal-cell small {
+  font-size: 0.7rem;
+  line-height: 1;
+  margin-top: 2px;
+}

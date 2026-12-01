@@ -321,22 +321,46 @@ function ensureMemberWeek(weekNumber, memberId) {
 
   const week = state.weeks[key];
 
+  // --- Structural initialisation only ---
+  // If the member's daily/concept arrays are entirely absent, create them
+  // filled with null (not "blank") so that historical unknowns are
+  // distinguishable from admin-confirmed blanks.
   if (!week.daily[memberId]) {
-    week.daily[memberId] = Array(DAYS.length).fill("blank");
+    week.daily[memberId] = Array(DAYS.length).fill(null);
   }
 
   if (!week.concepts[memberId]) {
-    week.concepts[memberId] = ["blank", "blank"];
+    week.concepts[memberId] = [null, null];
   }
 
-  week.daily[memberId] = Array.from(
-    { length: DAYS.length },
-    (_, index) => normalizeStatus(week.daily[memberId][index])
-  );
+  // Extend to canonical length if too short, padding with null.
+  // Do NOT remap existing values: null stays null, "done"/"blank"/"absent" stay as-is.
+  if (week.daily[memberId].length < DAYS.length) {
+    while (week.daily[memberId].length < DAYS.length) {
+      week.daily[memberId].push(null);
+    }
+  }
+  if (week.concepts[memberId].length < 2) {
+    while (week.concepts[memberId].length < 2) {
+      week.concepts[memberId].push(null);
+    }
+  }
 
-  week.concepts[memberId] = Array.from(
-    { length: 2 },
-    (_, index) => normalizeStatus(week.concepts[memberId][index])
+  // Clamp to canonical length (drop extra elements, should not normally occur).
+  if (week.daily[memberId].length > DAYS.length) {
+    week.daily[memberId] = week.daily[memberId].slice(0, DAYS.length);
+  }
+  if (week.concepts[memberId].length > 2) {
+    week.concepts[memberId] = week.concepts[memberId].slice(0, 2);
+  }
+
+  // Sanitise individual slots: any value that is not a known status AND not
+  // null is an unexpected value — coerce it to "blank" (safe fallback).
+  week.daily[memberId] = week.daily[memberId].map(
+    s => (s === null || STATUS_ORDER.includes(s)) ? s : "blank"
+  );
+  week.concepts[memberId] = week.concepts[memberId].map(
+    s => (s === null || STATUS_ORDER.includes(s)) ? s : "blank"
   );
 }
 
@@ -398,10 +422,17 @@ let sharedSaveQueue = Promise.resolve();
 
 function saveState() {
   if (!isAdmin || !sharedReady) return false;
+  if (!Array.isArray(state.members) || state.members.length === 0) return false;
   state.currentWeek = currentWeek;
-  const snapshot = JSON.stringify(state);
+  // validState() on the server accepts null slots, so we preserve null
+  // directly through the database -> API -> frontend -> database round trip.
+  const payload = JSON.stringify({
+    members: state.members,
+    currentWeek: state.currentWeek,
+    weeks: state.weeks
+  });
   sharedSaveQueue = sharedSaveQueue.then(async () => {
-    const response = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: snapshot });
+    const response = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: payload });
     resetSessionExpiry();
     if (response.status === 401 && isAdmin) expireLocalSession();
     if (!response.ok) throw new Error((await response.json()).error || "Save rejected.");
@@ -441,7 +472,7 @@ function countAbsent(values) {
 }
 
 function countMarked(values) {
-  return values.filter(value => value !== "blank").length;
+  return values.filter(value => value === "done" || value === "absent").length;
 }
 
 function countAllDone() {
@@ -464,25 +495,36 @@ function percentage(done, possible) {
 }
 
 function memberStats(memberId) {
-  const daily = dailyStatusesForScoring(memberId);
-  const concepts = conceptsForScoring(memberId);
+  const daily = dailyStatusesForScoring(memberId, currentWeek);
+  const concepts = conceptsForScoring(memberId, currentWeek);
+  const member = state.members.find(m => m.id === memberId) || null;
+  const dailyPossible = workingDayIndexesForMember(member, currentWeek).length;
+  const groupDailyPossible = workingDayIndexes(currentWeek).length;
+  const conceptsPossible = (dailyPossible > 0 && workingDayIndexes(currentWeek).length > 0)
+    ? (groupDailyPossible > 0 && dailyPossible < groupDailyPossible
+      ? Math.max(1, Math.round((dailyPossible / groupDailyPossible) * 2))
+      : 2)
+    : 0;
 
   const dailyDone = countDone(daily);
-  const conceptsDone = countDone(concepts);
+  const conceptsDone = Math.min(conceptsPossible, countDone(concepts));
   const overallDone = dailyDone + conceptsDone;
 
-  const possible = possibleForWeek();
+  const possible = dailyPossible + conceptsPossible;
   const marked = countMarked(daily) + countMarked(concepts);
 
   return {
     dailyDone,
+    dailyPossible,
     conceptsDone,
+    conceptsPossible,
     overallDone,
     possible,
     marked,
     dailyAbsent: countAbsent(daily),
     conceptsAbsent: countAbsent(concepts),
-    percent: percentage(overallDone, possible)
+    percent: possible ? percentage(overallDone, possible) : 0,
+    eligible: possible > 0
   };
 }
 
@@ -787,24 +829,86 @@ const MAX_WEEKS = 27;
 const PROGRAM_START = "2026-08-01";
 const CALENDAR_END = "2027-01-31";
 const FIRST_WEEK_MONDAY = new Date(2026, 6, 27);
-const DSA_PHASES = [
-  { name: "Phase 1", label: "Phase 1", start: "2026-08-01", end: "2026-08-30", tone: "phase-one" },
-  { name: "Phase 2", label: "Phase 2", start: "2026-08-31", end: null, tone: "phase-two" },
-  { name: "Phase 3", label: "Phase 3 · Special Shortened Phase", start: "2026-10-12", end: "2026-10-28", tone: "phase-three" },
-  { name: "Exam Break", label: "Exam Break", start: "2026-10-29", end: "2026-12-13", tone: "exam-break" },
-  { name: "Phase 4", label: "Phase 4", start: "2026-12-14", end: "2027-01-16", tone: "phase-four" }
-];
 let selectedCalendarDate = effectiveActivityDate(Date.now() / 1000);
 let calendarDateSelectedManually = false;
-const CALENDAR_MONTHS = Array.from({ length: 6 }, (_, index) => new Date(2026, 7 + index, 1));
 const currentMonthOffset = (new Date().getFullYear() - 2026) * 12 + new Date().getMonth() - 7;
-let calendarMonthDate = CALENDAR_MONTHS[Math.min(5, Math.max(0, currentMonthOffset))];
+let calendarMonthDate = new Date(2026, 7 + Math.min(5, Math.max(0, currentMonthOffset)), 1);
 let openPhaseName = "";
 const dateLabel = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Historical dates not recorded";
 const OFFICIAL_PAUSE_DATES = new Set();
+let activeGroupSchedule = null;
+let activeGroupMeta = null;
+
+function isLegacyActiveGroup() {
+  if (activeGroupMeta) return Boolean(activeGroupMeta.legacy || activeGroupMeta.id === "legacy-dsa-group");
+  if (groupManagementState?.activeGroupId) return groupManagementState.activeGroupId === "legacy-dsa-group";
+  return Boolean(isAdmin);
+}
+
+function groupStartDateIso() {
+  if (activeGroupSchedule?.groupStartDate && /^\d{4}-\d{2}-\d{2}$/.test(activeGroupSchedule.groupStartDate)) {
+    return activeGroupSchedule.groupStartDate;
+  }
+  if (activeGroupMeta?.groupStartDate && /^\d{4}-\d{2}-\d{2}$/.test(activeGroupMeta.groupStartDate)) {
+    return activeGroupMeta.groupStartDate;
+  }
+  return PROGRAM_START;
+}
+
+function memberStartDateIso(member) {
+  const groupStart = groupStartDateIso();
+  if (!member) return groupStart;
+  const candidate = (member.joinedDate && /^\d{4}-\d{2}-\d{2}$/.test(member.joinedDate))
+    ? member.joinedDate
+    : (typeof member.joinedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(member.joinedAt) ? member.joinedAt.slice(0, 10) : null);
+  if (!candidate) return groupStart;
+  return candidate > groupStart ? candidate : groupStart;
+}
+
+function monthBoundsIso(yearMonth) {
+  const [year, month] = yearMonth.split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const mm = String(month).padStart(2, "0");
+  return {
+    yearMonth,
+    year,
+    month,
+    daysInMonth,
+    start: `${year}-${mm}-01`,
+    end: `${year}-${mm}-${String(daysInMonth).padStart(2, "0")}`
+  };
+}
+
+function calendarMonthsList() {
+  const startYm = groupStartDateIso().slice(0, 7);
+  const endYm = CALENDAR_END.slice(0, 7);
+  const [sy, sm] = startYm.split("-").map(Number);
+  const [ey, em] = endYm.split("-").map(Number);
+  const months = [];
+  let y = sy;
+  let m = sm;
+  while ((y < ey || (y === ey && m <= em)) && months.length < 48) {
+    months.push(new Date(y, m - 1, 1));
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  return months;
+}
+
+function findActiveGroupBreakForDate(value, moduleName = "daily") {
+  if (!value) return null;
+  const breaks = Array.isArray(activeGroupSchedule?.breaks) ? activeGroupSchedule.breaks : [];
+  for (const brk of breaks) {
+    const modules = Array.isArray(brk.affectedModules) ? brk.affectedModules : [];
+    if (modules.includes(moduleName) && value >= brk.startDate && value <= brk.endDate) {
+      return brk;
+    }
+  }
+  return null;
+}
 
 function weekForDate(value) {
-  if (value < PROGRAM_START || value > CALENDAR_END) return null;
+  if (value < groupStartDateIso() || value > CALENDAR_END) return null;
   const daysSinceAnchor = Math.floor((new Date(`${value}T12:00:00`) - FIRST_WEEK_MONDAY) / 86400000);
   const week = Math.floor(daysSinceAnchor / 7) + 1;
   return week >= 1 && week <= MAX_WEEKS ? week : null;
@@ -818,14 +922,25 @@ function dateForWeekSlot(week, index) {
 
 function nonWorkingDate(value) {
   const date = new Date(`${value}T12:00:00`);
-  return date.getDay() === 0 || OFFICIAL_PAUSE_DATES.has(value) || (value >= "2026-10-29" && value <= "2026-12-13");
+  if (date.getDay() === 0 || OFFICIAL_PAUSE_DATES.has(value)) return true;
+  return Boolean(findActiveGroupBreakForDate(value, "daily"));
+}
+
+function addIsoDays(dateIso, days) {
+  if (!dateIso || !/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return null;
+  const parsed = new Date(`${dateIso}T00:00:00.000Z`);
+  parsed.setUTCDate(parsed.getUTCDate() + Number(days || 0));
+  return parsed.toISOString().slice(0, 10);
 }
 
 function scheduledWorkDate(value) {
-  const inPhaseThree = value >= "2026-10-12" && value <= "2026-10-28";
-  const inPhaseFour = value >= "2026-12-14" && value <= "2027-01-16";
-  const beforePhaseThree = value >= PROGRAM_START && value < "2026-10-12";
-  return !nonWorkingDate(value) && (beforePhaseThree || inPhaseThree || inPhaseFour);
+  if (nonWorkingDate(value)) return false;
+  return value >= groupStartDateIso() && value <= CALENDAR_END;
+}
+
+function scheduledWorkDateForMember(value, member) {
+  if (!scheduledWorkDate(value)) return false;
+  return value >= memberStartDateIso(member);
 }
 
 function futureDate(value) {
@@ -833,31 +948,83 @@ function futureDate(value) {
 }
 
 function workingDayIndexes(week = currentWeek) {
-  if (week <= 13) return DAYS.map((_, index) => index);
   return DAYS.map((_, index) => index).filter(index => scheduledWorkDate(dateForWeekSlot(week, index)));
+}
+
+function workingDayIndexesForMember(member, week = currentWeek) {
+  if (!member) return workingDayIndexes(week);
+  return DAYS.map((_, index) => index).filter(index => scheduledWorkDateForMember(dateForWeekSlot(week, index), member));
 }
 
 function dailyStatusesForScoring(memberId, week = currentWeek) {
   const statuses = getDaily(memberId);
-  return workingDayIndexes(week).map(index => statuses[index]);
+  const member = state.members.find(m => m.id === memberId) || null;
+  return workingDayIndexesForMember(member, week).map(index => statuses[index]);
 }
 
 function conceptsForScoring(memberId, week = currentWeek) {
-  return workingDayIndexes(week).length ? getConcepts(memberId) : [];
+  const member = state.members.find(m => m.id === memberId) || null;
+  return workingDayIndexesForMember(member, week).length ? getConcepts(memberId) : [];
 }
 
-function possibleForWeek(week = currentWeek) {
-  const dailyPossible = workingDayIndexes(week).length;
-  return dailyPossible + (dailyPossible ? 2 : 0);
+function possibleForWeek(week = currentWeek, memberId = null) {
+  const member = memberId ? (state.members.find(m => m.id === memberId) || null) : null;
+  const groupDailyPossible = workingDayIndexes(week).length;
+  const dailyPossible = member ? workingDayIndexesForMember(member, week).length : groupDailyPossible;
+  if (!dailyPossible || !groupDailyPossible) return 0;
+  const conceptsPossible = dailyPossible < groupDailyPossible
+    ? Math.max(1, Math.round((dailyPossible / groupDailyPossible) * 2))
+    : 2;
+  return dailyPossible + conceptsPossible;
 }
 
 function phaseForDate(value) {
-  if (value >= "2026-10-12" && value <= "2026-10-28") return DSA_PHASES[2];
-  if (value >= "2026-10-29" && value <= "2026-12-13") return DSA_PHASES[3];
-  if (value >= "2026-12-14" && value <= "2027-01-16") return DSA_PHASES[4];
-  if (value >= DSA_PHASES[0].start && value <= DSA_PHASES[0].end) return DSA_PHASES[0];
-  if (value >= DSA_PHASES[1].start && value < DSA_PHASES[2].start) return DSA_PHASES[1];
-  return null;
+  const groupStart = groupStartDateIso();
+  if (!value || value < groupStart) return null;
+  const startYm = groupStart.slice(0, 7);
+  const targetYm = value.slice(0, 7);
+  const [sy, sm] = startYm.split("-").map(Number);
+  const [ty, tm] = targetYm.split("-").map(Number);
+  const phaseNum = (ty - sy) * 12 + (tm - sm) + 1;
+  if (phaseNum < 1) return null;
+  const bounds = monthBoundsIso(targetYm);
+  const start = phaseNum === 1 ? groupStart : bounds.start;
+  const end = bounds.end;
+  const monthLabel = new Date(`${targetYm}-15T12:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  const tones = ["phase-one", "phase-two", "phase-three", "phase-four"];
+  const brk = findActiveGroupBreakForDate(value, "daily");
+  return {
+    phaseNumber: phaseNum,
+    name: `Phase ${phaseNum}`,
+    label: `Phase ${phaseNum} · ${monthLabel}`,
+    monthKey: targetYm,
+    start,
+    end,
+    tone: brk ? "exam-break" : tones[(phaseNum - 1) % tones.length],
+    isBreak: Boolean(brk),
+    activeBreak: brk || null
+  };
+}
+
+function groupMonthlyPhases() {
+  const months = calendarMonthsList();
+  const groupStart = groupStartDateIso();
+  const tones = ["phase-one", "phase-two", "phase-three", "phase-four"];
+  return months.map((dateObj, idx) => {
+    const ym = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}`;
+    const bounds = monthBoundsIso(ym);
+    const phaseNumber = idx + 1;
+    const monthLabel = dateObj.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+    return {
+      phaseNumber,
+      name: `Phase ${phaseNumber}`,
+      label: `Phase ${phaseNumber} · ${monthLabel}`,
+      monthKey: ym,
+      start: phaseNumber === 1 ? groupStart : bounds.start,
+      end: bounds.end,
+      tone: tones[idx % tones.length]
+    };
+  });
 }
 
 function daysBetween(from, to) {
@@ -865,10 +1032,20 @@ function daysBetween(from, to) {
 }
 
 function currentScheduleSummary(today) {
+  const activeBreak = activeGroupSchedule?.activeDailyBreak || findActiveGroupBreakForDate(today, "daily");
   const phase = phaseForDate(today);
-  if (today >= "2026-10-29" && today <= "2026-12-13") return { title: "Exam Break — No Phase Work Scheduled", detail: `${dateLabel(DSA_PHASES[3].start)}–${dateLabel(DSA_PHASES[3].end)}` };
-  if (!phase) return today < PROGRAM_START ? { title: `Program starts ${dateLabel(PROGRAM_START)}`, detail: `Today · ${dateLabel(today)}` } : { title: `Program schedule complete · Phase 4 ended ${dateLabel(DSA_PHASES[4].end)}`, detail: `Today · ${dateLabel(today)}` };
-  if (!phase.end) return { title: `${phase.label} · since ${dateLabel(phase.start)} · end date unavailable`, detail: `Today · ${dateLabel(today)}` };
+  if (activeBreak) {
+    return {
+      title: `${activeBreak.name} — Paused (${phase ? phase.label : "Break"})`,
+      detail: `${dateLabel(activeBreak.startDate)}–${dateLabel(activeBreak.endDate)} · ${activeBreak.timezone || "Asia/Kolkata"}`
+    };
+  }
+  const groupStart = groupStartDateIso();
+  if (!phase) {
+    return today < groupStart
+      ? { title: `Group starts ${dateLabel(groupStart)}`, detail: `Today · ${dateLabel(today)}` }
+      : { title: "Normal Schedule · Mon–Sat Active", detail: `Today · ${dateLabel(today)}` };
+  }
   const range = `${phase.label} · ${dateLabel(phase.start)}–${dateLabel(phase.end)}`;
   const remaining = daysBetween(today, phase.end);
   const days = remaining === 0 ? "Ends today" : `${remaining} days remaining`;
@@ -876,11 +1053,11 @@ function currentScheduleSummary(today) {
 }
 
 function weekRangeLabel(week) {
-  const slots = Array.from({ length: 6 }, (_, index) => dateForWeekSlot(week, index)).filter(value => value >= PROGRAM_START && value <= CALENDAR_END);
+  const groupStart = groupStartDateIso();
+  const slots = Array.from({ length: 6 }, (_, index) => dateForWeekSlot(week, index)).filter(value => value >= groupStart && value <= CALENDAR_END);
   if (!slots.length) return `Week ${week} · no scheduled dates`;
   const work = slots.filter(scheduledWorkDate);
-  const phaseBreak = slots.every(value => nonWorkingDate(value) || value > "2027-01-16");
-  if (phaseBreak) return `Week ${week} · ${dateLabel(slots[0])}–${dateLabel(slots.at(-1))} · no phase work scheduled`;
+  if (!work.length) return `Week ${week} · ${dateLabel(slots[0])}–${dateLabel(slots.at(-1))} · no phase work scheduled`;
   return `Week ${week} · ${dateLabel(slots[0])}–${dateLabel(slots.at(-1))} · ${work.length} scheduled working day${work.length === 1 ? "" : "s"}`;
 }
 
@@ -888,9 +1065,10 @@ function updateWeek(week, preferredDate = null) {
   calendarDateSelectedManually = true;
   currentWeek = Math.max(1, Math.min(MAX_WEEKS, week));
   state.currentWeek = currentWeek;
+  const groupStart = groupStartDateIso();
   const date = preferredDate && weekForDate(preferredDate) === currentWeek
     ? preferredDate
-    : Array.from({ length: 6 }, (_, index) => dateForWeekSlot(currentWeek, index)).find(value => value >= PROGRAM_START && value <= CALENDAR_END) || PROGRAM_START;
+    : Array.from({ length: 6 }, (_, index) => dateForWeekSlot(currentWeek, index)).find(value => value >= groupStart && value <= CALENDAR_END) || groupStart;
   selectedCalendarDate = date;
   calendarMonthDate = new Date(`${date}T12:00:00`);
   if (isAdmin) { ensureAllData(); saveState(); renderAll(); }
@@ -904,22 +1082,28 @@ function renderPhaseTracker() {
   const today = isoDate(new Date());
   const current = currentScheduleSummary(today);
   const selectedPhase = phaseForDate(selectedCalendarDate);
+  const selectedBreak = findActiveGroupBreakForDate(selectedCalendarDate, "daily");
   const selectedNote = nonWorkingDate(selectedCalendarDate)
-    ? selectedCalendarDate >= "2026-10-29" && selectedCalendarDate <= "2026-12-13" ? "Exam Break — No Phase Work Scheduled" : OFFICIAL_PAUSE_DATES.has(selectedCalendarDate) ? "Official pause — no phase work scheduled" : "Sunday — Non-working day"
-    : selectedPhase?.label || selectedPhase?.name || (selectedCalendarDate > "2027-01-16" ? "Program schedule complete" : "Historical phase boundary unavailable");
+    ? selectedBreak ? `${selectedBreak.name} — Paused` : OFFICIAL_PAUSE_DATES.has(selectedCalendarDate) ? "Official pause — no phase work scheduled" : "Sunday — Non-working day"
+    : selectedPhase?.label || selectedPhase?.name || "Normal Schedule";
   $("phaseSummary").textContent = current.title;
   $("phaseToday").textContent = current.detail;
   const selectionSummary = $("phaseSelectionSummary");
   selectionSummary.hidden = selectedCalendarDate === today;
   selectionSummary.textContent = selectionSummary.hidden ? "" : `Selected · ${dateLabel(selectedCalendarDate)} · ${selectedNote}`;
-  const statuses = new Map(DSA_PHASES.map(phase => {
-    const active = today >= phase.start && (phase.end ? today <= phase.end : today < DSA_PHASES[2].start);
+  const phaseRows = groupMonthlyPhases();
+  const statuses = new Map(phaseRows.map(phase => {
+    const active = today >= phase.start && today <= phase.end;
     return [phase.name, active ? "Current" : today < phase.start ? "Upcoming" : "Complete"];
   }));
-  $("phaseList").innerHTML = DSA_PHASES.map(phase => {
-    const range = phase.end ? `${dateLabel(phase.start)} – ${dateLabel(phase.end)}` : `Starts ${dateLabel(phase.start)} · end boundary unavailable`;
-    return `<button type="button" class="phase-row ${phase.tone}${openPhaseName === phase.name ? " is-open" : ""}" data-phase="${phase.name}" aria-expanded="${openPhaseName === phase.name}" aria-controls="phaseCalendar"><span><b>${phase.label}</b><small>${range}</small></span><span class="phase-status">${statuses.get(phase.name)}</span><span aria-hidden="true">${openPhaseName === phase.name ? "−" : "+"}</span></button>`;
-  }).join("");
+  const breaksList = Array.isArray(activeGroupSchedule?.breaks) ? activeGroupSchedule.breaks : [];
+  const breaksSummaryMarkup = breaksList.length
+    ? `<p class="phase-schedule-note">Configured breaks: ${breaksList.map(b => `${escapeHTML(b.name)} (${dateLabel(b.startDate)}–${dateLabel(b.endDate)})`).join(" · ")}. Breaks never extend monthly phases.</p>`
+    : "";
+  $("phaseList").innerHTML = phaseRows.map(phase => {
+    const range = `${dateLabel(phase.start)} – ${dateLabel(phase.end)}`;
+    return `<button type="button" class="phase-row ${phase.tone}${openPhaseName === phase.name ? " is-open" : ""}" data-phase="${escapeHTML(phase.name)}" aria-expanded="${openPhaseName === phase.name}" aria-controls="phaseCalendar"><span><b>${escapeHTML(phase.label)}</b><small>${range}</small></span><span class="phase-status">${statuses.get(phase.name)}</span><span aria-hidden="true">${openPhaseName === phase.name ? "−" : "+"}</span></button>`;
+  }).join("") + breaksSummaryMarkup;
   renderPhaseCalendar();
   $("selectedWeekLabel").textContent = weekRangeLabel(currentWeek);
   $("previousWeekBtn").disabled = currentWeek <= 1;
@@ -929,37 +1113,64 @@ function renderPhaseTracker() {
 
 function renderPhaseCalendar() {
   const monthSelect = $("calendarMonth");
-  if (!monthSelect.options.length) CALENDAR_MONTHS.forEach(month => { const option = document.createElement("option"); option.value = `${month.getFullYear()}-${month.getMonth()}`; option.textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" }); monthSelect.append(option); });
-  monthSelect.value = `${calendarMonthDate.getFullYear()}-${calendarMonthDate.getMonth()}`;
+  const months = calendarMonthsList();
+  const monthKeys = months.map(m => `${m.getFullYear()}-${m.getMonth()}`);
+  const existingKeys = Array.from(monthSelect.options).map(o => o.value);
+  if (monthKeys.join(",") !== existingKeys.join(",")) {
+    monthSelect.innerHTML = "";
+    months.forEach(month => {
+      const option = document.createElement("option");
+      option.value = `${month.getFullYear()}-${month.getMonth()}`;
+      option.textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+      monthSelect.append(option);
+    });
+  }
+  const activeKey = `${calendarMonthDate.getFullYear()}-${calendarMonthDate.getMonth()}`;
+  if (monthKeys.includes(activeKey)) {
+    monthSelect.value = activeKey;
+  } else if (months.length) {
+    calendarMonthDate = new Date(months[0].getFullYear(), months[0].getMonth(), 1);
+    monthSelect.value = `${calendarMonthDate.getFullYear()}-${calendarMonthDate.getMonth()}`;
+  }
   const year = calendarMonthDate.getFullYear(), month = calendarMonthDate.getMonth();
   const offset = new Date(year, month, 1).getDay();
   const days = new Date(year, month + 1, 0).getDate();
+  const groupStart = groupStartDateIso();
   const cells = Array.from({ length: Math.ceil((offset + days) / 7) * 7 }, (_, index) => {
     const day = index - offset + 1;
     if (day < 1 || day > days) return `<span class="calendar-empty" role="gridcell" aria-hidden="true"></span>`;
     const date = new Date(year, month, day), value = isoDate(date), phase = phaseForDate(value);
-    const classes = ["calendar-day", phase?.tone || "", date.getDay() === 0 ? "is-sunday" : "", value === selectedCalendarDate ? "is-selected" : "", value === isoDate(new Date()) ? "is-today" : "", futureDate(value) ? "is-future" : "", OFFICIAL_PAUSE_DATES.has(value) ? "is-pause" : "", value < PROGRAM_START || value > CALENDAR_END ? "is-outside-range" : ""].filter(Boolean).join(" ");
-    const stateLabel = value >= "2026-10-29" && value <= "2026-12-13" ? "Exam Break — no phase work scheduled" : OFFICIAL_PAUSE_DATES.has(value) ? "Official pause" : date.getDay() === 0 ? "Sunday — non-working day" : phase?.label || phase?.name || (value < PROGRAM_START ? "Before program start" : value > "2027-01-16" ? "No phase work scheduled" : "Historical phase boundary unavailable");
+    const brk = findActiveGroupBreakForDate(value, "daily");
+    const outsideRange = value < groupStart || value > CALENDAR_END;
+    const classes = ["calendar-day", phase?.tone || "", date.getDay() === 0 ? "is-sunday" : "", value === selectedCalendarDate ? "is-selected" : "", value === isoDate(new Date()) ? "is-today" : "", futureDate(value) ? "is-future" : "", OFFICIAL_PAUSE_DATES.has(value) ? "is-pause" : "", outsideRange ? "is-outside-range" : ""].filter(Boolean).join(" ");
+    const stateLabel = brk ? `${brk.name} — paused` : OFFICIAL_PAUSE_DATES.has(value) ? "Official pause" : date.getDay() === 0 ? "Sunday — non-working day" : phase?.label || phase?.name || (value < groupStart ? "Before group start" : "Normal Schedule");
     const label = `${date.toLocaleDateString(undefined, { dateStyle: "full" })}, ${stateLabel}${value === todayDate() ? ", today" : ""}${value === selectedCalendarDate ? ", selected" : ""}`;
-    return `<button role="gridcell" type="button" class="${classes}" data-date="${value}" aria-label="${label}" aria-pressed="${value === selectedCalendarDate}" ${value < PROGRAM_START || value > CALENDAR_END ? "disabled" : ""}>${day}</button>`;
+    return `<button role="gridcell" type="button" class="${classes}" data-date="${value}" aria-label="${label}" aria-pressed="${value === selectedCalendarDate}" ${outsideRange ? "disabled" : ""}>${day}</button>`;
   });
   $("calendarGrid").innerHTML = cells.join("");
-  const atStart = year === 2026 && month === 7, atEnd = year === 2027 && month === 0;
+  const firstMonth = months[0];
+  const lastMonth = months[months.length - 1];
+  const atStart = firstMonth ? (year === firstMonth.getFullYear() && month === firstMonth.getMonth()) : true;
+  const atEnd = lastMonth ? (year === lastMonth.getFullYear() && month === lastMonth.getMonth()) : true;
   $("previousMonthBtn").disabled = atStart;
   $("nextMonthBtn").disabled = atEnd;
-  $("calendarBoundaryMessage").textContent = atStart ? "August 2026 is the first supported month." : atEnd ? "January 2027 is the last supported month." : "";
+  $("calendarBoundaryMessage").textContent = atStart && firstMonth
+    ? `${firstMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })} is the first month.`
+    : atEnd && lastMonth
+      ? `${lastMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })} is the last supported month.`
+      : "";
 }
 
 function todayDate() { return isoDate(new Date()); }
 
 function selectCalendarDate(value) {
-  if (value < PROGRAM_START || value > CALENDAR_END) return;
+  if (value < groupStartDateIso() || value > CALENDAR_END) return;
   calendarDateSelectedManually = true;
   selectedCalendarDate = value;
   const date = new Date(`${value}T12:00:00`);
   calendarMonthDate = new Date(date.getFullYear(), date.getMonth(), 1);
   const week = weekForDate(value);
-  if (week !== currentWeek) updateWeek(week, value);
+  if (week && week !== currentWeek) updateWeek(week, value);
   else { renderPhaseTracker(); if (activePage === "daily") { renderDailyTable(); loadDailyActivityStatus(); } }
 }
 
@@ -967,8 +1178,9 @@ function initializePhaseTracker() {
   $("phaseToggle").addEventListener("click", event => {
     const expanded = event.currentTarget.getAttribute("aria-expanded") === "true";
     if (!expanded && !openPhaseName) {
-      const phase = phaseForDate(selectedCalendarDate) || phaseForDate(todayDate()) || DSA_PHASES[0];
-      openPhaseName = phase.name;
+      const phases = groupMonthlyPhases();
+      const phase = phaseForDate(selectedCalendarDate) || phaseForDate(todayDate()) || phases[0];
+      openPhaseName = phase?.name || "";
     }
     event.currentTarget.setAttribute("aria-expanded", String(!expanded));
     event.currentTarget.textContent = expanded ? "📅 Open Phase Calendar" : "Close Calendar";
@@ -979,7 +1191,7 @@ function initializePhaseTracker() {
   $("phaseList").addEventListener("click", event => {
     const row = event.target.closest("[data-phase]"); if (!row) return;
     openPhaseName = openPhaseName === row.dataset.phase ? "" : row.dataset.phase;
-    const phase = DSA_PHASES.find(item => item.name === openPhaseName);
+    const phase = groupMonthlyPhases().find(item => item.name === openPhaseName);
     if (phase?.start) calendarMonthDate = new Date(`${phase.start}T12:00:00`);
     $("phaseCalendar").hidden = !openPhaseName;
     renderPhaseTracker();
@@ -991,13 +1203,25 @@ function initializePhaseTracker() {
     event.preventDefault();
     const date = new Date(`${event.target.dataset.date || selectedCalendarDate}T12:00:00`);
     date.setDate(date.getDate() + moves[event.key]);
-    if (date < new Date("2026-08-01T00:00:00") || date > new Date("2027-01-31T23:59:59")) return;
-    selectCalendarDate(isoDate(date));
-    requestAnimationFrame(() => $("calendarGrid").querySelector(`[data-date="${isoDate(date)}"]`)?.focus());
+    const nextIso = isoDate(date);
+    if (nextIso < groupStartDateIso() || nextIso > CALENDAR_END) return;
+    selectCalendarDate(nextIso);
+    requestAnimationFrame(() => $("calendarGrid").querySelector(`[data-date="${nextIso}"]`)?.focus());
   });
   $("calendarMonth").addEventListener("change", event => { const [year, month] = event.target.value.split("-").map(Number); calendarMonthDate = new Date(year, month, 1); renderPhaseCalendar(); });
-  $("previousMonthBtn").addEventListener("click", () => { if (calendarMonthDate.getFullYear() === 2026 && calendarMonthDate.getMonth() === 7) return; calendarMonthDate = new Date(calendarMonthDate.getFullYear(), calendarMonthDate.getMonth() - 1, 1); renderPhaseCalendar(); });
-  $("nextMonthBtn").addEventListener("click", () => { if (calendarMonthDate.getFullYear() === 2027 && calendarMonthDate.getMonth() === 0) return; calendarMonthDate = new Date(calendarMonthDate.getFullYear(), calendarMonthDate.getMonth() + 1, 1); renderPhaseCalendar(); });
+  $("previousMonthBtn").addEventListener("click", () => {
+    const firstMonth = calendarMonthsList()[0];
+    if (firstMonth && calendarMonthDate.getFullYear() === firstMonth.getFullYear() && calendarMonthDate.getMonth() === firstMonth.getMonth()) return;
+    calendarMonthDate = new Date(calendarMonthDate.getFullYear(), calendarMonthDate.getMonth() - 1, 1);
+    renderPhaseCalendar();
+  });
+  $("nextMonthBtn").addEventListener("click", () => {
+    const months = calendarMonthsList();
+    const lastMonth = months[months.length - 1];
+    if (lastMonth && calendarMonthDate.getFullYear() === lastMonth.getFullYear() && calendarMonthDate.getMonth() === lastMonth.getMonth()) return;
+    calendarMonthDate = new Date(calendarMonthDate.getFullYear(), calendarMonthDate.getMonth() + 1, 1);
+    renderPhaseCalendar();
+  });
   $("returnTodayBtn").addEventListener("click", () => selectCalendarDate(todayDate()));
   $("previousWeekBtn").addEventListener("click", () => { if (currentWeek > 1) updateWeek(currentWeek - 1); });
   $("nextWeekBtn").addEventListener("click", () => { if (currentWeek < MAX_WEEKS) updateWeek(currentWeek + 1); });
@@ -1050,7 +1274,10 @@ function statusButton(status, attributes) {
 }
 
 function cycleStatus(status) {
-  const index = STATUS_ORDER.indexOf(status);
+  // null (historically unknown) is treated as "blank" for cycling purposes:
+  // the first admin click on an unknown slot produces "done".
+  const normalised = STATUS_ORDER.includes(status) ? status : "blank";
+  const index = STATUS_ORDER.indexOf(normalised);
   return STATUS_ORDER[(index + 1) % STATUS_ORDER.length];
 }
 
@@ -1104,7 +1331,8 @@ function renderDailyTable() {
 
   for (const member of state.members) {
     const daily = getDaily(member.id);
-    const workIndexes = workingDayIndexes(currentWeek);
+    const memberStart = memberStartDateIso(member);
+    const workIndexes = workingDayIndexesForMember(member, currentWeek);
     const isComplete = workIndexes.length > 0 && countDone(workIndexes.map(index => daily[index])) === workIndexes.length;
 
     html += `
@@ -1114,7 +1342,7 @@ function renderDailyTable() {
             <span class="member-avatar">${escapeHTML(getInitials(member.name))}</span>
             <span class="member-cell-info">
               <strong>${escapeHTML(member.name)}</strong>
-              <small>${escapeHTML(member.role || "Member")}</small>
+              <small>${escapeHTML(member.role === "Leader" || member.role === "owner" || member.rawRole === "owner" ? "Admin" : (member.role || "Member"))}</small>
             </span>
           </div>
         </td>
@@ -1122,16 +1350,22 @@ function renderDailyTable() {
 
     daily.forEach((status, index) => {
       const date = dateForWeekSlot(currentWeek, index);
-      const scheduled = scheduledWorkDate(date);
+      const beforeJoin = date < memberStart;
+      const scheduled = !beforeJoin && scheduledWorkDate(date);
+      const dayBreak = findActiveGroupBreakForDate(date, "daily");
       html += `
         <td>
-          ${scheduled ? statusButton(status, {
-            "data-status-kind": "daily",
-            "data-member-id": member.id,
-            "data-index": index,
-            "data-date": date,
-            ...(futureDate(date) ? { "disabled": "disabled" } : {})
-          }) : `<span class="no-work-cell">${date >= "2026-10-29" && date <= "2026-12-13" ? "Exam break" : "No phase work"}</span>`}
+          ${beforeJoin
+            ? ""
+            : scheduled
+              ? statusButton(status, {
+                  "data-status-kind": "daily",
+                  "data-member-id": member.id,
+                  "data-index": index,
+                  "data-date": date,
+                  ...(futureDate(date) ? { "disabled": "disabled" } : {})
+                })
+              : `<span class="no-work-cell">${dayBreak ? escapeHTML(dayBreak.name) : "No phase work"}</span>`}
         </td>
       `;
     });
@@ -1152,7 +1386,7 @@ function renderDailyTable() {
   const allDaily = state.members.flatMap(member => dailyStatusesForScoring(member.id));
   $("dailyCount").textContent = nonWorkingDate(selectedCalendarDate)
     ? `${dateLabel(selectedCalendarDate)} is a non-working day. The table shows this record's other weekdays.`
-    : `${countDone(allDaily)} completed · ${countAbsent(allDaily)} not submitted · ${allDaily.filter(value => value === "blank").length} unmarked`;
+    : `${countDone(allDaily)} completed · ${countAbsent(allDaily)} not submitted · ${allDaily.filter(value => value === null || value === "blank").length} unmarked`;
   const activityButton = $("refreshLeetCodeActivityBtn");
   if (activityButton) activityButton.disabled = !isAdmin || leetcodeActivityRefreshInProgress || !scheduledWorkDate(selectedCalendarDate) || futureDate(selectedCalendarDate);
   renderLeetCodeActivitySummary();
@@ -1285,7 +1519,12 @@ function initializeLeetCodeActivityControls() {
 
 function renderConceptTable() {
   const table = $("conceptTable");
-  const weekHasWork = workingDayIndexes(currentWeek).length > 0;
+  const conceptsPaused = Boolean(
+    viewerPageData?.page === "concepts"
+      ? viewerPageData.conceptsScheduled === false
+      : activeGroupSchedule?.activeConceptsBreak
+  );
+  const weekHasWork = !conceptsPaused && workingDayIndexes(currentWeek).length > 0;
 
   let html = `
     <thead>
@@ -1314,7 +1553,7 @@ function renderConceptTable() {
             <span class="member-avatar">${escapeHTML(getInitials(member.name))}</span>
             <span class="member-cell-info">
               <strong>${escapeHTML(member.name)}</strong>
-              <small>${escapeHTML(member.role || "Member")}</small>
+              <small>${escapeHTML(member.role === "Leader" || member.role === "owner" || member.rawRole === "owner" ? "Admin" : (member.role || "Member"))}</small>
             </span>
           </div>
         </td>
@@ -1346,7 +1585,7 @@ function renderConceptTable() {
 
   const allConcepts = state.members.flatMap(member => getConcepts(member.id));
   $("conceptCount").textContent =
-    `${countDone(allConcepts)} proofs completed · ${countAbsent(allConcepts)} not submitted · ${allConcepts.filter(value => value === "blank").length} unmarked`;
+    `${countDone(allConcepts)} proofs completed · ${countAbsent(allConcepts)} not submitted · ${allConcepts.filter(value => value === null || value === "blank").length} unmarked`;
   if (typeof initWeeklyConceptUI === "function") {
     initWeeklyConceptUI(currentWeek, "admin");
   }
@@ -1373,11 +1612,18 @@ function renderOverviewActivityAndContext({
 
   if ($("overviewGreeting")) {
     const rawName = memberProfile?.name ? memberProfile.name.replace(/\s*\(ADMIN\)\s*$/i, "").trim() : "";
-    $("overviewGreeting").textContent = rawName ? `Welcome back, ${rawName}.` : "Your consistency, at a glance.";
+    const groupLabel = activeGroupMeta?.name ? ` · ${activeGroupMeta.name}` : "";
+    const roleLabel = activeGroupMeta?.role ? ` (${activeGroupMeta.role === "owner" ? "Admin" : "Member"})` : "";
+    $("overviewGreeting").textContent = rawName ? `Welcome back, ${rawName}${groupLabel}${roleLabel}.` : "Your consistency, at a glance.";
   }
   if ($("overviewPhasePill")) {
     const isBreak = !workingDays.length;
-    $("overviewPhasePill").textContent = isBreak ? "EXAM BREAK · NO SCHEDULED WORK" : (phase ? phase.name.toUpperCase() : `WEEK ${week}`);
+    const activeBreak = activeGroupSchedule?.activeDailyBreak || findActiveGroupBreakForDate(selectedCalendarDate, "daily");
+    $("overviewPhasePill").textContent = isBreak
+      ? `${(activeBreak?.name || "BREAK").toUpperCase()} · PAUSED`
+      : activeGroupMeta?.name
+        ? `${activeGroupMeta.name.toUpperCase()} · WEEK ${week}`
+        : (phase ? phase.name.toUpperCase() : `WEEK ${week}`);
     $("overviewPhasePill").classList.toggle("is-break", isBreak);
   }
   if ($("overviewScheduleMeta")) {
@@ -1387,7 +1633,7 @@ function renderOverviewActivityAndContext({
     $("overviewHeroDoneValue").textContent = overallPossible ? `${overallDone}/${overallPossible}` : "0/0";
   }
   if ($("overviewHeroPctValue")) {
-    $("overviewHeroPctValue").textContent = overallPossible ? `${Math.round((overallDone / overallPossible) * 100)}%` : "Break";
+    $("overviewHeroPctValue").textContent = overallPossible ? `${Math.round((overallDone / overallPossible) * 100)}%` : (totalMembers ? "Paused" : "0%");
   }
   if (activePage === "overview") {
     document.body?.classList?.add("is-overview-active");
@@ -1416,11 +1662,14 @@ function renderOverviewActivityAndContext({
       ? state.members.map(m => ({ name: m.name, ...memberStats(m.id) })).sort((a, b) => b.overallDone - a.overallDone || a.name.localeCompare(b.name))
       : [...summaryRows].map(r => ({ name: r.name, overallDone: r.overallDone, percent: r.percent })).sort((a, b) => b.overallDone - a.overallDone || String(a.name).localeCompare(String(b.name)));
     const leader = rankedLeaders[0];
-    const todayHeadline = !workingDays.length
-      ? "Exam break — 0 scheduled tasks"
-      : dayCompleted !== null
-        ? `${dayCompleted}/${totalMembers} completed on ${dateLabel(selectedCalendarDate)}`
-        : `${dailyDone}/${dailyPossible} daily submissions logged`;
+    const activeBreak = activeGroupSchedule?.activeDailyBreak || findActiveGroupBreakForDate(selectedCalendarDate, "daily");
+    const todayHeadline = !totalMembers
+      ? "No active group selected"
+      : !workingDays.length
+        ? `${activeBreak?.name || "Scheduled break"} — 0 tasks due`
+        : dayCompleted !== null
+          ? `${dayCompleted}/${totalMembers} completed on ${dateLabel(selectedCalendarDate)}`
+          : `${dailyDone}/${dailyPossible} daily submissions logged`;
     const leaderLine = leader && overallPossible
       ? `${escapeHTML(leader.name)} (${leader.percent ?? 0}%)`
       : "No active scores yet";
@@ -1754,23 +2003,35 @@ function renderMembers() {
   $("memberCountTag").textContent = `${state.members.length} MEMBER${state.members.length === 1 ? "" : "S"}`;
 
   if (!state.members.length) {
-    container.innerHTML = `<div class="empty-state"><strong>No members registered</strong>No members found in the active group.</div>`;
+    container.innerHTML = `<div class="empty-state"><strong>No members yet</strong>Create a solo or team group above, or join an existing group with an invitation code.</div>`;
     return;
   }
 
-  container.innerHTML = state.members.map((member, index) => {
+  const activeGroup = groupManagementState.detail?.group || activeGroupMeta;
+  const isGroupOwner = Boolean(activeGroup && !activeGroup.legacy && (activeGroup.role === "owner" || activeGroup.ownerId === memberProfile?.id));
+
+  container.innerHTML = state.members.map((member) => {
     const isLeader = member.role === "Leader" || member.role === "owner" || member.rawRole === "owner";
-    const roleLabel = isLeader ? "LEADER" : "MEMBER";
+    const roleLabel = isLeader ? "ADMIN" : "MEMBER";
+    const lc = leetcodeProfiles[member.id];
+    const isSelf = Boolean(memberProfile?.id && member.id === memberProfile.id);
+    const ownerMemberControls = isGroupOwner && !isSelf
+      ? `<div class="group-member-owner-actions">
+           <button class="btn btn-light btn-xs" type="button" data-transfer-owner="${escapeHTML(member.id)}" data-member-name="${escapeHTML(member.name)}">Make Admin</button>
+           <button class="btn btn-light btn-xs danger" type="button" data-remove-group-member="${escapeHTML(member.id)}" data-member-name="${escapeHTML(member.name)}">Remove</button>
+         </div>`
+      : "";
     return `
     <article class="managed-member">
       <a class="member-avatar member-profile-open" href="/profile/${encodeURIComponent(member.id)}" data-open-profile="${escapeHTML(member.id)}" aria-label="Open ${escapeHTML(member.name)}'s profile">${escapeHTML(getInitials(member.name))}</a>
       <div class="member-info">
         <div class="member-name-row">
-          <strong><a class="member-name-profile member-profile-open" href="/profile/${encodeURIComponent(member.id)}" data-open-profile="${escapeHTML(member.id)}">${escapeHTML(member.name)}</a></strong>
+          <strong><a class="member-name-profile member-profile-open" href="/profile/${encodeURIComponent(member.id)}" data-open-profile="${escapeHTML(member.id)}">${escapeHTML(member.name)}${isSelf ? " (You)" : ""}</a></strong>
           <span class="tiny-tag ${isLeader ? 'is-leader' : ''}">${escapeHTML(roleLabel)}</span>
         </div>
-        ${leetcodeProfiles[member.id]?.username ? `<a class="member-leetcode-id" href="${escapeHTML(leetcodeProfiles[member.id].profileUrl || `https://leetcode.com/u/${encodeURIComponent(leetcodeProfiles[member.id].username)}/`)}" target="_blank" rel="noopener noreferrer">${escapeHTML(leetcodeProfiles[member.id].username)}</a>` : `<small class="member-leetcode-id unavailable">Not linked</small>`}
+        ${lc?.username ? `<a class="member-leetcode-id is-connected" href="${escapeHTML(lc.profileUrl || `https://leetcode.com/u/${encodeURIComponent(lc.username)}/`)}" target="_blank" rel="noopener noreferrer">LeetCode: ${escapeHTML(lc.username)}</a>` : `<small class="member-leetcode-id unavailable">LeetCode: Not connected</small>`}
       </div>
+      ${ownerMemberControls}
       <div class="member-actions-menu" ${isAdmin ? "" : "hidden"}>
         <button class="member-actions-trigger" type="button" data-member-menu="${escapeHTML(member.id)}" aria-expanded="false" aria-controls="member-actions-${escapeHTML(member.id)}">Manage</button>
         <div class="member-actions" id="member-actions-${escapeHTML(member.id)}" hidden>
@@ -1811,6 +2072,17 @@ function renderMembers() {
     if (button.dataset.memberAction === "remove") removeMember(member);
     if (button.dataset.memberAction === "firebase-link") updateMemberFirebaseLink(member);
     if (button.dataset.memberAction === "email-link") openMemberEmailDialog(member);
+    });
+    container.addEventListener("click", event => {
+      const transferBtn = event.target.closest("[data-transfer-owner]");
+      if (transferBtn) {
+        void transferGroupOwnership(transferBtn.dataset.transferOwner, transferBtn.dataset.memberName);
+        return;
+      }
+      const removeBtn = event.target.closest("[data-remove-group-member]");
+      if (removeBtn) {
+        void removeGroupMemberByOwner(removeBtn.dataset.removeGroupMember, removeBtn.dataset.memberName);
+      }
     });
     document.addEventListener("click", event => {
       if (!container.contains(event.target)) closeMemberActionMenus(container);
@@ -2178,11 +2450,117 @@ function mountLeaderboardPodiumAvatars(members = []) {
   });
 }
 
+let leaderboardPeriodMode = "week";
+let leaderboardSelectedMonth = "";
+let monthlyLeaderboardCache = null;
+
+function setLeaderboardHeaderState({ mode, label, note, subtitle, tableTitle, headHtml }) {
+  if ($("leaderboardWeek")) $("leaderboardWeek").textContent = label;
+  if ($("leaderboardPeriodNote")) $("leaderboardPeriodNote").textContent = note;
+  if ($("leaderboardPodiumSubtitle")) $("leaderboardPodiumSubtitle").textContent = subtitle;
+  if ($("leaderboardTableTitle")) $("leaderboardTableTitle").textContent = tableTitle;
+  if ($("leaderboardTableHead")) $("leaderboardTableHead").innerHTML = headHtml;
+  if ($("leaderboardMonthWrap")) $("leaderboardMonthWrap").hidden = mode !== "month";
+}
+
+function populateLeaderboardMonthOptions(availableMonths = [], selectedMonth = "") {
+  const select = $("leaderboardMonth");
+  if (!select) return;
+  const list = Array.isArray(availableMonths) ? availableMonths : [];
+  const nextKeys = list.map(m => m.month).join(",");
+  const existingKeys = Array.from(select.options).map(o => o.value).join(",");
+  if (nextKeys !== existingKeys) {
+    select.innerHTML = list.map(m => `<option value="${escapeHTML(m.month)}">${escapeHTML(m.label)}</option>`).join("");
+  }
+  if (selectedMonth && list.some(m => m.month === selectedMonth)) {
+    select.value = selectedMonth;
+  } else if (list.length) {
+    select.value = list[list.length - 1].month;
+  }
+}
+
+function renderMonthlyLeaderboard(data) {
+  monthlyLeaderboardCache = data;
+  leaderboardSelectedMonth = data.month || leaderboardSelectedMonth;
+  populateLeaderboardMonthOptions(data.availableMonths || [], leaderboardSelectedMonth);
+  const statusLabel = data.finalized ? "Archived Final Standings" : "In Progress";
+  setLeaderboardHeaderState({
+    mode: "month",
+    label: (data.monthLabel || data.month || "MONTH").toUpperCase(),
+    note: `${data.monthLabel || data.month} · ${statusLabel} · Calculated from each member's eligible days only.`,
+    subtitle: "Qualified members with at least 75% eligible-day completion",
+    tableTitle: `${data.monthLabel || data.month} rankings`,
+    headHtml: "<tr><th>RANK</th><th>MEMBER NAME</th><th>ELIGIBLE DAYS</th><th>COMPLETED</th><th>CONCEPTS</th><th>COMPLETION</th></tr>"
+  });
+  $("leaderboardSummary").innerHTML = `
+    <div class="leaderboard-stat"><span>PARTICIPANTS</span><strong>${data.participants}</strong></div>
+    <div class="leaderboard-stat"><span>HIGHEST RATE</span><strong>${data.highest}%</strong></div>
+    <div class="leaderboard-stat"><span>QUALIFIED</span><strong>${data.qualified}</strong></div>`;
+  const qualified = (data.members || []).filter(member => member.qualified && member.rank <= 3);
+  const podium = $("leaderboardPodium");
+  const podiumSection = $("leaderboardPodiumSection");
+  if (podiumSection) podiumSection.classList.toggle("is-empty", qualified.length === 0);
+  podium.dataset.podiumKey = qualified.length ? `leaderboard:month:${data.month}:${qualified.map(member => `${member.rank}:${member.name}:${member.completionRate}`).join("|")}` : "";
+  podium.innerHTML = qualified.map(member => podiumCard(member, member.rank, `${member.completionRate}%`)).join("") || `<div class="leaderboard-empty">No members have reached the 75% qualification threshold yet this month.</div>`;
+  mountLeaderboardPodiumAvatars(qualified);
+  $("leaderboardRows").innerHTML = (data.members || []).map(member => {
+    const rankCell = member.qualified ? rankBadgeMarkup(member.rank) : `<span class="leaderboard-unqualified">Keep Going</span>`;
+    const className = member.qualified && member.rank <= 3 ? `leaderboard-rank-${member.rank}` : "";
+    const hasEligible = member.eligibleDays > 0 && member.completionRate !== null && member.completionRate !== undefined;
+    const value = consistencyPresentation(hasEligible ? member.completionRate : null);
+    return `<tr class="${className}"><td>${rankCell}</td><td><strong>${escapeHTML(member.name)}</strong></td><td>${member.eligibleDays}</td><td>${member.completedDays}/${member.eligibleDays}</td><td>${member.conceptsCompleted}/${member.conceptsPossible}</td><td>${consistencyMeterMarkup(hasEligible ? member.completionRate : null, `${member.name} completion`)}<small class="${value.tone}">${hasEligible ? value.text : "Not yet eligible"} ${hasEligible ? perfectBadgeMarkup(value) : ""}</small></td></tr>`;
+  }).join("") || `<tr><td colspan="6">No members yet.</td></tr>`;
+}
+
+async function loadMonthlyLeaderboard(month = leaderboardSelectedMonth) {
+  const qs = month ? `&month=${encodeURIComponent(month)}` : "";
+  const groupQs = groupManagementState?.activeGroupId ? `&groupId=${encodeURIComponent(groupManagementState.activeGroupId)}` : "";
+  const data = await apiRequest(`/api/page-data/leaderboard?week=${currentWeek}&mode=month${qs}${groupQs}`);
+  renderMonthlyLeaderboard(data);
+}
+
+function initializeLeaderboardControls() {
+  const modeSelect = $("leaderboardMode");
+  const monthSelect = $("leaderboardMonth");
+  if (modeSelect) {
+    modeSelect.addEventListener("change", () => {
+      leaderboardPeriodMode = modeSelect.value === "month" ? "month" : "week";
+      if (leaderboardPeriodMode === "month") {
+        loadMonthlyLeaderboard(leaderboardSelectedMonth).catch(error => showToast(error.message, "error"));
+      } else {
+        renderLeaderboard();
+      }
+    });
+  }
+  if (monthSelect) {
+    monthSelect.addEventListener("change", () => {
+      leaderboardSelectedMonth = monthSelect.value;
+      if (leaderboardPeriodMode === "month") {
+        loadMonthlyLeaderboard(leaderboardSelectedMonth).catch(error => showToast(error.message, "error"));
+      }
+    });
+  }
+}
+
 function renderViewerLeaderboard(data) {
+  if (data?.mode === "month") {
+    return renderMonthlyLeaderboard(data);
+  }
+  if (leaderboardPeriodMode === "month") {
+    loadMonthlyLeaderboard(leaderboardSelectedMonth).catch(error => showToast(error.message, "error"));
+    return;
+  }
   const dailyPossible = workingDayIndexes(data.week).length;
   const conceptsPossible = dailyPossible ? 2 : 0;
   const totalPossiblePoints = possibleForWeek(data.week);
-  $("leaderboardWeek").textContent = `WEEK ${data.week}`;
+  setLeaderboardHeaderState({
+    mode: "week",
+    label: `WEEK ${data.week}`,
+    note: "Weekly rankings across daily consistency and concept mastery (prorated for mid-week joiners).",
+    subtitle: "Qualified members with at least 75% completion",
+    tableTitle: "Weekly rankings",
+    headHtml: "<tr><th>RANK</th><th>MEMBER NAME</th><th>DAILY SUBMISSIONS</th><th>WEEKLY CONCEPTS</th><th>TOTAL SCORE</th><th>COMPLETION</th></tr>"
+  });
   $("leaderboardSummary").innerHTML = `
     <div class="leaderboard-stat"><span>PARTICIPANTS</span><strong>${data.participants}</strong></div>
     <div class="leaderboard-stat"><span>HIGHEST SCORE</span><strong>${data.highest}/${totalPossiblePoints}</strong></div>
@@ -2197,41 +2575,55 @@ function renderViewerLeaderboard(data) {
   $("leaderboardRows").innerHTML = data.members.map(member => {
     const rankCell = member.qualified ? rankBadgeMarkup(member.rank) : `<span class="leaderboard-unqualified">Keep Going</span>`;
     const className = member.qualified && member.rank <= 3 ? `leaderboard-rank-${member.rank}` : "";
-    const value = consistencyPresentation(totalPossiblePoints ? member.percent : null);
-    return `<tr class="${className}"><td>${rankCell}</td><td><strong>${escapeHTML(member.name)}</strong></td><td>${member.dailyDone}/${dailyPossible}</td><td>${member.conceptsDone}/${conceptsPossible}</td><td><strong>${member.score}/${totalPossiblePoints}</strong></td><td>${consistencyMeterMarkup(totalPossiblePoints ? member.percent : null, `${member.name} completion`)}<small class="${value.tone}">${totalPossiblePoints ? value.text : "No scheduled work"} ${totalPossiblePoints ? perfectBadgeMarkup(value) : ""}</small></td></tr>`;
+    const memberPossible = member.possible ?? totalPossiblePoints;
+    const memberDailyPossible = member.dailyPossible ?? dailyPossible;
+    const memberConceptsPossible = member.conceptsPossible ?? conceptsPossible;
+    const value = consistencyPresentation(memberPossible ? member.percent : null);
+    return `<tr class="${className}"><td>${rankCell}</td><td><strong>${escapeHTML(member.name)}</strong></td><td>${member.dailyDone}/${memberDailyPossible}</td><td>${member.conceptsDone}/${memberConceptsPossible}</td><td><strong>${member.score}/${memberPossible}</strong></td><td>${consistencyMeterMarkup(memberPossible ? member.percent : null, `${member.name} completion`)}<small class="${value.tone}">${memberPossible ? value.text : "Not yet eligible"} ${memberPossible ? perfectBadgeMarkup(value) : ""}</small></td></tr>`;
   }).join("") || `<tr><td colspan="6">No members yet.</td></tr>`;
 }
 
 function renderLeaderboard() {
+  if (leaderboardPeriodMode === "month") {
+    loadMonthlyLeaderboard(leaderboardSelectedMonth).catch(error => showToast(error.message, "error"));
+    return;
+  }
   if (!isAdmin && viewerPageData?.page === "leaderboard") {
     return renderViewerLeaderboard(viewerPageData);
   }
   const tbody = $("leaderboardRows");
   const podium = $("leaderboardPodium");
-  const eligibleMinimum = possibleForWeek() ? Math.ceil(possibleForWeek() * 0.75) : Infinity;
-  $("leaderboardWeek").textContent = `WEEK ${currentWeek}`;
+  setLeaderboardHeaderState({
+    mode: "week",
+    label: `WEEK ${currentWeek}`,
+    note: "Weekly rankings across daily consistency and concept mastery (prorated for mid-week joiners).",
+    subtitle: "Qualified members with at least 75% completion",
+    tableTitle: "Weekly rankings",
+    headHtml: "<tr><th>RANK</th><th>MEMBER NAME</th><th>DAILY SUBMISSIONS</th><th>WEEKLY CONCEPTS</th><th>TOTAL SCORE</th><th>COMPLETION</th></tr>"
+  });
 
   const rankings = state.members.map(member => ({
     name: member.name,
     ...memberStats(member.id)
-  })).sort((a, b) => b.overallDone - a.overallDone ||
-    a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-  const eligible = rankings.filter(member => member.overallDone >= eligibleMinimum);
+  })).sort((a, b) =>
+    (b.eligible ? b.percent : -1) - (a.eligible ? a.percent : -1) ||
+    b.overallDone - a.overallDone ||
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+  );
+  const eligible = rankings.filter(member => member.eligible && member.percent >= 75);
 
-  let previousScore = null;
+  let previousPercent = null;
   let denseRank = 0;
   eligible.forEach(member => {
-    if (member.overallDone !== previousScore) {
+    if (member.percent !== previousPercent) {
       denseRank += 1;
-      previousScore = member.overallDone;
+      previousPercent = member.percent;
     }
     member.rank = denseRank;
   });
 
   const participants = state.members.length;
   const highest = rankings.length ? Math.max(...rankings.map(member => member.overallDone)) : 0;
-  const dailyPossible = workingDayIndexes(currentWeek).length;
-  const conceptsPossible = dailyPossible ? 2 : 0;
   const totalPossiblePoints = possibleForWeek();
   $("leaderboardSummary").innerHTML = `
     <div class="leaderboard-stat"><span>PARTICIPANTS</span><strong>${participants}</strong></div>
@@ -2254,19 +2646,19 @@ function renderLeaderboard() {
   mountLeaderboardPodiumAvatars(podiumMembers);
 
   tbody.innerHTML = rankings.map(member => {
-    const isEligible = member.overallDone >= eligibleMinimum;
+    const isEligible = member.eligible && member.percent >= 75;
     const rank = isEligible ? member.rank : null;
     const placeClass = rank && rank <= 3 ? ` leaderboard-rank-${rank}` : "";
-    const value = consistencyPresentation(member.percent);
+    const value = consistencyPresentation(member.eligible ? member.percent : null);
     const rankCell = rank ? rankBadgeMarkup(rank) : `<span class="leaderboard-unqualified">Keep Going</span>`;
     return `
       <tr class="${placeClass.trim()}">
         <td>${rankCell}</td>
         <td><strong>${escapeHTML(member.name)}</strong></td>
-        <td>${member.dailyDone}/${dailyPossible}</td>
-        <td>${member.conceptsDone}/${conceptsPossible}</td>
-        <td><strong>${member.overallDone}/${totalPossiblePoints}</strong></td>
-        <td>${consistencyMeterMarkup(member.percent, `${member.name} completion`)}<small class="${value.tone}">${value.text} ${perfectBadgeMarkup(value)}</small></td>
+        <td>${member.dailyDone}/${member.dailyPossible}</td>
+        <td>${member.conceptsDone}/${member.conceptsPossible}</td>
+        <td><strong>${member.overallDone}/${member.possible}</strong></td>
+        <td>${consistencyMeterMarkup(member.eligible ? member.percent : null, `${member.name} completion`)}<small class="${value.tone}">${member.eligible ? value.text : "Not yet eligible"} ${member.eligible ? perfectBadgeMarkup(value) : ""}</small></td>
       </tr>
     `;
   }).join("");
@@ -2316,10 +2708,16 @@ function renderReport() {
     `;
   }).join("");
 
+  const activeReportBreak = activeGroupSchedule?.activeReportBreak || null;
+  const breakNoticeHtml = activeReportBreak
+    ? `<div class="report-break-banner"><strong>${escapeHTML(activeReportBreak.name)} Active</strong> (${escapeHTML(activeReportBreak.startDate)} – ${escapeHTML(activeReportBreak.endDate)} · ${escapeHTML(activeReportBreak.timezone)}) — Weekly Report is paused for new break slots while preserving all historical data and streaks.</div>`
+    : "";
+
   report.innerHTML = `
+    ${breakNoticeHtml}
     <div class="report-header">
       <div>
-        <div class="report-brand">DSA COMMUNITY · ADMIN REPORT</div>
+        <div class="report-brand">${escapeHTML((activeGroupMeta?.name || "DSA COMMUNITY").toUpperCase())} · WEEKLY REPORT</div>
         <h2>Weekly Progress Report</h2>
         <p>Week ${currentWeek} · Daily coding submissions and concept proofs</p>
       </div>
@@ -2510,16 +2908,20 @@ function renderDailyWorkspace(data) {
   dailyWorkspaceData = data;
   const connection = data?.connection || null;
   const workspace = data?.workspace || null;
+  const activeBreak = data?.activeBreak || activeGroupSchedule?.activeDailyBreak || null;
   $("dailyWorkspaceUsername").value = connection?.username || "";
   $("dailyWorkspaceDisconnect").hidden = !connection || connection.status === "legacy";
-  $("dailyWorkspaceSync").disabled = !connection;
+  $("dailyWorkspaceSync").disabled = !connection || Boolean(activeBreak);
   const activityDate = workspace?.activityDate || data?.activityDate || "Unavailable";
   $("dailyWorkspaceActivityDate").value = /^\d{4}-\d{2}-\d{2}$/.test(activityDate) ? activityDate : "";
-  $("dailyWorkspaceDate").textContent = `Activity day: ${activityDate} (05:30 AM IST cutoff)`;
+  $("dailyWorkspaceDate").textContent = `Activity day: ${activityDate} (${data?.groupTimezone || "Asia/Kolkata"})`;
   const sourceNotice = workspace?.sourceWindowMayBeIncomplete ? ` The public response reached its ${workspace.sourceLimit}-submission limit, so this day may be incomplete.` : "";
-  $("dailyWorkspaceStatus").textContent = connection
-    ? `${connection.status === "legacy" ? "Legacy mapping available; synchronize to verify it." : "Connected to " + connection.username + "."} ${workspace ? `Last successful sync: ${workspaceTimestamp(workspace.lastSyncedAt)}.` : "No workspace has been synchronized yet."}${workspace?.syncStatus === "failed" ? ` Latest sync failed: ${workspace.syncError}.` : ""}${sourceNotice}`
-    : "Connect your public LeetCode username to create today’s private workspace.";
+  const breakNotice = activeBreak ? ` Daily submission sync is paused during ${activeBreak.name} (${activeBreak.startDate} to ${activeBreak.endDate}, ${activeBreak.timezone}).` : "";
+  $("dailyWorkspaceStatus").textContent = activeBreak
+    ? `${breakNotice.trim()} Historical private workspaces remain viewable.`
+    : connection
+      ? `${connection.status === "legacy" ? "Legacy mapping available; synchronize to verify it." : "Connected to " + connection.username + "."} ${workspace ? `Last successful sync: ${workspaceTimestamp(workspace.lastSyncedAt)}.` : "No workspace has been synchronized yet."}${workspace?.syncStatus === "failed" ? ` Latest sync failed: ${workspace.syncError}.` : ""}${sourceNotice}`
+      : "Connect your public LeetCode username to create today’s private workspace.";
   $("dailyWorkspaceSummary").innerHTML = workspace ? [
     ["Attempts", workspace.submissionCount], ["Accepted", workspace.acceptedCount], ["Other verdicts", workspace.otherVerdictCount]
   ].map(([label, value]) => `<article><span>${label}</span><strong>${Number(value) || 0}</strong></article>`).join("") : "";
@@ -2533,7 +2935,9 @@ function renderDailyWorkspace(data) {
 
 async function loadDailyWorkspace(activityDate = null) {
   if (!isMember) return;
-  const path = activityDate ? `/api/daily-workspace/${encodeURIComponent(activityDate)}` : "/api/daily-workspace/current";
+  const activeGid = groupManagementState?.activeGroupId || activeGroupMeta?.id || null;
+  const basePath = activityDate ? `/api/daily-workspace/${encodeURIComponent(activityDate)}` : "/api/daily-workspace/current";
+  const path = activeGid ? `${basePath}?groupId=${encodeURIComponent(activeGid)}` : basePath;
   try { renderDailyWorkspace(await apiRequest(path)); }
   catch (error) {
     $("dailyWorkspaceStatus").textContent = error.message || "Daily workspace is temporarily unavailable.";
@@ -2555,9 +2959,14 @@ function initializeDailyWorkspace() {
   });
   $("dailyWorkspaceSync").addEventListener("click", async () => {
     $("dailyWorkspaceSync").disabled = true;
-    try { renderDailyWorkspace(await apiRequest("/api/daily-workspace/sync", { method: "POST", body: "{}" })); }
+    const activeGid = groupManagementState?.activeGroupId || activeGroupMeta?.id || null;
+    const syncPath = activeGid ? `/api/daily-workspace/sync?groupId=${encodeURIComponent(activeGid)}` : "/api/daily-workspace/sync";
+    try { renderDailyWorkspace(await apiRequest(syncPath, { method: "POST", body: "{}" })); }
     catch (error) { $("dailyWorkspaceStatus").textContent = error.message; }
-    finally { $("dailyWorkspaceSync").disabled = !dailyWorkspaceData?.connection; }
+    finally {
+      const hasActiveBreak = Boolean(dailyWorkspaceData?.activeBreak || activeGroupSchedule?.activeDailyBreak);
+      $("dailyWorkspaceSync").disabled = !dailyWorkspaceData?.connection || hasActiveBreak;
+    }
   });
   $("dailyWorkspaceDisconnect").addEventListener("click", async () => {
     try { await apiRequest("/api/leetcode/connection", { method: "DELETE", body: "{}" }); await loadDailyWorkspace(); showToast("LeetCode account disconnected. Existing private workspaces were retained."); }
@@ -2578,7 +2987,7 @@ function groupManagementMessage(message = "") {
 
 function groupStatusLabel(group) {
   if (group.legacy) return "Legacy group";
-  return group.active ? "Active" : "Pending — invite and approve one more member to activate";
+  return group.memberCount === 1 ? "Active · Solo group" : "Active · Team group";
 }
 
 function renderGroupManagement() {
@@ -2589,9 +2998,11 @@ function renderGroupManagement() {
 
   const forms = $("groupManagementForms");
   const pendingCard = $("groupPendingRequestCard");
+  const titleEl = $("groupManagementTitle");
   const subtitle = $("groupManagementSubtitle");
   const list = $("groupManagementList");
-  const { groups, activeGroupId, detail, pendingRequest } = groupManagementState;
+  const roleBadge = $("groupRoleBadge");
+  const { groups, detail, pendingRequest } = groupManagementState;
 
   const hasGroup = groups.length > 0;
   const hasPending = Boolean(pendingRequest);
@@ -2599,44 +3010,68 @@ function renderGroupManagement() {
   if (hasGroup) {
     if (forms) forms.hidden = true;
     if (pendingCard) pendingCard.hidden = true;
-    const isOwner = detail?.group?.role === "owner";
-    if (subtitle) {
-      subtitle.textContent = isOwner
-        ? "Your active learning group (Group Leader) · Manage members and requests."
-        : "Your active learning group · Member view.";
-    }
+    const activeGroup = detail?.group || groups[0];
+    const isOwner = activeGroup?.role === "owner";
+    if (titleEl) titleEl.textContent = activeGroup?.name || "Group";
+    if (roleBadge) roleBadge.textContent = activeGroup?.legacy ? "LEGACY" : isOwner ? "ADMIN" : "MEMBER";
+    if (subtitle) subtitle.hidden = true;
 
-    const cards = groups.map(group => `<article class="group-card is-selected">
-      <div><strong>${escapeHTML(group.name)}</strong><span>${escapeHTML(groupStatusLabel(group))} · ${group.memberCount}/${group.maxMembers} members</span></div>
-      <span class="tiny-tag">${group.legacy ? "LEGACY" : group.role === "owner" ? "LEADER" : "MEMBER"}</span>
-    </article>`).join("");
+    const activeInvitesHtml = isOwner && !detail?.group?.legacy && (detail?.invitations || []).length
+      ? `<div class="group-invitations-list"><h5>Active Invitations</h5>${detail.invitations.map(inv => `<div class="group-invite-row"><span>Code active · expires ${new Date(inv.expiresAt).toLocaleDateString()}</span><button class="btn btn-light btn-xs" type="button" data-revoke-invitation="${escapeHTML(inv.id)}">Revoke</button></div>`).join("")}</div>`
+      : "";
 
-    const ownerControls = detail?.group?.role === "owner"
+    const ownerControls = isOwner
       ? `<div class="group-owner-actions">
-          ${!detail.group.legacy ? `<button class="btn btn-primary" id="createGroupInvitation" type="button">Generate Invitation Token</button>` : `<p class="group-members"><em>Legacy group membership is synchronized with the community dashboard.</em></p>`}
+          ${!detail.group.legacy ? `<button class="btn btn-primary" id="createGroupInvitation" type="button">Generate Invitation Code</button>` : `<p class="group-members"><em>Legacy group membership is synchronized with the community dashboard.</em></p>`}
+          ${activeInvitesHtml}
           ${(detail.pendingRequests || []).length ? `<h5>Pending Membership Requests</h5>` + (detail.pendingRequests || []).map(request => `<div class="group-request"><span>${escapeHTML(request.displayName)}</span><button class="btn btn-light" data-group-decision="approve" data-user-id="${escapeHTML(request.userId)}" type="button">Approve</button><button class="btn btn-light" data-group-decision="reject" data-user-id="${escapeHTML(request.userId)}" type="button">Reject</button></div>`).join("") : !detail.group.legacy ? "<p class=\"group-empty\">No pending membership requests.</p>" : ""}
         </div>`
       : "";
 
+    const otherMembers = (detail?.members || []).filter(m => m.userId !== memberProfile?.id);
+    const leaveControls = detail?.group && !detail.group.legacy
+      ? `<div class="group-leave-controls">
+          ${isOwner && otherMembers.length
+            ? `<label class="leave-transfer-label">Transfer Admin &amp; Leave:
+                <select id="leaveNewOwnerSelect">
+                  <option value="">Select new admin…</option>
+                  ${otherMembers.map(m => `<option value="${escapeHTML(m.userId)}">${escapeHTML(m.displayName)}</option>`).join("")}
+                </select>
+              </label>`
+            : ""}
+          <button class="btn btn-light danger" id="leaveGroupBtn" type="button">${isOwner && !otherMembers.length ? "Disband Solo Group" : "Leave Group"}</button>
+        </div>`
+      : "";
+
     const details = detail?.group ? `<section class="group-detail">
-      <h4>${escapeHTML(detail.group.name)}</h4>
-      <p>${escapeHTML(groupStatusLabel(detail.group))}</p>
-      <p class="group-members"><strong>Members:</strong> ${detail.members.map(member => `${escapeHTML(member.displayName)}${member.role === "owner" ? " (leader)" : ""}`).join(" · ")}</p>
+      <div class="group-detail-head">
+        <div>
+          <p>${escapeHTML(groupStatusLabel(detail.group))} · ${detail.members.length}/${detail.group.maxMembers} members</p>
+        </div>
+        ${leaveControls}
+      </div>
       ${ownerControls}
     </section>` : "";
 
-    list.innerHTML = `${cards}${details}`;
+    list.innerHTML = details;
     $("createGroupInvitation")?.addEventListener("click", createGroupInvitation);
+    $("leaveGroupBtn")?.addEventListener("click", leaveActiveGroup);
     list.querySelectorAll("[data-group-decision]").forEach(button => button.addEventListener("click", () => decideGroupRequest(button.dataset.userId, button.dataset.groupDecision)));
+    list.querySelectorAll("[data-revoke-invitation]").forEach(button => button.addEventListener("click", () => revokeGroupInvitation(button.dataset.revokeInvitation)));
   } else if (hasPending) {
     if (forms) forms.hidden = true;
-    if (subtitle) subtitle.textContent = "Your membership request is currently awaiting owner approval.";
+    if (titleEl) titleEl.textContent = "Groups";
+    if (roleBadge) roleBadge.textContent = "PENDING";
+    if (subtitle) {
+      subtitle.hidden = false;
+      subtitle.textContent = "Your membership request is currently awaiting group admin approval.";
+    }
     if (pendingCard) {
       pendingCard.hidden = false;
       pendingCard.innerHTML = `<article class="group-card is-pending">
         <div>
           <strong>${escapeHTML(pendingRequest.groupName || "Learning Group")}</strong>
-          <span>Your request to join this group is pending owner approval. You will gain access once the group leader approves your request.</span>
+          <span>Your request to join this group is pending admin approval. You will gain access once approved.</span>
           <small>Requested: ${new Date(pendingRequest.requestedAt).toLocaleString()}</small>
         </div>
         <span class="tiny-tag">PENDING APPROVAL</span>
@@ -2646,8 +3081,126 @@ function renderGroupManagement() {
   } else {
     if (forms) forms.hidden = false;
     if (pendingCard) pendingCard.hidden = true;
-    if (subtitle) subtitle.textContent = "You have not joined a learning group yet. Choose an option below:";
-    list.innerHTML = "<p class=\"group-empty\">You are not a member of any group yet. Create your own group above or enter an invitation code to request joining an existing group.</p>";
+    if (titleEl) titleEl.textContent = "Groups";
+    if (roleBadge) roleBadge.textContent = "NO GROUP";
+    if (subtitle) {
+      subtitle.hidden = false;
+      subtitle.textContent = "Create a solo or team group, or join one with an invitation code.";
+    }
+    list.innerHTML = "";
+  }
+  renderGroupSchedule();
+}
+
+function renderGroupSchedule() {
+  const panel = $("groupSchedulePanel");
+  if (!panel) return;
+  const activeGroup = groupManagementState.detail?.group || activeGroupMeta;
+  const hasGroup = Boolean(activeGroup?.id || (isAdmin && isLegacyActiveGroup()));
+  const canEdit = Boolean((isMember && groupManagementState.detail?.group?.role === "owner") || (isAdmin && isLegacyActiveGroup()));
+  panel.hidden = !hasGroup || !canEdit;
+  if (!hasGroup || !canEdit) return;
+
+  const schedule = activeGroupSchedule || activeGroup?.schedule || { timezone: "Asia/Kolkata", breaks: [], activeBreaks: [], upcomingBreaks: [], completedBreaks: [] };
+
+  if ($("groupTimezoneTag")) $("groupTimezoneTag").textContent = schedule.timezone || "Asia/Kolkata";
+  if ($("groupSettingsEditor")) $("groupSettingsEditor").hidden = !canEdit;
+  if ($("groupBreakFormWrap")) $("groupBreakFormWrap").hidden = !canEdit;
+
+  if (canEdit) {
+    if ($("groupSettingsTimezone")) $("groupSettingsTimezone").value = schedule.timezone || "Asia/Kolkata";
+  }
+
+  const listEl = $("groupBreaksList");
+  if (!listEl) return;
+  const allBreaks = Array.isArray(schedule.breaks) ? schedule.breaks : [];
+  if (!allBreaks.length) {
+    listEl.innerHTML = `<div class="empty-state"><strong>No breaks configured</strong>Normal Mon–Sat activity is active. ${canEdit ? "Use the form above to schedule an exam, holiday, or custom break." : ""}</div>`;
+    return;
+  }
+
+  const renderGroup = (title, items, statusClass) => {
+    if (!items.length) return "";
+    return `<div class="break-category"><h5>${escapeHTML(title)} (${items.length})</h5><div class="break-cards">${items.map(b => `
+      <article class="break-card ${statusClass}">
+        <div class="break-card-main">
+          <div class="break-card-title">
+            <strong>${escapeHTML(b.name)}</strong>
+            <span class="tiny-tag">${escapeHTML((b.type || "custom").toUpperCase())}</span>
+            <span class="tiny-tag break-status-${escapeHTML(b.status)}">${escapeHTML(b.status.toUpperCase())}</span>
+          </div>
+          <p class="break-card-dates">${escapeHTML(b.startDate)} → ${escapeHTML(b.endDate)} · ${escapeHTML(b.timezone || schedule.timezone || "Asia/Kolkata")}</p>
+          <div class="break-card-modules">${(b.affectedModules || []).map(m => `<span class="module-pill">${escapeHTML(m === "daily" ? "Daily Submission" : m === "concepts" ? "Weekly Concept" : "Weekly Report")}</span>`).join("")}</div>
+        </div>
+        ${canEdit ? `<div class="break-card-actions">
+          <button class="btn btn-light btn-xs" type="button" data-edit-break="${escapeHTML(b.id)}">Edit</button>
+          <button class="btn btn-light btn-xs danger" type="button" data-delete-break="${escapeHTML(b.id)}">Delete</button>
+        </div>` : ""}
+      </article>`).join("")}</div></div>`;
+  };
+
+  const active = allBreaks.filter(b => b.status === "active");
+  const upcoming = allBreaks.filter(b => b.status === "upcoming");
+  const completed = allBreaks.filter(b => b.status === "completed");
+  listEl.innerHTML = [
+    renderGroup("Active Breaks", active, "is-active"),
+    renderGroup("Upcoming Breaks", upcoming, "is-upcoming"),
+    renderGroup("Completed Breaks", completed, "is-completed")
+  ].filter(Boolean).join("");
+
+  if (canEdit) {
+    listEl.querySelectorAll("[data-edit-break]").forEach(btn => btn.addEventListener("click", () => {
+      const brk = allBreaks.find(b => b.id === btn.dataset.editBreak);
+      if (!brk) return;
+      $("groupBreakEditId").value = brk.id;
+      $("groupBreakName").value = brk.name;
+      $("groupBreakType").value = brk.type || "custom";
+      $("groupBreakStart").value = brk.startDate;
+      $("groupBreakEnd").value = brk.endDate;
+      document.querySelectorAll('input[name="breakModule"]').forEach(cb => {
+        cb.checked = (brk.affectedModules || []).includes(cb.value);
+      });
+      $("groupBreakFormTitle").textContent = `Edit Break: ${brk.name}`;
+      $("groupBreakSubmitBtn").textContent = "Update Break";
+      $("groupBreakCancelEditBtn").hidden = false;
+    }));
+    listEl.querySelectorAll("[data-delete-break]").forEach(btn => btn.addEventListener("click", () => deleteGroupBreak(btn.dataset.deleteBreak)));
+  }
+}
+
+async function loadMyLeetCodeConnection() {
+  const panel = $("memberLeetCodePanel");
+  const cornerBadge = $("memberLeetCodeCornerBadge");
+  if (!isMember) {
+    if (panel) panel.hidden = true;
+    if (cornerBadge) cornerBadge.hidden = true;
+    return;
+  }
+  try {
+    const { connection } = await apiRequest("/api/leetcode/connection");
+    const tag = $("memberLeetCodeStatusTag");
+    const input = $("memberLeetCodeInput");
+    const disconnectBtn = $("memberLeetCodeDisconnectBtn");
+    if (connection?.username) {
+      if (panel) panel.hidden = true;
+      if (cornerBadge) {
+        cornerBadge.textContent = `LC: ${connection.username}`;
+        cornerBadge.hidden = false;
+      }
+      if (tag) { tag.textContent = `CONNECTED: ${connection.username}`; tag.classList.add("is-connected"); }
+      if (input) input.value = connection.username;
+      if (disconnectBtn) disconnectBtn.hidden = connection.status === "legacy";
+    } else {
+      if (panel) panel.hidden = false;
+      if (cornerBadge) cornerBadge.hidden = true;
+      if (tag) { tag.textContent = "NOT CONNECTED"; tag.classList.remove("is-connected"); }
+      if (input) input.value = "";
+      if (disconnectBtn) disconnectBtn.hidden = true;
+    }
+  } catch (error) {
+    if (panel) panel.hidden = false;
+    if (cornerBadge) cornerBadge.hidden = true;
+    if ($("memberLeetCodeMessage")) $("memberLeetCodeMessage").textContent = error.message;
   }
 }
 
@@ -2656,6 +3209,7 @@ async function loadGroupMembers(groupId) {
   if (!targetId) {
     state.members = [];
     renderMembers();
+    renderGroupSchedule();
     return;
   }
   try {
@@ -2668,11 +3222,22 @@ async function loadGroupMembers(groupId) {
       joinedAt: m.joinedAt
     }));
     leetcodeProfiles = data.leetcode || {};
+    activeGroupMeta = {
+      id: data.groupId,
+      name: data.groupName,
+      legacy: Boolean(data.legacy),
+      role: data.role,
+      ownerId: data.ownerId,
+      status: data.status
+    };
+    activeGroupSchedule = data.schedule || null;
     const titleEl = $("membersSectionTitle") || $("membersPage")?.querySelector(".members-list-heading h3");
     if (titleEl && data.groupName) {
       titleEl.textContent = `${data.groupName} Members`;
     }
     renderMembers();
+    renderGroupSchedule();
+    renderPhaseTracker();
   } catch (error) {
     if (error.status === 403) {
       state.members = [];
@@ -2685,14 +3250,33 @@ async function loadGroupMembers(groupId) {
 }
 
 async function loadGroupManagement() {
-  if (!isMember) return;
+  if (!isMember) {
+    if (isAdmin && isLegacyActiveGroup()) {
+      try {
+        const res = await apiRequest("/api/groups/legacy-dsa-group/schedule");
+        activeGroupMeta = { id: "legacy-dsa-group", name: "Legacy DSA Group", legacy: true, role: "owner" };
+        activeGroupSchedule = res.schedule || null;
+        renderGroupSchedule();
+        renderPhaseTracker();
+      } catch {}
+    }
+    return;
+  }
   try {
     const data = await apiRequest("/api/groups");
     groupManagementState.groups = data.groups || [];
     groupManagementState.activeGroupId = data.activeGroupId || groupManagementState.groups[0]?.id || null;
     groupManagementState.pendingRequest = data.pendingRequest || null;
     groupManagementState.detail = groupManagementState.activeGroupId ? await apiRequest(`/api/groups/${encodeURIComponent(groupManagementState.activeGroupId)}`) : null;
+    if (groupManagementState.detail?.group) {
+      activeGroupMeta = groupManagementState.detail.group;
+      activeGroupSchedule = groupManagementState.detail.schedule || groupManagementState.detail.group.schedule || null;
+    } else {
+      activeGroupMeta = null;
+      activeGroupSchedule = null;
+    }
     renderGroupManagement();
+    renderPhaseTracker();
   } catch (error) {
     groupManagementMessage(error.message || "Groups are temporarily unavailable.");
     renderGroupManagement();
@@ -2720,7 +3304,16 @@ async function createGroupInvitation() {
   if (!groupManagementState.activeGroupId) return;
   try {
     const result = await apiRequest(`/api/groups/${encodeURIComponent(groupManagementState.activeGroupId)}/invitations`, { method: "POST", body: "{}" });
-    groupManagementMessage(`Invitation code (shown once): ${result.code}`);
+    groupManagementMessage(`Invitation code (shown once — copy & share): ${result.code}`);
+    await loadGroupManagement();
+  } catch (error) { groupManagementMessage(error.message); }
+}
+
+async function revokeGroupInvitation(invitationId) {
+  if (!groupManagementState.activeGroupId) return;
+  try {
+    await apiRequest(`/api/groups/${encodeURIComponent(groupManagementState.activeGroupId)}/invitations/${encodeURIComponent(invitationId)}`, { method: "DELETE", body: "{}" });
+    groupManagementMessage("Invitation revoked.");
     await loadGroupManagement();
   } catch (error) { groupManagementMessage(error.message); }
 }
@@ -2737,13 +3330,102 @@ async function decideGroupRequest(userId, decision) {
   } catch (error) { groupManagementMessage(error.message); }
 }
 
+async function transferGroupOwnership(newOwnerId, memberName) {
+  const groupId = groupManagementState.activeGroupId;
+  if (!groupId || !newOwnerId) return;
+  try {
+    await apiRequest(`/api/groups/${encodeURIComponent(groupId)}/transfer-ownership`, {
+      method: "POST",
+      body: JSON.stringify({ newOwnerId })
+    });
+    groupManagementMessage(`Leadership transferred to ${memberName || "member"}.`);
+    await loadGroupManagement();
+    await loadGroupMembers(groupId);
+  } catch (error) { groupManagementMessage(error.message); }
+}
+
+async function removeGroupMemberByOwner(userId, memberName) {
+  const groupId = groupManagementState.activeGroupId;
+  if (!groupId || !userId) return;
+  try {
+    await apiRequest(`/api/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`, { method: "DELETE", body: "{}" });
+    groupManagementMessage(`Removed ${memberName || "member"} from the group.`);
+    await loadGroupManagement();
+    await loadGroupMembers(groupId);
+  } catch (error) { groupManagementMessage(error.message); }
+}
+
+async function leaveActiveGroup() {
+  const groupId = groupManagementState.activeGroupId;
+  if (!groupId) return;
+  const newOwnerId = $("leaveNewOwnerSelect")?.value || null;
+  try {
+    const res = await apiRequest(`/api/groups/${encodeURIComponent(groupId)}/leave`, {
+      method: "POST",
+      body: JSON.stringify(newOwnerId ? { newOwnerId } : {})
+    });
+    groupManagementState.activeGroupId = null;
+    groupManagementState.detail = null;
+    activeGroupMeta = null;
+    activeGroupSchedule = null;
+    state.members = [];
+    groupManagementMessage(res.status === "disbanded" ? "Solo group disbanded." : "You have left the group.");
+    await loadGroupManagement();
+    renderMembers();
+  } catch (error) { groupManagementMessage(error.message); }
+}
+
+async function refreshGroupScheduleDependentViews(nextSchedule = null) {
+  if (nextSchedule) {
+    activeGroupSchedule = nextSchedule;
+    if (activeGroupMeta) activeGroupMeta.schedule = nextSchedule;
+    if (groupManagementState?.detail?.group) groupManagementState.detail.group.schedule = nextSchedule;
+  }
+  renderGroupSchedule();
+  renderPhaseTracker();
+  if ($("dailyTable")) renderDailyTable();
+  if ($("conceptTable")) renderConceptTable();
+  if (typeof renderDailySummary === "function") renderDailySummary();
+  if (typeof renderConceptSummary === "function") renderConceptSummary();
+  if (activePage === "report" && typeof renderReport === "function") renderReport();
+  const tasks = [];
+  if (isMember) tasks.push(loadDailyWorkspace());
+  const wk = isMember ? (memberWeek || currentWeek || 1) : (currentWeek || 1);
+  if (typeof refreshWeeklyConceptProgress === "function") {
+    tasks.push(refreshWeeklyConceptProgress(wk, isMember ? "member" : "admin"));
+  }
+  await Promise.allSettled(tasks);
+}
+
+async function deleteGroupBreak(breakId) {
+  const groupId = groupManagementState.activeGroupId || (isAdmin ? "legacy-dsa-group" : null);
+  if (!groupId || !breakId) return;
+  try {
+    const res = await apiRequest(`/api/groups/${encodeURIComponent(groupId)}/breaks/${encodeURIComponent(breakId)}`, { method: "DELETE", body: "{}" });
+    showToast("Break deleted.");
+    await refreshGroupScheduleDependentViews(res.schedule);
+  } catch (error) { showToast(error.message, "error"); }
+}
+
+function resetBreakForm() {
+  if ($("groupBreakEditId")) $("groupBreakEditId").value = "";
+  if ($("groupBreakForm")) $("groupBreakForm").reset();
+  if ($("groupBreakFormTitle")) $("groupBreakFormTitle").textContent = "Schedule a Break";
+  if ($("groupBreakSubmitBtn")) $("groupBreakSubmitBtn").textContent = "Add Break";
+  if ($("groupBreakCancelEditBtn")) $("groupBreakCancelEditBtn").hidden = true;
+}
+
 function initializeGroupManagement() {
   $("createGroupForm")?.addEventListener("submit", async event => {
     event.preventDefault();
     try {
-      const result = await apiRequest("/api/groups", { method: "POST", body: JSON.stringify({ name: new FormData(event.currentTarget).get("name") }) });
+      const fd = new FormData(event.currentTarget);
+      const result = await apiRequest("/api/groups", {
+        method: "POST",
+        body: JSON.stringify({ name: fd.get("name"), timezone: fd.get("timezone") || "Asia/Kolkata" })
+      });
       event.currentTarget.reset();
-      groupManagementMessage(`${result.group.name} is pending until a second member is approved.`);
+      groupManagementMessage(`${result.group.name} created and active! You are the Group Admin.`);
       groupManagementState.activeGroupId = result.group.id;
       await loadGroupManagement();
       await loadGroupMembers(result.group.id);
@@ -2755,8 +3437,76 @@ function initializeGroupManagement() {
       const result = await apiRequest("/api/groups/join-requests", { method: "POST", body: JSON.stringify({ code: new FormData(event.currentTarget).get("code") }) });
       event.currentTarget.reset();
       groupManagementMessage(`Join request sent to ${result.group.name}.`);
+      await loadGroupManagement();
     } catch (error) { groupManagementMessage(error.message); }
   });
+  $("memberLeetCodeForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const msgEl = $("memberLeetCodeMessage");
+    try {
+      const result = await apiRequest("/api/leetcode/connection", {
+        method: "POST",
+        body: JSON.stringify({ username: $("memberLeetCodeInput").value })
+      });
+      if (msgEl) msgEl.textContent = `Connected to ${result.connection.username}.`;
+      await loadMyLeetCodeConnection();
+      if (groupManagementState.activeGroupId) await loadGroupMembers(groupManagementState.activeGroupId);
+    } catch (error) {
+      if (msgEl) msgEl.textContent = error.message;
+    }
+  });
+  $("memberLeetCodeDisconnectBtn")?.addEventListener("click", async () => {
+    const msgEl = $("memberLeetCodeMessage");
+    try {
+      await apiRequest("/api/leetcode/connection", { method: "DELETE", body: "{}" });
+      if (msgEl) msgEl.textContent = "LeetCode account disconnected.";
+      await loadMyLeetCodeConnection();
+      if (groupManagementState.activeGroupId) await loadGroupMembers(groupManagementState.activeGroupId);
+    } catch (error) {
+      if (msgEl) msgEl.textContent = error.message;
+    }
+  });
+  $("groupSettingsForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const groupId = groupManagementState.activeGroupId || (isAdmin ? "legacy-dsa-group" : null);
+    if (!groupId) return;
+    try {
+      const payload = { timezone: $("groupSettingsTimezone").value };
+      const res = await apiRequest(`/api/groups/${encodeURIComponent(groupId)}/settings`, {
+        method: "PUT",
+        body: JSON.stringify(payload)
+      });
+      showToast("Group timezone saved.");
+      await loadGroupManagement();
+      if (groupId) await loadGroupMembers(groupId);
+      await refreshGroupScheduleDependentViews(res.group?.schedule || activeGroupSchedule);
+    } catch (error) { showToast(error.message, "error"); }
+  });
+  $("groupBreakForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const groupId = groupManagementState.activeGroupId || (isAdmin ? "legacy-dsa-group" : null);
+    if (!groupId) return;
+    const editId = $("groupBreakEditId").value;
+    const affectedModules = [...document.querySelectorAll('input[name="breakModule"]:checked')].map(cb => cb.value);
+    const payload = {
+      name: $("groupBreakName").value,
+      type: $("groupBreakType").value,
+      startDate: $("groupBreakStart").value,
+      endDate: $("groupBreakEnd").value,
+      timezone: activeGroupSchedule?.timezone || $("groupSettingsTimezone")?.value || "Asia/Kolkata",
+      affectedModules
+    };
+    try {
+      const path = editId
+        ? `/api/groups/${encodeURIComponent(groupId)}/breaks/${encodeURIComponent(editId)}`
+        : `/api/groups/${encodeURIComponent(groupId)}/breaks`;
+      const res = await apiRequest(path, { method: editId ? "PUT" : "POST", body: JSON.stringify(payload) });
+      resetBreakForm();
+      showToast(editId ? "Break updated." : "Break scheduled.");
+      await refreshGroupScheduleDependentViews(res.schedule);
+    } catch (error) { showToast(error.message, "error"); }
+  });
+  $("groupBreakCancelEditBtn")?.addEventListener("click", resetBreakForm);
 }
 
 function setRoleUI() {
@@ -3338,17 +4088,21 @@ async function loadSharedData() {
   }
   try {
     const data = await apiRequest(isAdmin ? "/api/data" : "/api/member/shared-data");
+    if (data.schedule) activeGroupSchedule = data.schedule;
     leetcodeProfiles = data.leetcode || {};
     memberFirebaseStatus = data.memberFirebaseStatus || {};
     state = { members: data.members || [], weeks: data.weeks || {}, currentWeek: data.currentWeek || 1 };
-    currentWeek = weekForDate(selectedCalendarDate) || state.currentWeek;
+    const calWeek = weekForDate(selectedCalendarDate);
+    currentWeek = (calWeek && workingDayIndexes(calWeek).length > 0) ? calWeek : (state.currentWeek || calWeek || 1);
     state.currentWeek = currentWeek;
     sharedReady = true;
     ensureAllData();
     renderAll();
   } catch (err) {
     console.warn("Failed to load shared data:", err.message);
-    state = { members: [], weeks: {}, currentWeek: 1 };
+    if (!Array.isArray(state.members) || !state.members.length) {
+      state = { members: [], weeks: {}, currentWeek: 1 };
+    }
     sharedReady = true;
     renderAll();
   }
@@ -3754,6 +4508,72 @@ function renderProfileDailyActivity(data, isSelf) {
   }
 }
 
+function renderProfileMonthlyOverview(data, memberId) {
+  const section = $("routeProfileMonthlySection");
+  if (!section) return;
+  const overview = data?.monthlyOverview;
+  if (!overview) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  const subtitle = $("routeProfileMonthlySubtitle");
+  if (subtitle) {
+    subtitle.textContent = `${overview.phaseLabel || overview.selectedMonth} · Eligible from ${dateLabel(overview.memberStartDate)}`;
+  }
+  const monthSelect = $("routeProfileMonthSelect");
+  if (monthSelect) {
+    const months = Array.isArray(overview.availableMonths) ? overview.availableMonths : [];
+    monthSelect.innerHTML = months.map(m => `<option value="${escapeHTML(m.month)}">${escapeHTML(m.label)}</option>`).join("");
+    monthSelect.value = overview.selectedMonth || "";
+    monthSelect.onchange = async () => {
+      try {
+        const updated = await apiRequest(`/api/profile/${encodeURIComponent(memberId)}?month=${encodeURIComponent(monthSelect.value)}`);
+        renderProfileMonthlyOverview(updated, memberId);
+      } catch (err) {
+        showToast(err.message || "Could not load monthly overview.", "error");
+      }
+    };
+  }
+  const statsEl = $("routeProfileMonthlyStats");
+  if (statsEl) {
+    const rateText = overview.completionRate !== null && overview.completionRate !== undefined ? `${overview.completionRate}%` : "—";
+    statsEl.innerHTML = `
+      <div class="profile-monthly-stat"><span>COMPLETION RATE</span><strong>${rateText}</strong></div>
+      <div class="profile-monthly-stat"><span>ELIGIBLE DAYS</span><strong>${overview.completedDays}/${overview.eligibleDays}</strong></div>
+      <div class="profile-monthly-stat"><span>CONCEPTS</span><strong>${overview.conceptsCompleted}/${overview.conceptsPossible}</strong></div>
+      <div class="profile-monthly-stat"><span>MISSED / PENDING</span><strong>${overview.missedDays} / ${overview.pendingDays}</strong></div>
+    `;
+  }
+  const calEl = $("routeProfileMonthlyCalendar");
+  if (calEl) {
+    const days = Array.isArray(overview.days) ? overview.days : [];
+    const firstDow = days.length ? days[0].dayOfWeek : 0;
+    const headers = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => `<span class="profile-cal-head">${d}</span>`).join("");
+    const leading = Array.from({ length: firstDow }, () => `<span class="profile-cal-cell is-pad" aria-hidden="true"></span>`).join("");
+    const cells = days.map(day => {
+      if (day.isBeforeJoin || day.isBeforeGroup || day.status === null) {
+        // Pre-joining, break, and Sunday cells: no tick, cross, zero, dash, penalty, or absence.
+        const cls = day.isBeforeJoin || day.isBeforeGroup
+          ? "profile-cal-cell is-prejoin"
+          : day.isBreak
+            ? "profile-cal-cell is-break"
+            : "profile-cal-cell is-sunday";
+        const label = day.isBeforeJoin || day.isBeforeGroup
+          ? `${day.date}, not yet joined`
+          : day.isBreak
+            ? `${day.date}, group break`
+            : `${day.date}, Sunday`;
+        return `<span class="${cls}" role="gridcell" aria-label="${label}"></span>`;
+      }
+      const statusCls = day.status === "done" ? "is-done" : day.status === "missed" ? "is-missed" : "is-pending";
+      const mark = day.status === "done" ? "✓" : day.status === "missed" ? "✕" : "";
+      return `<span class="profile-cal-cell ${statusCls}" role="gridcell" title="${day.date}: ${day.status}"><b>${day.dayOfMonth}</b>${mark ? `<small>${mark}</small>` : ""}</span>`;
+    }).join("");
+    calEl.innerHTML = headers + leading + cells;
+  }
+}
+
 async function openProfileRoute(memberId, pushHistory = false) {
   if (!/^[\w-]{1,100}$/.test(memberId || "") || (!isAdmin && !isMember)) return;
   const route = `/profile/${encodeURIComponent(memberId)}`;
@@ -3809,6 +4629,7 @@ async function openProfileRoute(memberId, pushHistory = false) {
     }
     const isSelf = (isAdmin || isMember) && Boolean(memberProfile?.id) && memberProfile.id === memberId;
     renderProfileDailyActivity(data, isSelf);
+    renderProfileMonthlyOverview(data, memberId);
     if (characterBtn) {
       if (isSelf) {
         characterBtn.href = `/characterverse/?returnTo=${encodeURIComponent('/profile/' + memberId)}`;
@@ -3892,17 +4713,60 @@ function clearViewerData() {
 }
 
 function renderViewerOverview(data) {
+  if (data.groupId) {
+    activeGroupMeta = {
+      id: data.groupId,
+      name: data.groupName,
+      legacy: Boolean(data.legacy),
+      role: data.userRole,
+      status: data.groupStatus
+    };
+    activeGroupSchedule = data.schedule || null;
+  } else {
+    activeGroupMeta = null;
+    activeGroupSchedule = null;
+  }
+
+  if (!data.groupId) {
+    const cards = [
+      { label: "Active group", value: "None", description: "Create or join a group in Members", icon: "members", color: "blue", progressPct: 0 },
+      { label: "Daily submissions", value: "0/0", description: "Join or create a group to start", icon: "daily", color: "green", progressPct: 0 },
+      { label: "Concept proofs", value: "0/0", description: "Weekly concepts unlock with a group", icon: "concepts", color: "purple", progressPct: 0 },
+      { label: "Overall completion", value: "0%", description: "No active group yet", icon: "progress", color: "orange", progressPct: 0 }
+    ];
+    $("statsGrid").innerHTML = cards.map(statCardMarkup).join("");
+    renderOverviewActivityAndContext({
+      week: data.week,
+      totalMembers: 0,
+      dailyDone: 0,
+      dailyPossible: 0,
+      conceptsDone: 0,
+      conceptsPossible: 0,
+      overallDone: 0,
+      overallPossible: 0,
+      summaryRows: [],
+      dailyMatrixAvailable: false
+    });
+    if ($("memberSummary")) {
+      $("memberSummary").innerHTML = `<div class="empty-state"><strong>No active group</strong>Go to <button class="btn btn-primary btn-xs" data-go="members" type="button">Members &amp; Group Control Center</button> to create a solo/team group or join with an invitation code.</div>`;
+      $("memberSummary").querySelector("[data-go='members']")?.addEventListener("click", () => void navigatePage("members"));
+    }
+    return;
+  }
+
   const members = data.participants;
-  const dailyPossible = members * workingDayIndexes(data.week).length;
-  const conceptsPossible = members * (workingDayIndexes(data.week).length ? 2 : 0);
-  const overallPossible = members * possibleForWeek(data.week);
+  const slotsCount = Array.isArray(data.scheduledSlots) ? data.scheduledSlots.length : workingDayIndexes(data.week).length;
+  const dailyPossible = members * slotsCount;
+  const conceptsPossible = members * (slotsCount ? 2 : 0);
+  const overallPossible = dailyPossible + conceptsPossible;
   const completed = data.dailyDone + data.conceptsDone;
   const overallPct = overallPossible ? Math.round(completed / overallPossible * 100) : null;
+  const activeBreak = data.schedule?.activeDailyBreak || null;
   const cards = [
     {
-      label: "Group members",
+      label: data.groupName || "Group members",
       value: members,
-      description: members ? "Registered group members" : "No members yet",
+      description: `${data.userRole === "owner" ? "Admin" : "Member"} · ${members} ${members === 1 ? "member" : "members"}`,
       icon: "members",
       color: "blue",
       progressPct: members ? 100 : 0
@@ -3910,7 +4774,7 @@ function renderViewerOverview(data) {
     {
       label: "Daily submissions",
       value: `${data.dailyDone}/${dailyPossible}`,
-      description: dailyPossible ? `${percentage(data.dailyDone, dailyPossible)}% completed this week` : "No scheduled days this week",
+      description: activeBreak ? `Paused: ${activeBreak.name}` : dailyPossible ? `${percentage(data.dailyDone, dailyPossible)}% completed this week` : "No scheduled days this week",
       icon: "daily",
       color: "green",
       progressPct: dailyPossible ? percentage(data.dailyDone, dailyPossible) : 0
@@ -3918,15 +4782,15 @@ function renderViewerOverview(data) {
     {
       label: "Concept proofs",
       value: `${data.conceptsDone}/${conceptsPossible}`,
-      description: conceptsPossible ? `${percentage(data.conceptsDone, conceptsPossible)}% completed this week` : "No scheduled concepts this week",
+      description: data.schedule?.activeConceptsBreak ? `Paused: ${data.schedule.activeConceptsBreak.name}` : conceptsPossible ? `${percentage(data.conceptsDone, conceptsPossible)}% completed this week` : "No scheduled concepts this week",
       icon: "concepts",
       color: "purple",
       progressPct: conceptsPossible ? percentage(data.conceptsDone, conceptsPossible) : 0
     },
     {
       label: "Overall completion",
-      value: overallPct !== null ? `${overallPct}%` : "N/A",
-      description: overallPossible ? `${completed} of ${overallPossible} tasks completed` : "Scheduled break · 0 tasks due",
+      value: overallPct !== null ? `${overallPct}%` : "Paused",
+      description: overallPossible ? `${completed} of ${overallPossible} tasks completed` : activeBreak ? `${activeBreak.name} · 0 tasks due` : "0 tasks due",
       icon: "progress",
       color: "orange",
       progressPct: overallPct !== null ? overallPct : 0
@@ -4236,12 +5100,24 @@ function initArenaControls() {
 async function navigatePage(page) {
   const activeId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || null;
   if (page === "members") {
-    clearViewerData();
-    if (activeId) {
-      await loadGroupMembers(activeId);
-    } else {
-      state.members = [];
+    if (isAdmin) {
+      // Admin already holds the full shared dashboard state; never wipe state.members or state.weeks.
+      activeGroupMeta = activeGroupMeta || { id: "legacy-dsa-group", name: "Legacy DSA Group", legacy: true, role: "owner" };
+      groupManagementState.activeGroupId = groupManagementState.activeGroupId || "legacy-dsa-group";
       renderMembers();
+      renderGroupSchedule();
+      showPage("members");
+      setRoleUI();
+      return true;
+    }
+    await loadGroupManagement();
+    if (isMember) void loadMyLeetCodeConnection();
+    const resolvedId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || activeId;
+    if (resolvedId) {
+      await loadGroupMembers(resolvedId);
+    } else {
+      renderMembers();
+      renderGroupSchedule();
     }
     showPage("members");
     setRoleUI();
@@ -4265,13 +5141,17 @@ async function navigatePage(page) {
   }
   if (isAdmin) { showPage(page); return true; }
   if (!PAGE_INFO[page]) return;
-  clearViewerData();
   const query = new URLSearchParams({ week: String(currentWeek) });
   if (page === "daily") query.set("date", selectedCalendarDate);
   if (activeId) query.set("groupId", activeId);
   try {
     const data = await apiRequest(`/api/page-data/${encodeURIComponent(page)}?${query}`);
+    clearViewerData();
     viewerPageData = data;
+    if (data.groupId) {
+      activeGroupMeta = { id: data.groupId, name: data.groupName, legacy: Boolean(data.legacy), role: data.userRole, status: data.groupStatus };
+      activeGroupSchedule = data.schedule || null;
+    }
     if (page === "overview") renderViewerOverview(data);
     if (page === "leaderboard") renderViewerLeaderboard(data);
     if (page === "arena") {
@@ -4610,6 +5490,7 @@ async function initializeApp() {
   const initialWeek = weekForDate(selectedCalendarDate);
   if (initialWeek) { currentWeek = initialWeek; state.currentWeek = initialWeek; }
   initializePhaseTracker();
+  initializeLeaderboardControls();
   initializeLeetCodeActivityControls();
   initializeSecurityControls();
   initArenaControls();
@@ -19502,10 +20383,29 @@ function initWeeklyConceptUI(weekNumber, mode = "admin") {
 }
 
 async function refreshWeeklyConceptProgress(weekNumber, mode = "admin") {
-  const badge = $(mode === "member" ? "memberWcProgressBadge" : "wcProgressBadge");
-  const listEl = $(mode === "member" ? "memberWcSubmissionsList" : "wcMyWeekSubmissions");
+  const isMemberMode = mode === "member";
+  const badge = $(isMemberMode ? "memberWcProgressBadge" : "wcProgressBadge");
+  const listEl = $(isMemberMode ? "memberWcSubmissionsList" : "wcMyWeekSubmissions");
+  const noticeEl = $(isMemberMode ? "memberWcBreakNotice" : "wcBreakNotice");
+  const submitBtn = $(isMemberMode ? "memberWcSubmitPdfBtn" : "wcSubmitPdfBtn");
+  const fileEl = $(isMemberMode ? "memberWcPdfFileInput" : "wcPdfFileInput");
+  const activeGid = groupManagementState?.activeGroupId || activeGroupMeta?.id || null;
+  const query = new URLSearchParams({ week: String(weekNumber) });
+  if (activeGid) query.set("groupId", activeGid);
   try {
-    const res = await apiRequest(`/api/library/weekly-concepts?week=${encodeURIComponent(weekNumber)}`);
+    const res = await apiRequest(`/api/library/weekly-concepts?${query.toString()}`);
+    const activeBreak = res.activeBreak || null;
+    if (noticeEl) {
+      if (activeBreak) {
+        noticeEl.hidden = false;
+        noticeEl.textContent = `Weekly Concept submissions are paused during ${activeBreak.name} (${activeBreak.startDate} to ${activeBreak.endDate}, ${activeBreak.timezone}).`;
+      } else {
+        noticeEl.hidden = true;
+        noticeEl.textContent = "";
+      }
+    }
+    if (submitBtn) submitBtn.disabled = Boolean(activeBreak);
+    if (fileEl) fileEl.disabled = Boolean(activeBreak);
     if (badge) {
       badge.textContent = res.statusLabel || `${res.completedCount || 0}/2`;
       badge.classList.toggle("is-complete", Boolean(res.isCompleted));
@@ -19594,6 +20494,7 @@ async function submitWeeklyConceptPdfFromForm(mode, weekNumber) {
   if (statusEl) statusEl.textContent = `Uploading 0% (0.00 MB / ${formatPdfSizeMb(file.size)})...`;
 
   try {
+    const activeGid = groupManagementState?.activeGroupId || activeGroupMeta?.id || null;
     const params = new URLSearchParams({
       weekNumber: String(weekNumber),
       topic: topicEl?.value || "Arrays",
@@ -19601,6 +20502,7 @@ async function submitWeeklyConceptPdfFromForm(mode, weekNumber) {
       title: titleEl?.value?.trim() || "",
       fileName: file.name || "concept-notes.pdf"
     });
+    if (activeGid) params.set("groupId", activeGid);
 
     const res = await uploadRawPdfWithProgress(
       `/api/library/weekly-concepts/submit?${params.toString()}`,
@@ -20103,6 +21005,13 @@ function initCodingRaceArenaPage() {
       if (createModal) createModal.classList.remove("active");
     });
   });
+
+  const createForm = $("crCreateForm");
+  if (createForm) {
+    createForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+    });
+  }
 
   const submitCreateBtn = $("crSubmitCreateBtn");
   if (submitCreateBtn) {

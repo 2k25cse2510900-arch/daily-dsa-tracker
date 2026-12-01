@@ -13,6 +13,7 @@ const {
   verifySubmissionWithAI
 } = require("./weekly-concept-pipeline");
 const { MAX_WEEKS, scheduledSlots } = require("./tracker-calendar");
+const { scheduledSlotsForGroup, getActiveBreakForModule } = require("./group-schedule");
 
 const LIBRARY_CONTENT_TYPES = Object.freeze([
   "concept-note",
@@ -1046,9 +1047,9 @@ Return JSON:
 
   async function syncDashboardWeeklyConceptSlots(userId, groupId, weekNumber) {
     if (!dashboardCol || !weeklySubmissionsCol || !userId || !weekNumber) return;
-    const weekSubs = await weeklySubmissionsCol
-      .find({ userId, weekNumber })
-      .toArray();
+    const subFilter = { userId, weekNumber };
+    if (groupId && groupId !== "default") subFilter.groupId = groupId;
+    const weekSubs = await weeklySubmissionsCol.find(subFilter).toArray();
     const qualifying = weekSubs.filter(s => s.status === "accepted" || s.status === "added_to_library");
     const completedCount = Math.min(2, qualifying.length);
     const slotValues = [
@@ -1056,9 +1057,9 @@ Return JSON:
       completedCount >= 2 ? "done" : "blank"
     ];
 
-    const targetIds = groupId && groupId !== "default"
-      ? [`group:${groupId}`, "shared"]
-      : ["shared"];
+    const targetIds = groupId && groupId !== "default" && groupId !== "legacy-dsa-group"
+      ? [groupId]
+      : ["legacy-dsa-group", "shared"];
 
     for (const docId of targetIds) {
       try {
@@ -1144,9 +1145,28 @@ Return JSON:
     if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > MAX_WEEKS) {
       throw libraryError("INVALID_WEEK", "Choose a valid week number.", 400);
     }
-    if (scheduledSlots(weekNumber).length === 0) {
+    const requestedGroupId = payload.groupId ? String(payload.groupId).trim() : null;
+    let userGroup = null;
+    if (db && typeof db.collection === "function") {
+      try {
+        let targetGid = requestedGroupId;
+        if (!targetGid) {
+          const membership = await db.collection("groupMembers").findOne({ userId: user.id, status: "approved" });
+          targetGid = membership?.groupId || null;
+        }
+        if (targetGid) {
+          userGroup = await db.collection("groups").findOne({ _id: targetGid });
+        }
+      } catch {}
+    }
+    const activeConceptsBreak = getActiveBreakForModule(userGroup, "concepts");
+    if (activeConceptsBreak) {
+      throw libraryError("GROUP_BREAK_ACTIVE", `Weekly Concept submissions are paused during ${activeConceptsBreak.name} (${activeConceptsBreak.startDate} to ${activeConceptsBreak.endDate}).`, 409);
+    }
+    if (scheduledSlotsForGroup(weekNumber, userGroup).length === 0) {
       throw libraryError("UNSCHEDULED_WEEK", `Week ${weekNumber} has no scheduled concept slots.`, 400);
     }
+    const resolvedGroupId = userGroup?._id || (requestedGroupId && requestedGroupId !== "default" ? requestedGroupId : null);
 
     let pdfBuffer = null;
     if (Buffer.isBuffer(payload.pdfBuffer)) {
@@ -1210,9 +1230,11 @@ Return JSON:
     const finalSubtopic = userSubtopic || aiResult.subtopic || "";
 
     // Load existing library entries and user's same-week submissions for duplicate detection
+    const sameWeekFilter = { userId: user.id, weekNumber };
+    if (resolvedGroupId) sameWeekFilter.groupId = resolvedGroupId;
     const [existingLibraryEntries, sameWeekUserSubmissions] = await Promise.all([
       resourcesCol.find({ status: "published" }).toArray(),
-      weeklySubmissionsCol.find({ userId: user.id, weekNumber }).toArray()
+      weeklySubmissionsCol.find(sameWeekFilter).toArray()
     ]);
 
     // Validation F: Duplicate Detection (unless already rejected by B-E)
@@ -1261,7 +1283,7 @@ Return JSON:
       userId: user.id,
       userName: user.name || user.displayName || "DSA Community Member",
       userRole: user.role || "member",
-      groupId,
+      groupId: resolvedGroupId || groupId,
       visibility,
       weekNumber,
       title: customTitle || `${finalTopic}${finalSubtopic ? ` — ${finalSubtopic}` : ""}`,
@@ -1308,19 +1330,36 @@ Return JSON:
     await weeklySubmissionsCol.insertOne(baseRecord);
 
     if (baseRecord.status === "added_to_library") {
-      await syncDashboardWeeklyConceptSlots(user.id, groupId, weekNumber);
+      await syncDashboardWeeklyConceptSlots(user.id, resolvedGroupId || groupId, weekNumber);
     }
 
-    const progress = await getWeeklyConceptProgress(user, weekNumber, groupId);
+    const progress = await getWeeklyConceptProgress(user, weekNumber, resolvedGroupId || groupId);
     return { submission: baseRecord, progress };
   }
 
-  async function getWeeklyConceptProgress(user, weekNumber, _groupId = null) {
+  async function getWeeklyConceptProgress(user, weekNumber, groupId = null) {
     if (!user?.id) throw libraryError("AUTHENTICATION_REQUIRED", "Sign in required.", 401);
     const wk = Number(weekNumber) || 1;
-    const isScheduled = scheduledSlots(wk).length > 0;
+    let userGroup = null;
+    if (db && typeof db.collection === "function") {
+      try {
+        let targetGid = groupId ? String(groupId).trim() : null;
+        if (!targetGid) {
+          const membership = await db.collection("groupMembers").findOne({ userId: user.id, status: "approved" });
+          targetGid = membership?.groupId || null;
+        }
+        if (targetGid) {
+          userGroup = await db.collection("groups").findOne({ _id: targetGid });
+        }
+      } catch {}
+    }
+    const activeBreak = getActiveBreakForModule(userGroup, "concepts");
+    const isScheduled = !activeBreak && scheduledSlotsForGroup(wk, userGroup).length > 0;
+    const resolvedGroupId = userGroup?._id || (groupId && groupId !== "default" ? String(groupId).trim() : null);
+    const subFilter = { userId: user.id, weekNumber: wk };
+    if (resolvedGroupId) subFilter.groupId = resolvedGroupId;
     const subs = weeklySubmissionsCol
-      ? await weeklySubmissionsCol.find({ userId: user.id, weekNumber: wk }).sort({ createdAt: -1 }).toArray()
+      ? await weeklySubmissionsCol.find(subFilter).sort({ createdAt: -1 }).toArray()
       : [];
 
     const qualifying = subs.filter(s => s.status === "accepted" || s.status === "added_to_library");
@@ -1330,14 +1369,17 @@ Return JSON:
     return {
       weekNumber: wk,
       scheduled: isScheduled,
+      activeBreak,
       completedCount,
       requiredCount: 2,
       isCompleted,
-      statusLabel: !isScheduled
-        ? "No scheduled concepts this week"
-        : isCompleted
-          ? "2/2 — Weekly Concept Completed"
-          : `${completedCount}/2 — ${completedCount === 0 ? "No qualifying submission yet" : "One valid submission accepted"}`,
+      statusLabel: activeBreak
+        ? `Paused — ${activeBreak.name} (${activeBreak.startDate} to ${activeBreak.endDate})`
+        : !isScheduled
+          ? "No scheduled concepts this week"
+          : isCompleted
+            ? "2/2 — Weekly Concept Completed"
+            : `${completedCount}/2 — ${completedCount === 0 ? "No qualifying submission yet" : "One valid submission accepted"}`,
       submissions: subs
     };
   }

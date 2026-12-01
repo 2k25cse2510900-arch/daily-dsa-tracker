@@ -71,7 +71,8 @@ function createCommunityLibraryRouter({
     try {
       const user = resolveUser(req);
       const weekNumber = Number(req.query.week) || 1;
-      const progress = await serviceFor().getWeeklyConceptProgress(user, weekNumber, req.query.groupId || null);
+      const groupId = req.query.groupId || req.headers["x-group-id"] || req.session?.activeGroupId || null;
+      const progress = await serviceFor().getWeeklyConceptProgress(user, weekNumber, groupId);
       res.json({ success: true, ...progress });
     } catch (error) {
       sendError(res, error);
@@ -99,10 +100,10 @@ function createCommunityLibraryRouter({
             subtopic: req.query.subtopic,
             title: req.query.title,
             fileName: req.query.fileName,
-            groupId: req.query.groupId,
+            groupId: req.query.groupId || req.headers["x-group-id"] || req.session?.activeGroupId || null,
             visibility: req.query.visibility
           }
-        : req.body;
+        : { ...(req.body || {}), groupId: req.body?.groupId || req.headers["x-group-id"] || req.session?.activeGroupId || null };
       const result = await serviceFor().submitWeeklyConceptPdf(user, payload);
       audit(req, "weekly-concept-pdf-submitted", result.submission?._id || "unknown");
       res.status(201).json({ success: true, ...result });

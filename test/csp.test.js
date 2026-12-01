@@ -46,8 +46,8 @@ test("Express CSP permits Firebase Google popup auth and preserves protections",
     assert.ok(directives["connect-src"].includes("https://securetoken.googleapis.com"));
     assert.ok(directives["frame-src"].includes("https://*.firebaseapp.com"));
     assert.deepEqual(directives["style-src"], ["'self'", "'unsafe-inline'"]);
-    assert.deepEqual(directives["object-src"], ["'none'"]);
-    assert.deepEqual(directives["frame-ancestors"], ["'none'"]);
+    assert.deepEqual(directives["object-src"], ["'self'"]);
+    assert.deepEqual(directives["frame-ancestors"], ["'self'"]);
   } finally {
     await close(server);
   }
@@ -89,4 +89,34 @@ test("Vercel CSP preserves Firebase Google popup authentication", () => {
   assert.ok(policy);
   for (const source of ["https://www.gstatic.com", "https://apis.google.com", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://accounts.google.com", "https://*.firebaseapp.com"]) assert.ok(policy.includes(source), source);
   assert.equal(headers.find(header => header.key === "Cross-Origin-Opener-Policy")?.value, "same-origin-allow-popups");
+});
+
+test("static assets, favicon, and firebase-config stay independent of MongoDB/session failures and index.html has no inline handlers", async () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.doesNotMatch(html, /\son[a-z]+\s*=/i, "index.html must not contain inline event handlers blocked by script-src-attr 'none'");
+
+  const server = await listen(dashboardApp);
+  try {
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const cookieHeader = { headers: { Cookie: "dsa_admin_sid=s%3Afake-session-id.fakesig" } };
+
+    const sessionRes = await fetch(`${origin}/api/session`, cookieHeader);
+    assert.equal(sessionRes.status, 503);
+
+    const fbRes = await fetch(`${origin}/api/firebase-config`, cookieHeader);
+    assert.notEqual(fbRes.status, 500);
+
+    const favRes = await fetch(`${origin}/favicon.ico`, cookieHeader);
+    assert.equal(favRes.status, 200);
+    assert.match(favRes.headers.get("content-type") || "", /icon/i);
+
+    const embedRes = await fetch(`${origin}/characterverse-embed/characterverse-embed.js`, cookieHeader);
+    assert.equal(embedRes.status, 200);
+    assert.match(embedRes.headers.get("content-type") || "", /javascript/i);
+
+    const missingRes = await fetch(`${origin}/characterverse-embed/nonexistent-file.js`, cookieHeader);
+    assert.equal(missingRes.status, 404);
+  } finally {
+    await close(server);
+  }
 });

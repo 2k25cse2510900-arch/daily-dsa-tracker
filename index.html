@@ -235,17 +235,6 @@
           </section>
         </div>
 
-        <section class="panel group-management-panel" id="groupManagementPanel" aria-labelledby="groupManagementTitle" hidden>
-          <div class="panel-heading"><div><h3 id="groupManagementTitle">My groups</h3><p id="groupManagementSubtitle">Create a learning group or request to join one with an invitation code.</p></div><span class="tiny-tag">GROUPS</span></div>
-          <p id="groupManagementMessage" class="group-management-message" role="status"></p>
-          <div class="group-pending-request-card" id="groupPendingRequestCard" hidden></div>
-          <div class="group-management-forms" id="groupManagementForms">
-            <form id="createGroupForm"><label for="groupNameInput">Option 1: Create a Group<input id="groupNameInput" name="name" minlength="3" maxlength="60" placeholder="Enter group name" required></label><button class="btn btn-primary" type="submit">Create group</button></form>
-            <form id="joinGroupForm"><label for="groupInviteInput">Option 2: Join with Invitation Code<input id="groupInviteInput" name="code" autocomplete="off" placeholder="Paste invitation code" required></label><button class="btn btn-light" type="submit">Request to join</button></form>
-          </div>
-          <div id="groupManagementList" class="group-management-list" aria-live="polite"></div>
-        </section>
-
         <div class="bulk-actions admin-only" hidden>
           <div class="bulk-copy">
             <strong>Quick status actions</strong>
@@ -349,15 +338,15 @@
           </div>
         </section>
 
-        <section class="phase-tracker" id="phaseTracker" aria-label="DSA phase tracker">
+        <section class="phase-tracker" id="phaseTracker" aria-label="DSA group schedule tracker">
           <div class="phase-tracker-head">
-            <div><span class="phase-kicker">EXAM BREAK &amp; SCHEDULE</span><strong id="phaseSummary">Loading schedule…</strong><small id="phaseToday"></small></div>
+            <div><span class="phase-kicker">GROUP SCHEDULE &amp; BREAKS</span><strong id="phaseSummary">Loading schedule…</strong><small id="phaseToday"></small></div>
             <div class="phase-head-actions">
               <span class="phase-selected-summary" id="phaseSelectionSummary"></span>
               <button class="btn btn-primary phase-toggle" id="phaseToggle" type="button" aria-expanded="false" aria-controls="phaseContent">📅 Open Phase Calendar</button>
             </div>
           </div>
-          <p class="phase-schedule-note">Review a selected week or date. Sundays, exam break, and future dates are not markable.</p>
+          <p class="phase-schedule-note">Review a selected week or date. Sundays, configured group breaks, and future dates are not markable.</p>
           <div id="phaseContent" class="phase-content" hidden>
             <div class="phase-list" id="phaseList"></div>
             <div class="phase-calendar" id="phaseCalendar" hidden>
@@ -400,6 +389,7 @@
               <span class="wc-progress-pill" id="wcProgressBadge">0/2 — No qualifying submission yet</span>
             </div>
           </div>
+          <p id="wcBreakNotice" class="group-break-notice" role="status" hidden></p>
           <form id="wcSubmitForm" class="wc-submit-form">
             <div class="wc-form-grid">
               <div class="wc-field">
@@ -454,12 +444,61 @@
 
       <!-- MEMBERS -->
       <section id="membersPage" class="page">
-        <div class="section-intro">
-          <div>
-            <h2>Manage your members</h2>
-            <p>All eight original members are included. You can add, rename or remove members.</p>
+        <section class="panel group-management-panel" id="groupManagementPanel" aria-labelledby="groupManagementTitle" hidden>
+          <div class="panel-heading">
+            <div>
+              <h3 id="groupManagementTitle">Groups</h3>
+              <p id="groupManagementSubtitle">Create a solo or team group, or join an existing group with an invitation code.</p>
+            </div>
+            <div class="group-header-tags">
+              <span class="tiny-tag is-connected" id="memberLeetCodeCornerBadge" hidden></span>
+              <span class="tiny-tag" id="groupRoleBadge">GROUPS</span>
+            </div>
           </div>
-        </div>
+          <p id="groupManagementMessage" class="group-management-message" role="status"></p>
+          <div class="group-pending-request-card" id="groupPendingRequestCard" hidden></div>
+          <div class="group-management-forms" id="groupManagementForms">
+            <form id="createGroupForm">
+              <label for="groupNameInput">Option 1: Create a Group (Solo or Team)
+                <input id="groupNameInput" name="name" minlength="3" maxlength="60" placeholder="Enter group name" required>
+              </label>
+              <label for="groupTimezoneInput">Group Timezone
+                <select id="groupTimezoneInput" name="timezone">
+                  <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                  <option value="UTC">UTC</option>
+                  <option value="America/New_York">America/New_York (EST/EDT)</option>
+                  <option value="America/Los_Angeles">America/Los_Angeles (PST/PDT)</option>
+                  <option value="Europe/London">Europe/London (GMT/BST)</option>
+                  <option value="Asia/Singapore">Asia/Singapore (SGT)</option>
+                </select>
+              </label>
+              <button class="btn btn-primary" type="submit">Create group</button>
+            </form>
+            <form id="joinGroupForm">
+              <label for="groupInviteInput">Option 2: Join with Invitation Code
+                <input id="groupInviteInput" name="code" autocomplete="off" placeholder="Paste invitation code" required>
+              </label>
+              <button class="btn btn-light" type="submit">Request to join</button>
+            </form>
+          </div>
+          <div id="groupManagementList" class="group-management-list" aria-live="polite"></div>
+        </section>
+
+        <section class="panel member-leetcode-panel" id="memberLeetCodePanel" hidden>
+          <div class="panel-heading">
+            <div>
+              <h3>My LeetCode Connection</h3>
+              <p>Connect your personal LeetCode username. Your private submissions remain isolated to your account.</p>
+            </div>
+            <span class="tiny-tag" id="memberLeetCodeStatusTag">NOT CONNECTED</span>
+          </div>
+          <form id="memberLeetCodeForm" class="member-leetcode-form">
+            <input id="memberLeetCodeInput" type="text" maxlength="64" placeholder="Enter your LeetCode username" required>
+            <button class="btn btn-primary" type="submit">Save &amp; Verify</button>
+            <button class="btn btn-light" id="memberLeetCodeDisconnectBtn" type="button" hidden>Disconnect</button>
+          </form>
+          <p id="memberLeetCodeMessage" class="group-management-message" role="status"></p>
+        </section>
 
         <section class="panel">
           <form id="addMemberForm" class="add-member-form admin-only" hidden>
@@ -472,13 +511,69 @@
 
           <div class="members-list-heading">
             <div>
-              <h3 id="membersSectionTitle">DSA Group Members</h3>
-              <p>Registered members and their roles</p>
+              <h3 id="membersSectionTitle">Group Members</h3>
             </div>
             <span class="tiny-tag" id="memberCountTag">0 MEMBERS</span>
           </div>
 
           <div id="memberManager" class="member-manager"></div>
+        </section>
+
+        <section class="panel group-schedule-panel" id="groupSchedulePanel" hidden>
+          <div class="panel-heading">
+            <div>
+              <h3>Group Settings &amp; Break Calendar</h3>
+            </div>
+            <span class="tiny-tag" id="groupTimezoneTag">Asia/Kolkata</span>
+          </div>
+          <div id="groupSettingsEditor" class="group-settings-editor" hidden>
+            <form id="groupSettingsForm" class="group-settings-form">
+              <label for="groupSettingsTimezone">Group Timezone (used for daily &amp; break schedules)
+                <select id="groupSettingsTimezone" name="timezone">
+                  <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                  <option value="UTC">UTC</option>
+                  <option value="America/New_York">America/New_York (EST/EDT)</option>
+                  <option value="America/Los_Angeles">America/Los_Angeles (PST/PDT)</option>
+                  <option value="Europe/London">Europe/London (GMT/BST)</option>
+                  <option value="Asia/Singapore">Asia/Singapore (SGT)</option>
+                </select>
+              </label>
+              <button class="btn btn-light" type="submit">Save Timezone</button>
+            </form>
+          </div>
+          <div id="groupBreakFormWrap" class="group-break-form-wrap" hidden>
+            <h4 id="groupBreakFormTitle">Schedule a Break</h4>
+            <form id="groupBreakForm" class="group-break-form">
+              <input type="hidden" id="groupBreakEditId" value="">
+              <label>Break Name
+                <input id="groupBreakName" type="text" minlength="2" maxlength="60" placeholder="e.g. End-Sem Exam Break" required>
+              </label>
+              <label>Break Type
+                <select id="groupBreakType">
+                  <option value="exam">Exam Break</option>
+                  <option value="holiday">Holiday</option>
+                  <option value="custom">Custom Break</option>
+                </select>
+              </label>
+              <label>Start Date
+                <input id="groupBreakStart" type="date" required>
+              </label>
+              <label>End Date
+                <input id="groupBreakEnd" type="date" required>
+              </label>
+              <fieldset class="break-modules-fieldset">
+                <legend>Affected Modules</legend>
+                <label><input type="checkbox" name="breakModule" value="daily" checked> Daily Submission</label>
+                <label><input type="checkbox" name="breakModule" value="concepts" checked> Weekly Concept</label>
+                <label><input type="checkbox" name="breakModule" value="report" checked> Weekly Report</label>
+              </fieldset>
+              <div class="break-form-actions">
+                <button class="btn btn-primary" id="groupBreakSubmitBtn" type="submit">Add Break</button>
+                <button class="btn btn-light" id="groupBreakCancelEditBtn" type="button" hidden>Cancel Edit</button>
+              </div>
+            </form>
+          </div>
+          <div id="groupBreaksList" class="group-breaks-list" aria-live="polite"></div>
         </section>
       </section>
 
@@ -491,21 +586,22 @@
             <p>Consistency today. Excellence tomorrow.</p>
           </div>
           <div class="leaderboard-controls">
-            <label class="week-picker"><span>VIEW</span><select id="leaderboardMode" aria-label="Leaderboard time period"><option value="week">Week</option><option value="month" disabled>Month (date data unavailable)</option></select></label>
+            <label class="week-picker"><span>VIEW</span><select id="leaderboardMode" aria-label="Leaderboard time period"><option value="week">Weekly</option><option value="month">Monthly</option></select></label>
+            <label class="week-picker" id="leaderboardMonthWrap" hidden><span>MONTH</span><select id="leaderboardMonth" aria-label="Select month"></select></label>
             <div class="week-chip" id="leaderboardWeek">WEEK 1</div>
           </div>
         </div>
-        <p class="leaderboard-month-note">Monthly rankings need dated tracker records; this view displays weekly standings.</p>
+        <p class="leaderboard-month-note" id="leaderboardPeriodNote">Weekly rankings across daily consistency and concept mastery.</p>
         <div class="leaderboard-summary" id="leaderboardSummary"></div>
         <section class=podium-section id=leaderboardPodiumSection>
-          <div class="leaderboard-section-heading"><div><h3>Top achievers</h3><p>Qualified members with at least 75% (6 of 8 points)</p></div></div>
+          <div class="leaderboard-section-heading"><div><h3>Top achievers</h3><p id="leaderboardPodiumSubtitle">Qualified members with at least 75% completion</p></div></div>
           <div class="leaderboard-podium" id="leaderboardPodium"></div>
         </section>
         <section class="panel leaderboard-panel">
-          <div class="panel-heading"><div><h3>Weekly rankings</h3><p>Dense ranking: tied scores share a rank, and the next score gets the next rank.</p></div><span class="tiny-tag">75% TO QUALIFY</span></div>
+          <div class="panel-heading"><div><h3 id="leaderboardTableTitle">Weekly rankings</h3><p>Dense ranking: tied scores share a rank, and the next score gets the next rank.</p></div><span class="tiny-tag">75% TO QUALIFY</span></div>
           <div class="table-wrap">
             <table class="summary-table leaderboard-table">
-              <thead><tr><th>RANK</th><th>MEMBER NAME</th><th>DAILY SUBMISSIONS</th><th>WEEKLY CONCEPTS</th><th>TOTAL SCORE</th><th>COMPLETION</th></tr></thead>
+              <thead id="leaderboardTableHead"><tr><th>RANK</th><th>MEMBER NAME</th><th>DAILY SUBMISSIONS</th><th>WEEKLY CONCEPTS</th><th>TOTAL SCORE</th><th>COMPLETION</th></tr></thead>
               <tbody id="leaderboardRows"></tbody>
             </table>
           </div>
@@ -1639,6 +1735,7 @@
             <div class="wc-member-header">
               <strong id="memberWcProgressBadge" class="wc-progress-pill">0/2 — No qualifying submission yet</strong>
             </div>
+            <p id="memberWcBreakNotice" class="group-break-notice" role="status" hidden></p>
             <form id="memberWcSubmitForm" class="wc-submit-form">
               <div class="wc-form-grid">
                 <div class="wc-field">
@@ -1825,6 +1922,20 @@
         </div>
         <p id="routeProfileDailyStatus" class="profile-daily-status" role="status" hidden></p>
         <div id="routeProfileDailyContent" class="profile-daily-content" aria-live="polite"></div>
+      </section>
+      <section class="leetcode-profile-card profile-monthly-section" id="routeProfileMonthlySection" aria-labelledby="routeProfileMonthlyTitle" hidden>
+        <div class="profile-daily-header">
+          <div class="profile-daily-title-wrap">
+            <span class="profile-daily-kicker">GROUP ELIGIBILITY &amp; CONSISTENCY</span>
+            <h2 id="routeProfileMonthlyTitle" class="profile-daily-title">Monthly Overview</h2>
+            <p id="routeProfileMonthlySubtitle" class="profile-daily-date">Eligible days and monthly activity</p>
+          </div>
+          <div class="profile-daily-actions">
+            <label class="week-picker"><span>MONTH</span><select id="routeProfileMonthSelect" aria-label="Select profile month"></select></label>
+          </div>
+        </div>
+        <div id="routeProfileMonthlyStats" class="profile-monthly-stats"></div>
+        <div id="routeProfileMonthlyCalendar" class="profile-monthly-calendar" role="grid" aria-label="Member monthly activity calendar"></div>
       </section>
 
       
@@ -3668,7 +3779,7 @@
         <button type="button" class="lib-modal-close-btn" id="crCloseCreateBtn">&times;</button>
       </div>
       <div class="lib-modal-body">
-        <form id="crCreateForm" class="lib-editor-form" onsubmit="return false;">
+        <form id="crCreateForm" class="lib-editor-form">
           <div class="lib-form-row">
             <div class="lib-form-group full">
               <label class="lib-form-label" for="crNewTitle">Race Title *</label>

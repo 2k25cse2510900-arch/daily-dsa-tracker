@@ -147,6 +147,10 @@ function prepareVercelAssets({
     "script.js"
   ];
   syncFileList(root, publicDir, rootFiles, fsImpl);
+  const faviconSrc = path.join(root, "favicon.ico");
+  if (fsImpl.existsSync(faviconSrc)) {
+    copyFileIfChanged(faviconSrc, path.join(publicDir, "favicon.ico"), fsImpl);
+  }
 
   const learningResources = [
     { src: ["DSAverse_Learning_Library", "00_Programming_Fundamentals"], dest: "fundamentals", files: ["Programming_Fundamentals_Java.pptx"] },

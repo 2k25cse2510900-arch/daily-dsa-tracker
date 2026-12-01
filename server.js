@@ -12,7 +12,13 @@ const { MongoClient } = require("mongodb");
 const bcrypt = require("bcryptjs");
 const helmet = require("helmet");
 const { applyEligibleDenseRanks } = require("./ranking");
-const { scoreWeek } = require("./scoring");
+const { scoreWeek, scoreMemberMonth } = require("./scoring");
+const {
+  buildWeeklyLeaderboardRows,
+  buildMonthlyLeaderboardRows,
+  finalizeMonthlySnapshot,
+  finalizeCompletedPeriodsForAllGroups
+} = require("./period-snapshots");
 const { safeMongoDiagnostic, safeMongoMessage } = require("./diagnostics");
 const { createRequiredIndexes } = require("./mongo-indexes");
 const { createAdminOnly, createAdminLoginHandler, createLogoutHandler } = require("./admin-auth");
@@ -31,6 +37,19 @@ const { awardTrustedDaily, publicLedgerEntry } = require("./characterverse-rewar
 const { REFRESH_INTERVAL_MS, REQUEST_GAP_MS, RECENT_SUBMISSION_LIMIT, profileForMember, fetchProfile, fetchRecentSubmissions, inspectMemberActivity, effectiveActivityDate, trackerPosition, publicRecord } = require("./leetcode");
 const { addActivityDays, nextActivityBoundaryMs } = require("./activity-date");
 const { MAX_WEEKS, scheduledSlots } = require("./tracker-calendar");
+const {
+  DEFAULT_TIMEZONE,
+  isValidYearMonth,
+  normalizeTimeZone,
+  currentDateInTimeZone,
+  listMonthsBetween,
+  monthDisplayLabel,
+  resolveGroupStartDate,
+  resolveMemberStartDate,
+  scheduledSlotsForGroup,
+  isConceptsScheduledForWeek,
+  buildGroupScheduleSnapshot
+} = require("./group-schedule");
 const { persistSubmissionHistory, matchingActivitySubmissions, classifyFinalization, activityDatesToFinalize, manualFinalizationDecision, preserveFinalizationStatus, publicActivityRecord, ACTIVITY_LOCK_LEASE_MS, ACTIVITY_LOCK_HEARTBEAT_MS, acquireActivityLease, renewActivityLease, releaseActivityLease } = require("./activity-jobs");
 const { buildRaceArenaState } = require("./arena-race");
 const { createGroupRouter } = require("./group-routes");
@@ -183,10 +202,10 @@ function validState(value) {
         Object.keys(week).some(key => !["daily", "concepts"].includes(key)) ||
         !week.daily || typeof week.daily !== "object" || !week.concepts || typeof week.concepts !== "object") return false;
     for (const [id, values] of Object.entries(week.daily)) {
-      if (!ids.has(id) || !Array.isArray(values) || values.length !== 6 || values.some(x => !STATUSES.has(x))) return false;
+      if (!ids.has(id) || !Array.isArray(values) || values.length !== 6 || values.some(x => x !== null && !STATUSES.has(x))) return false;
     }
     for (const [id, values] of Object.entries(week.concepts)) {
-      if (!ids.has(id) || !Array.isArray(values) || values.length !== 2 || values.some(x => !STATUSES.has(x))) return false;
+      if (!ids.has(id) || !Array.isArray(values) || values.length !== 2 || values.some(x => x !== null && !STATUSES.has(x))) return false;
     }
   }
   return Object.keys(value).every(key => ["members", "weeks", "currentWeek"].includes(key));
@@ -350,6 +369,13 @@ app.get("/profile/:memberId", (req, res) => {
   return sendDashboardShell(req, res);
 });
 app.get("/style.css", (req, res) => res.sendFile(path.join(__dirname, "style.css")));
+app.get("/favicon.ico", (_req, res) => {
+  const icoPath = path.join(__dirname, "favicon.ico");
+  if (fs.existsSync(icoPath)) return res.sendFile(icoPath);
+  const publicIcoPath = path.join(__dirname, "public", "favicon.ico");
+  if (fs.existsSync(publicIcoPath)) return res.sendFile(publicIcoPath);
+  return res.status(204).end();
+});
 app.get("/activity-date.js", (req, res) => res.sendFile(path.join(__dirname, "activity-date.js")));
 app.get("/firebase-client.js", (req, res) => res.sendFile(path.join(__dirname, "firebase-client.js")));
 app.get("/learning-coach-roadmap-data.js", (req, res) => res.sendFile(path.join(__dirname, "learning-coach-roadmap-data.js")));
@@ -510,22 +536,46 @@ app.get("/learning-videos/:filename", (req, res, next) => {
   res.type("video/mp4");
   return res.sendFile(resolvedPath);
 });
-app.use(session(createAdminSessionOptions({
+const characterVersePublicDir = path.join(__dirname, "public", "characterverse");
+const characterVerseEmbedPublicDir = path.join(__dirname, "public", "characterverse-embed");
+app.use("/characterverse", express.static(characterVersePublicDir, { index: false, maxAge: production ? "1h" : 0 }));
+app.use("/characterverse-embed", express.static(characterVerseEmbedPublicDir, { index: false, maxAge: production ? "1h" : 0 }));
+
+const sessionMiddleware = session(createAdminSessionOptions({
   secret: createSessionSecret(),
   store: MongoStore.create({ client: mongo, collectionName: "sessions", ttl: SESSION_TTL_SECONDS, autoRemove: "disabled" }),
   production
-})));
+}));
 const loginLimit = mongoRateLimit("admin-login", 8);
+// Firebase client config depends only on public environment variables, not MongoDB or sessions.
+app.get("/api/firebase-config", (req, res) => {
+  const config = requiredFirebaseClientConfig();
+  if (!config) return res.status(503).json({ error: "Google sign-in is not configured. Set FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, and FIREBASE_APP_ID." });
+  res.json(config);
+});
 // SameSite cookies help prevent CSRF; reject cross-origin state-changing requests too.
 // Static dashboard documents are intentionally available during a dependency
 // outage; their data requests remain readiness-gated below.
 app.use("/api", requireRuntime);
+app.use("/api", (req, res, next) => {
+  sessionMiddleware(req, res, err => {
+    if (!err) return next();
+    if (typeof err.message === "string" && /unable to find the session to touch/i.test(err.message)) {
+      return next();
+    }
+    console.error("[session] store error", { code: safeDiagnosticCode(err) });
+    if (res.headersSent) return next(err);
+    return res.status(503).json({ error: "Session service is temporarily unavailable. Please retry." });
+  });
+});
 app.use("/api", sameOriginMutationOnly);
 // Group data is additive and group-scoped. Existing dashboard endpoints remain
 // unchanged until the later tracker migration explicitly moves them.
 app.use("/api/groups", createGroupRouter({
   getDb: () => db,
   memberOnly,
+  dashboardViewer,
+  isAdminSession,
   invitationSecret: process.env.GROUP_INVITATION_SECRET || process.env.SESSION_SECRET,
   audit
 }));
@@ -533,6 +583,7 @@ app.use("/api", createDailyWorkspaceRouter({
   memberOnly,
   serviceFor: dailyWorkspaceService,
   manualSyncLimit: dailyWorkspaceSyncLimit,
+  getDb: () => db,
   audit
 }));
 app.use("/api/ai-code-mentor", createAiCodeMentorRouter({
@@ -779,6 +830,69 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
       };
     }
 
+    let monthlyOverview = null;
+    try {
+      let profileMembership = null;
+      if (req.session?.activeGroupId) {
+        profileMembership = await db.collection("groupMembers").findOne({
+          groupId: req.session.activeGroupId,
+          userId: memberId,
+          status: "approved"
+        });
+      }
+      if (!profileMembership) {
+        profileMembership = await db.collection("groupMembers").findOne({
+          userId: memberId,
+          status: "approved"
+        });
+      }
+      const profileGroupId = profileMembership?.groupId || (member ? "legacy-dsa-group" : null);
+      if (profileGroupId) {
+        const profileGroup = await db.collection("groups").findOne({ _id: profileGroupId });
+        if (profileGroup) {
+          const tz = normalizeTimeZone(profileGroup.timezone, DEFAULT_TIMEZONE);
+          const todayInTz = currentDateInTimeZone(tz, new Date());
+          const currentYm = todayInTz.slice(0, 7);
+          const groupStartDate = resolveGroupStartDate(profileGroup);
+          const memberRecord = profileMembership
+            ? {
+                id: memberId,
+                name: profileMembership.displayName || member?.name || "Member",
+                joinedAt: profileMembership.joinedAt,
+                joinedDate: profileMembership.joinedDate,
+                legacy: Boolean(profileMembership.legacy)
+              }
+            : { id: memberId, name: member?.name || "Member", legacy: profileGroupId === "legacy-dsa-group" };
+          const memberStartDate = resolveMemberStartDate(memberRecord, profileGroup);
+          const firstMonth = memberStartDate.slice(0, 7) <= currentYm ? memberStartDate.slice(0, 7) : currentYm;
+          const availableMonths = listMonthsBetween(firstMonth, currentYm).map(ym => ({
+            month: ym,
+            label: monthDisplayLabel(ym)
+          }));
+          const requestedMonth = typeof req.query.month === "string" && isValidYearMonth(req.query.month) ? req.query.month : currentYm;
+          const selectedMonth = availableMonths.some(m => m.month === requestedMonth) ? requestedMonth : currentYm;
+          const groupDoc = await getGroupDashboardDocument(db, profileGroupId, []);
+          const summary = scoreMemberMonth({
+            yearMonth: selectedMonth,
+            weeks: groupDoc?.weeks || {},
+            group: profileGroup,
+            member: memberRecord,
+            upToDateIso: selectedMonth === currentYm ? todayInTz : null,
+            todayIso: todayInTz
+          });
+          monthlyOverview = {
+            groupId: profileGroupId,
+            groupName: (profileGroup.name && profileGroup.name.trim()) ? profileGroup.name.trim() : "DSA Group",
+            timezone: tz,
+            currentMonth: currentYm,
+            selectedMonth,
+            availableMonths,
+            ...summary
+          };
+        }
+      }
+    } catch {}
+
     res.json({
       id: memberId,
       name: member?.name || personal?.displayName || "Member",
@@ -790,18 +904,14 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
       statsUpdatedAt: stats ? profileRecord.lastFetchedAt || null : null,
       statsUnavailable: Boolean(username && !stats),
       characterVerse: cvDoc?.appearance ? { appearance: cvDoc.appearance } : null,
-      dailyActivity
+      dailyActivity,
+      monthlyOverview
     });
   } catch {
     res.status(503).json({ error: "Profile data is temporarily unavailable." });
   }
 });
 
-app.get("/api/firebase-config", (req, res) => {
-  const config = requiredFirebaseClientConfig();
-  if (!config) return res.status(503).json({ error: "Google sign-in is not configured. Set FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, and FIREBASE_APP_ID." });
-  res.json(config);
-});
 
 app.put("/api/admin/members/:memberId/firebase-link", adminOnly, async (req, res) => {
   const memberId = req.params.memberId;
@@ -845,13 +955,29 @@ app.post("/api/logout", createLogoutHandler({ secure: production }));
 app.get("/api/data", adminOnly, async (req, res) => {
   const document = await db.collection("dashboard").findOne({ _id: "shared" });
   if (!document) return res.status(404).json({ error: "Shared dashboard data has not been initialized. An admin must import the existing backup." });
+  const legacyGroup = await db.collection("groups").findOne({ _id: "legacy-dsa-group" });
+  const legacyGroupObj = legacyGroup || { _id: "legacy-dsa-group", legacy: true, timezone: "Asia/Kolkata", groupStartDate: "2026-08-01" };
+  const schedule = buildGroupScheduleSnapshot(legacyGroupObj);
+  const legacyMembers = await db.collection("groupMembers").find({ groupId: "legacy-dsa-group", status: "approved" }).toArray();
+  const legacyMemberMap = new Map(legacyMembers.map(m => [m.userId, m]));
   const profiles = await db.collection("leetcodeProfiles").find({}).toArray();
   const cacheById = new Map(profiles.map(profile => [profile.memberId, profile]));
   const links = await db.collection("memberAuthLinks").find({ _id: { $in: document.members.map(member => member.id) } }, { projection: { deactivatedAt: 1 } }).toArray();
   const linkById = new Map(links.map(link => [link._id, link]));
   const memberFirebaseStatus = Object.fromEntries(document.members.map(member => [member.id, Boolean(linkById.get(member.id) && !linkById.get(member.id).deactivatedAt)]));
-  const members = document.members.map(({ id, name, role, email }) => ({ id, name, role, ...(email ? { email } : {}) }));
-  res.json({ members, weeks: document.weeks, currentWeek: document.currentWeek, memberFirebaseStatus, leetcode: Object.fromEntries(document.members.map(member => {
+  const members = document.members.map(({ id, name, role, email }) => {
+    const gm = legacyMemberMap.get(id);
+    const joinedDate = gm ? resolveMemberStartDate(gm, legacyGroupObj) : schedule.groupStartDate;
+    return {
+      id,
+      name,
+      role,
+      ...(email ? { email } : {}),
+      joinedAt: gm?.joinedAt || null,
+      joinedDate
+    };
+  });
+  res.json({ members, weeks: document.weeks, currentWeek: document.currentWeek, schedule, memberFirebaseStatus, leetcode: Object.fromEntries(document.members.map(member => {
     const profile = profileForMember(member);
     return profile ? [member.id, publicRecord(cacheById.get(member.id), profile, member.id)] : null;
   }).filter(Boolean)) });
@@ -959,28 +1085,51 @@ async function getGroupDashboardDocument(db, groupId, groupMembers) {
   return newDoc;
 }
 
+async function loadMergedLeetCodeMap(db, memberIds) {
+  const map = new Map();
+  if (!Array.isArray(memberIds) || !memberIds.length) return map;
+  const [profiles, connections] = await Promise.all([
+    db.collection("leetcodeProfiles").find({ _id: { $in: memberIds } }).toArray(),
+    db.collection("leetcodeConnections").find({ _id: { $in: memberIds } }).toArray()
+  ]);
+  for (const p of profiles) {
+    if (p?.username) {
+      map.set(p._id, {
+        username: p.username,
+        profileUrl: `https://leetcode.com/u/${encodeURIComponent(p.username)}/`,
+        stats: p.stats || null
+      });
+    }
+  }
+  for (const c of connections) {
+    if (c?.connectionStatus === "active" && c.leetcodeUsername) {
+      const existing = map.get(c._id);
+      map.set(c._id, {
+        username: c.leetcodeUsername,
+        profileUrl: `https://leetcode.com/u/${encodeURIComponent(c.leetcodeUsername)}/`,
+        stats: existing?.username?.toLowerCase() === c.leetcodeUsername.toLowerCase() ? (existing.stats || null) : null
+      });
+    } else if (c?.connectionStatus === "disconnected") {
+      map.delete(c._id);
+    }
+  }
+  return map;
+}
+
 app.get("/api/member/shared-data", memberOnly, async (req, res) => {
   try {
-    const { groupId, group, groupMembers } = await resolveAuthorizedGroupContext(req, db);
+    const { groupId, group, membership, groupMembers } = await resolveAuthorizedGroupContext(req, db);
     const document = await getGroupDashboardDocument(db, groupId, groupMembers);
     const memberIds = groupMembers.map(m => m.userId);
-    const profiles = await db.collection("leetcodeProfiles").find({ _id: { $in: memberIds } }).toArray();
-    const cacheById = new Map(profiles.map(profile => [profile._id, profile]));
-    const leetcode = {};
-    for (const m of groupMembers) {
-      const p = cacheById.get(m.userId);
-      if (p?.username) {
-        leetcode[m.userId] = {
-          username: p.username,
-          profileUrl: `https://leetcode.com/u/${encodeURIComponent(p.username)}/`,
-          stats: p.stats || null
-        };
-      }
-    }
+    const mergedLc = await loadMergedLeetCodeMap(db, memberIds);
+    const leetcode = Object.fromEntries([...mergedLc.entries()]);
     const groupDisplayName = (group.name && group.name.trim()) ? group.name.trim() : "Unnamed Group";
     res.json({
       groupId,
       groupName: groupDisplayName,
+      legacy: Boolean(group.legacy),
+      role: membership?.role || null,
+      schedule: buildGroupScheduleSnapshot(group),
       members: document.members.map(({ id, name, role }) => ({ id, name, role })),
       weeks: document.weeks || {},
       currentWeek: document.currentWeek || 1,
@@ -1004,13 +1153,18 @@ app.get("/api/page-data/:page", dashboardViewer, async (req, res) => {
     return res.status(err.status || 403).json({ error: err.message, code: err.code });
   }
 
-  const { groupId, group, groupMembers } = groupCtx;
+  const { groupId, group, membership, groupMembers } = groupCtx;
   if (!groupId || !groupMembers.length) {
     return res.json({
       page,
       week: weekNumber,
       groupId: null,
       groupName: null,
+      userRole: null,
+      groupStatus: null,
+      legacy: false,
+      schedule: null,
+      scheduledSlots: [0, 1, 2, 3, 4, 5],
       members: [],
       participants: 0,
       qualified: 0,
@@ -1028,21 +1182,21 @@ app.get("/api/page-data/:page", dashboardViewer, async (req, res) => {
     name: m.displayName,
     role: m.role === "owner" ? "Leader" : "Member",
     rawRole: m.role,
-    joinedAt: m.joinedAt
+    joinedAt: m.joinedAt,
+    joinedDate: resolveMemberStartDate(m, group),
+    legacy: Boolean(m.legacy)
   }));
   const memberIds = members.map(m => m.id);
 
   const savedWeek = groupDoc.weeks?.[String(weekNumber)] || { daily: {}, concepts: {} };
   const daily = id => Array.from({ length: 6 }, (_, i) => STATUSES.has(savedWeek.daily?.[id]?.[i]) ? savedWeek.daily[id][i] : "blank");
   const concepts = id => Array.from({ length: 2 }, (_, i) => STATUSES.has(savedWeek.concepts?.[id]?.[i]) ? savedWeek.concepts[id][i] : "blank");
-  const workSlots = scheduledSlots(weekNumber);
-  const possible = workSlots.length + (workSlots.length ? 2 : 0);
+  const schedule = buildGroupScheduleSnapshot(group);
+  const workSlots = scheduledSlotsForGroup(weekNumber, group);
+  const conceptsScheduled = isConceptsScheduledForWeek(weekNumber, group);
+  const possible = workSlots.length + (conceptsScheduled ? 2 : 0);
 
-  const rows = members.map(member => {
-    const d = workSlots.map(index => daily(member.id)[index]);
-    const c = workSlots.length ? concepts(member.id) : [];
-    return { ...member, ...scoreWeek(d, c, possible) };
-  }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const rows = buildWeeklyLeaderboardRows({ weekNumber, group, groupMembers, groupDoc });
 
   const groupDisplayName = (group.name && group.name.trim()) ? group.name.trim() : "Unnamed Group";
 
@@ -1108,6 +1262,10 @@ app.get("/api/page-data/:page", dashboardViewer, async (req, res) => {
       page,
       groupId,
       groupName: groupDisplayName,
+      legacy: Boolean(group.legacy),
+      userRole: membership?.role || null,
+      schedule,
+      scheduledSlots: workSlots,
       week: weekNumber,
       date,
       activity: isAdmin ? scopedActivity : publicActivityRecord(scopedActivity),
@@ -1126,6 +1284,11 @@ app.get("/api/page-data/:page", dashboardViewer, async (req, res) => {
       page,
       groupId,
       groupName: groupDisplayName,
+      legacy: Boolean(group.legacy),
+      userRole: membership?.role || null,
+      schedule,
+      scheduledSlots: workSlots,
+      conceptsScheduled,
       week: weekNumber,
       members,
       statuses: Object.fromEntries(members.map(member => [member.id, concepts(member.id)]))
@@ -1133,8 +1296,7 @@ app.get("/api/page-data/:page", dashboardViewer, async (req, res) => {
   }
 
   if (page === "members") {
-    const docs = await db.collection("leetcodeProfiles").find({ _id: { $in: memberIds } }).toArray();
-    const cacheById = new Map(docs.map(doc => [doc._id, doc]));
+    const mergedLc = await loadMergedLeetCodeMap(db, memberIds);
     const linkDocs = await db.collection("memberAuthLinks").find({ _id: { $in: memberIds } }, { projection: { deactivatedAt: 1 } }).toArray();
     const linkById = new Map(linkDocs.map(link => [link._id, link]));
     const pageMembers = groupMembers.map(m => ({
@@ -1149,26 +1311,102 @@ app.get("/api/page-data/:page", dashboardViewer, async (req, res) => {
       page,
       groupId,
       groupName: groupDisplayName,
+      legacy: Boolean(group.legacy),
+      userRole: membership?.role || null,
+      schedule,
       members: pageMembers,
-      leetcode: Object.fromEntries(pageMembers.map(member => {
-        const profile = cacheById.get(member.id);
-        return profile?.username ? [member.id, { username: profile.username, profileUrl: `https://leetcode.com/u/${encodeURIComponent(profile.username)}/`, stats: profile.stats }] : null;
-      }).filter(Boolean))
+      leetcode: Object.fromEntries([...mergedLc.entries()])
     });
   }
 
   if (page === "leaderboard") {
-    applyEligibleDenseRanks(rows, possible ? Math.ceil(possible * 0.75) : Infinity);
     const cvDocs = await db.collection("characterVerseProfiles").find({ _id: { $in: memberIds } }).toArray();
     const cvMap = new Map(cvDocs.map(doc => [doc._id, doc]));
+    const mode = req.query.mode === "month" ? "month" : "week";
+    const tz = normalizeTimeZone(group.timezone, DEFAULT_TIMEZONE);
+    const todayInTz = currentDateInTimeZone(tz, new Date());
+    const currentYm = todayInTz.slice(0, 7);
+    const groupStartDate = resolveGroupStartDate(group);
+    const firstYm = groupStartDate.slice(0, 7) <= currentYm ? groupStartDate.slice(0, 7) : currentYm;
+    const availableMonths = listMonthsBetween(firstYm, currentYm).map(ym => ({
+      month: ym,
+      label: monthDisplayLabel(ym)
+    }));
+
+    if (mode === "month") {
+      const requestedMonth = typeof req.query.month === "string" && isValidYearMonth(req.query.month) ? req.query.month : currentYm;
+      const targetMonth = availableMonths.some(m => m.month === requestedMonth) ? requestedMonth : currentYm;
+      const isPastMonth = targetMonth < currentYm;
+      let monthlyRows;
+      let finalized = false;
+
+      if (isPastMonth) {
+        let snapshot = await db.collection("monthlySnapshots").findOne({ _id: `${groupId}:${targetMonth}` });
+        if (!snapshot) {
+          const fin = await finalizeMonthlySnapshot(db, {
+            group,
+            groupMembers,
+            groupDoc,
+            yearMonth: targetMonth,
+            finalizedBy: "catch-up"
+          });
+          snapshot = fin?.snapshot || null;
+        }
+        monthlyRows = Array.isArray(snapshot?.members)
+          ? snapshot.members
+          : buildMonthlyLeaderboardRows({ yearMonth: targetMonth, group, groupMembers, groupDoc, todayIso: todayInTz });
+        finalized = Boolean(snapshot);
+      } else {
+        monthlyRows = buildMonthlyLeaderboardRows({
+          yearMonth: targetMonth,
+          group,
+          groupMembers,
+          groupDoc,
+          upToDateIso: todayInTz,
+          todayIso: todayInTz
+        });
+      }
+
+      const enrichedMonthlyRows = monthlyRows.map(row => ({
+        ...row,
+        characterVerse: cvMap.get(row.id)?.appearance ? { appearance: cvMap.get(row.id).appearance } : null
+      }));
+
+      return res.json({
+        page,
+        mode: "month",
+        month: targetMonth,
+        monthLabel: monthDisplayLabel(targetMonth),
+        finalized,
+        availableMonths,
+        groupId,
+        groupName: groupDisplayName,
+        legacy: Boolean(group.legacy),
+        userRole: membership?.role || null,
+        schedule,
+        scheduledSlots: workSlots,
+        week: weekNumber,
+        members: enrichedMonthlyRows,
+        participants: enrichedMonthlyRows.length,
+        qualified: enrichedMonthlyRows.filter(row => row.qualified).length,
+        highest: enrichedMonthlyRows.length ? Math.max(...enrichedMonthlyRows.map(r => r.completionRate ?? 0)) : 0
+      });
+    }
+
     const enrichedRows = rows.map(row => ({
       ...row,
       characterVerse: cvMap.get(row.id)?.appearance ? { appearance: cvMap.get(row.id).appearance } : null
     }));
     return res.json({
       page,
+      mode: "week",
+      availableMonths,
       groupId,
       groupName: groupDisplayName,
+      legacy: Boolean(group.legacy),
+      userRole: membership?.role || null,
+      schedule,
+      scheduledSlots: workSlots,
       week: weekNumber,
       members: enrichedRows,
       participants: rows.length,
@@ -1183,6 +1421,11 @@ app.get("/api/page-data/:page", dashboardViewer, async (req, res) => {
       page,
       groupId,
       groupName: groupDisplayName,
+      groupStatus: group.status || "active",
+      legacy: Boolean(group.legacy),
+      userRole: membership?.role || null,
+      schedule,
+      scheduledSlots: workSlots,
       week: weekNumber,
       participants: rows.length,
       dailyDone: rows.reduce((n, row) => n + row.dailyDone, 0),
@@ -1192,24 +1435,26 @@ app.get("/api/page-data/:page", dashboardViewer, async (req, res) => {
   }
 
   if (page === "arena") {
-    const [leetcodeDocs, cvDocs] = await Promise.all([
-      db.collection("leetcodeProfiles").find({ _id: { $in: memberIds } }).toArray(),
+    const [mergedLc, cvDocs] = await Promise.all([
+      loadMergedLeetCodeMap(db, memberIds),
       db.collection("characterVerseProfiles").find({ _id: { $in: memberIds } }).toArray()
     ]);
-    const leetCodeMap = new Map(leetcodeDocs.map(doc => [doc._id, doc]));
     const cvMap = new Map(cvDocs.map(doc => [doc._id, doc]));
     const groupRacers = members.map(m => ({
       id: m.id,
       name: m.name,
-      leetCodeUsername: leetCodeMap.get(m.id)?.username || null
+      leetCodeUsername: mergedLc.get(m.id)?.username || null
     }));
-    const arena = buildRaceArenaState(groupRacers, leetCodeMap, cvMap);
+    const arena = buildRaceArenaState(groupRacers, mergedLc, cvMap);
     arena.groupId = groupId;
     arena.groupName = groupDisplayName;
     return res.json({
       page,
       groupId,
       groupName: groupDisplayName,
+      legacy: Boolean(group.legacy),
+      userRole: membership?.role || null,
+      schedule,
       week: weekNumber,
       arena
     });
@@ -1220,6 +1465,10 @@ app.get("/api/page-data/:page", dashboardViewer, async (req, res) => {
       page,
       groupId,
       groupName: groupDisplayName,
+      legacy: Boolean(group.legacy),
+      userRole: membership?.role || null,
+      schedule,
+      scheduledSlots: workSlots,
       week: weekNumber,
       members,
       statuses: {
@@ -1234,18 +1483,17 @@ app.get("/api/arena/live", dashboardViewer, async (req, res) => {
   try {
     const { groupId, group, groupMembers } = await resolveAuthorizedGroupContext(req, db);
     const memberIds = groupMembers.map(m => m.userId);
-    const [leetcodeDocs, cvDocs] = await Promise.all([
-      db.collection("leetcodeProfiles").find({ _id: { $in: memberIds } }).toArray(),
+    const [mergedLc, cvDocs] = await Promise.all([
+      loadMergedLeetCodeMap(db, memberIds),
       db.collection("characterVerseProfiles").find({ _id: { $in: memberIds } }).toArray()
     ]);
-    const leetCodeMap = new Map(leetcodeDocs.map(doc => [doc._id, doc]));
     const cvMap = new Map(cvDocs.map(doc => [doc._id, doc]));
     const groupRacers = groupMembers.map(m => ({
       id: m.userId,
       name: m.displayName,
-      leetCodeUsername: leetCodeMap.get(m.userId)?.username || null
+      leetCodeUsername: mergedLc.get(m.userId)?.username || null
     }));
-    const arena = buildRaceArenaState(groupRacers, leetCodeMap, cvMap);
+    const arena = buildRaceArenaState(groupRacers, mergedLc, cvMap);
     arena.groupId = groupId;
     arena.groupName = (group.name && group.name.trim()) ? group.name.trim() : "Unnamed Group";
     res.json(arena);
@@ -1262,6 +1510,9 @@ app.post("/api/data", adminOnly, async (req, res) => {
   const targetDocId = targetGroupId === "legacy-dsa-group" ? "shared" : targetGroupId;
   const dashboard = db.collection("dashboard");
   const previous = await dashboard.findOne({ _id: targetDocId });
+  if (previous?.members?.length > 0 && req.body.members.length === 0) {
+    return res.status(409).json({ error: "Refusing to overwrite existing group members with an empty list." });
+  }
   const existingMembers = new Map((previous?.members || []).map(member => [member.id, member]));
   const incomingMembers = req.body.members.map(member => existingMembers.get(member.id)?.email ? { ...member, email: existingMembers.get(member.id).email } : member);
   const removedIds = [...existingMembers.keys()].filter(id => !incomingMembers.some(member => member.id === id));
@@ -1275,7 +1526,7 @@ app.get("/api/member/progress", memberOnly, async (req, res) => {
   const weekNumber = Number(req.query.week);
   if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > MAX_WEEKS) return res.status(400).json({ error: "Choose a valid week." });
   try {
-    const { groupId, groupMembers } = await resolveAuthorizedGroupContext(req, db);
+    const { groupId, group, groupMembers } = await resolveAuthorizedGroupContext(req, db);
     const dashboard = await getGroupDashboardDocument(db, groupId, groupMembers);
     const week = dashboard?.weeks?.[String(weekNumber)] || {};
     const daily = Array.from({ length: 6 }, (_, slot) => STATUSES.has(week.daily?.[req.member.id]?.[slot]) ? week.daily[req.member.id][slot] : "blank");
@@ -1284,10 +1535,11 @@ app.get("/api/member/progress", memberOnly, async (req, res) => {
     res.json({
       member: { id: req.member.id, name: req.member.name, role: myMembership?.role === "owner" ? "Leader" : "Member" },
       groupId,
+      schedule: buildGroupScheduleSnapshot(group),
       week: weekNumber,
       daily,
       concepts,
-      scheduledSlots: scheduledSlots(weekNumber)
+      scheduledSlots: scheduledSlotsForGroup(weekNumber, group)
     });
   } catch (error) {
     res.status(error.status || 403).json({ error: error.message });
@@ -1298,13 +1550,12 @@ app.get("/api/member/group", memberOnly, async (req, res) => {
   try {
     const { groupId, groupMembers } = await resolveAuthorizedGroupContext(req, db);
     const memberIds = groupMembers.map(m => m.userId);
-    const profiles = await db.collection("leetcodeProfiles").find({ _id: { $in: memberIds } }).toArray();
-    const profileMap = new Map(profiles.map(p => [p._id, p]));
+    const mergedLc = await loadMergedLeetCodeMap(db, memberIds);
     const members = groupMembers.map(m => ({
       id: m.userId,
       name: m.displayName,
       role: m.role === "owner" ? "Leader" : "Member",
-      leetCodeUsername: profileMap.get(m.userId)?.username || null
+      leetCodeUsername: mergedLc.get(m.userId)?.username || null
     }));
     res.json({ groupId, members });
   } catch (error) {
@@ -1447,7 +1698,11 @@ app.get("/api/cron/leetcode-refresh", async (req, res) => {
 app.get("/api/cron/leetcode-activity", async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.get("authorization") !== `Bearer ${secret}`) return res.status(401).json({ error: "Unauthorized." });
-  try { res.json(await runLeetCodeActivityCycle()); }
+  try {
+    const cycleResult = await runLeetCodeActivityCycle();
+    const periodResult = await finalizeCompletedPeriodsForAllGroups(db).catch(() => null);
+    res.json({ ...cycleResult, periods: periodResult });
+  }
   catch { res.status(503).json({ error: "Scheduled LeetCode activity collection could not complete." }); }
 });
 
@@ -1462,8 +1717,8 @@ async function setVerifiedDailyDone(memberId, week, slot) {
     if (!document) throw new Error("DASHBOARD_NOT_INITIALIZED");
     const saved = document.weeks?.[String(week)]?.daily?.[memberId];
     let current;
-    if (Array.isArray(saved) && saved.length === 6 && saved.every(value => STATUSES.has(value))) current = saved;
-    else if (saved === undefined) current = Array(6).fill("blank");
+    if (Array.isArray(saved) && saved.length === 6 && saved.every(value => value === null || STATUSES.has(value))) current = saved;
+    else if (saved === undefined) current = Array(6).fill(null);
     else throw new Error("INVALID_DAILY_TRACKER");
     if (current[slot] === "done") {
       await awardTrustedDaily({ db, memberId, week, slot, scheduledSlots, ensureProfile: ensureCharacterVerseProfile });
@@ -1488,10 +1743,10 @@ async function setDailyAbsentIfBlank(memberId, week, slot) {
     if (!document) throw new Error("DASHBOARD_NOT_INITIALIZED");
     const saved = document.weeks?.[String(week)]?.daily?.[memberId];
     let current;
-    if (Array.isArray(saved) && saved.length === 6 && saved.every(value => STATUSES.has(value))) current = saved;
-    else if (saved === undefined) current = Array(6).fill("blank");
+    if (Array.isArray(saved) && saved.length === 6 && saved.every(value => value === null || STATUSES.has(value))) current = saved;
+    else if (saved === undefined) current = Array(6).fill(null);
     else throw new Error("INVALID_DAILY_TRACKER");
-    if (current[slot] !== "blank") return { updated: false, status: current[slot] };
+    if (current[slot] !== "blank" && current[slot] !== null) return { updated: false, status: current[slot] };
     const updated = current.slice();
     updated[slot] = "absent";
     const filter = saved === undefined ? { [field]: { $exists: false } } : { [field]: saved };
@@ -1509,8 +1764,8 @@ async function setDailyStatusExplicit(memberId, week, slot, status) {
     if (!document) throw new Error("DASHBOARD_NOT_INITIALIZED");
     const saved = document.weeks?.[String(week)]?.daily?.[memberId];
     let current;
-    if (Array.isArray(saved) && saved.length === 6 && saved.every(value => STATUSES.has(value))) current = saved;
-    else if (saved === undefined) current = Array(6).fill("blank");
+    if (Array.isArray(saved) && saved.length === 6 && saved.every(value => value === null || STATUSES.has(value))) current = saved;
+    else if (saved === undefined) current = Array(6).fill(null);
     else throw new Error("INVALID_DAILY_TRACKER");
     if (current[slot] === trackerStatus) return false;
     const updated = current.slice();
@@ -1913,7 +2168,11 @@ function startLeetCodeActivityScheduler() {
     }).finally(() => { dailyWorkspaceSyncPromise = null; });
     return dailyWorkspaceSyncPromise;
   };
-  const collect = () => runLeetCodeActivityCycle().catch(() => {}).then(syncDailyWorkspaces).catch(() => {});
+  const collect = () => runLeetCodeActivityCycle()
+    .catch(() => {})
+    .then(() => finalizeCompletedPeriodsForAllGroups(db).catch(() => {}))
+    .then(syncDailyWorkspaces)
+    .catch(() => {});
   collect();
   setInterval(collect, 15 * 60 * 1000).unref();
   const scheduleBoundary = () => {
@@ -1929,17 +2188,10 @@ function startLeetCodeActivityScheduler() {
 // session. The API remains the authorization boundary.
 // Render deploys tracked source files, not ignored Vite output directories.
 // `vercel-build` synchronizes those artifacts into public/ for every host.
-const characterVersePublicDir = path.join(__dirname, "public", "characterverse");
-const characterVerseEmbedPublicDir = path.join(__dirname, "public", "characterverse-embed");
-app.use("/characterverse", express.static(characterVersePublicDir, { index: false, maxAge: production ? "1h" : 0 }));
-app.get(["/characterverse", "/characterverse/"], requireRuntime, memberOnly, (_req, res) => {
+app.get(["/characterverse", "/characterverse/"], requireRuntime, sessionMiddleware, memberOnly, (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.sendFile(path.join(characterVersePublicDir, "index.html"));
 });
-// The member dashboard mounts this bundle directly in a Shadow DOM. Keeping
-// the assets separate preserves CharacterVerse's standalone development build
-// without exposing it as a second member-facing route.
-app.use("/characterverse-embed", express.static(characterVerseEmbedPublicDir, { index: false, maxAge: production ? "1h" : 0 }));
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
@@ -1951,12 +2203,6 @@ app.use((error, req, res, next) => {
 });
 
 function startLocalServer() {
-  const server = app.listen(PORT, "0.0.0.0", () => {
-    console.log(`DSA dashboard listening on port ${PORT}`);
-  });
-
-  // Make the web service available to Render's port scan while MongoDB and
-  // indexes initialize. Runtime-gated routes return 503 until this completes.
   let activitySchedulerStarted = false;
   const initializeBackgroundJobs = () => initializeRuntime().then(() => {
     refreshLeetCodeProfiles().catch(() => {});
@@ -1965,13 +2211,27 @@ function startLocalServer() {
       startLeetCodeActivityScheduler();
     }
   }).catch(() => {});
-  initializeBackgroundJobs();
-  if (!process.env.VERCEL) setInterval(() => {
-    if (db) refreshLeetCodeProfiles().catch(() => {});
-  }, REFRESH_INTERVAL_MS).unref();
-  if (!process.env.VERCEL) setInterval(() => {
-    if (!activitySchedulerStarted) initializeBackgroundJobs();
-  }, 60 * 1000).unref();
+
+  const server = app.listen(PORT, "0.0.0.0", () => {
+    console.log(`DSA dashboard listening on port ${PORT}`);
+    // Start background jobs only after successfully binding PORT so a duplicate
+    // instance that fails with EADDRINUSE never acquires MongoDB job locks.
+    initializeBackgroundJobs();
+    if (!process.env.VERCEL) setInterval(() => {
+      if (db) refreshLeetCodeProfiles().catch(() => {});
+    }, REFRESH_INTERVAL_MS).unref();
+    if (!process.env.VERCEL) setInterval(() => {
+      if (!activitySchedulerStarted) initializeBackgroundJobs();
+    }, 60 * 1000).unref();
+  });
+  server.on("error", err => {
+    if (err && err.code === "EADDRINUSE") {
+      console.error(`Port ${PORT} is already in use by another DSA dashboard instance. Exiting.`);
+    } else {
+      console.error("DSA dashboard server failed to listen:", err?.message || err);
+    }
+    process.exit(1);
+  });
   return server;
 }
 

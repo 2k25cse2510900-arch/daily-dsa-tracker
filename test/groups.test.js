@@ -62,10 +62,10 @@ test("group names are normalized and constrained", () => {
   assert.equal(normalizeGroupName("x".repeat(61)), null);
 });
 
-test("creator owns a pending group and an approved second member activates it", async () => {
+test("creator owns an active solo group and an approved second member expands it", async () => {
   const { service } = fixture();
   const group = await service.createGroup({ owner: { id: "member-owner", name: "Owner" }, name: "Algorithms Club" });
-  assert.equal(group.status, "pending");
+  assert.equal(group.status, "active");
   assert.equal(group.role, "owner");
   assert.equal(group.memberCount, 1);
 
@@ -170,7 +170,7 @@ test("4. Existing ordinary member cannot join another group", async () => {
 test("5. New account can create a group", async () => {
   const { service } = fixture();
   const group = await service.createGroup({ owner: { id: "new-user", name: "New User" }, name: "New Coding Group" });
-  assert.equal(group.status, "pending");
+  assert.equal(group.status, "active");
   assert.equal(group.role, "owner");
   assert.equal(group.memberCount, 1);
   const groups = await service.listForUser("new-user");
@@ -256,7 +256,7 @@ test("11. Removed member can join or create another group", async () => {
   assert.equal(removed.status, "removed");
   // Now eligible to create a new group!
   const newGroup = await service.createGroup({ owner: { id: "member-x", name: "Member X" }, name: "Fresh Group" });
-  assert.equal(newGroup.status, "pending");
+  assert.equal(newGroup.status, "active");
   assert.equal(newGroup.role, "owner");
 });
 
@@ -309,7 +309,7 @@ test("13. Frontend correctly displays existing membership rather than onboarding
   assert.match(script, /else if \(hasPending\) \{[\s\S]*?if \(forms\) forms\.hidden = true;/);
   // Script shows forms only when no group and no pending request
   assert.match(script, /if \(forms\) forms\.hidden = false;/);
-  // Script only renders Generate Invitation Token for non-legacy owners, NOT ordinary members
-  assert.match(script, /Generate Invitation Token/);
+  // Script only renders Generate Invitation Code/Token for non-legacy owners, NOT ordinary members
+  assert.match(script, /Generate Invitation (Code|Token)/);
   assert.match(script, /Legacy group membership is synchronized with the community dashboard\./);
 });
