@@ -138,9 +138,10 @@ function AvatarSceneFullBody({ characterData, onReady }) {
     frameAttemptsRef.current = 0;
   }, [viewportSize.width, viewportSize.height, characterData?.id]);
 
+  // Priority 1 ensures framing runs AFTER GLBCharacter's useFrame (priority 0) updates animation/bones.
   useFrame(() => {
     const root = groupRef.current;
-    if (!root || frameAttemptsRef.current >= 12) return;
+    if (!root || frameAttemptsRef.current >= 15) return;
     root.updateWorldMatrix(true, true);
 
     const box = new THREE.Box3();
@@ -149,7 +150,7 @@ function AvatarSceneFullBody({ characterData, onReady }) {
       if (!child.isMesh || child.isPoints || !child.geometry?.attributes?.position) return;
       const posAttr = child.geometry.attributes.position;
       const count = posAttr.count;
-      const step = Math.max(1, Math.floor(count / 600));
+      const step = Math.max(1, Math.floor(count / 1200));
       if (child.isSkinnedMesh && child.skeleton) {
         child.skeleton.update();
         for (let i = 0; i < count; i += step) {
@@ -170,6 +171,7 @@ function AvatarSceneFullBody({ characterData, onReady }) {
     const center = new THREE.Vector3();
     box.getSize(size);
     box.getCenter(center);
+    if (size.y < 0.2) return;
 
     const vFov = THREE.MathUtils.degToRad(camera.fov || 34);
     const aspect = (viewportSize.width && viewportSize.height)
@@ -178,8 +180,8 @@ function AvatarSceneFullBody({ characterData, onReady }) {
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
     const distV = (size.y * 0.5) / Math.tan(vFov / 2);
     const distH = (size.x * 0.5) / Math.tan(hFov / 2);
-    // 1.16 padding -> character occupies ~86% of panel height, centered head-to-feet
-    const distance = Math.max(distV, distH) * 1.16 + size.z * 0.5;
+    // 1.15 padding -> character occupies ~87% of panel height, centered head-to-feet
+    const distance = Math.max(distV, distH) * 1.15 + size.z * 0.5;
 
     camera.aspect = aspect;
     camera.position.set(center.x, center.y, center.z + distance);
@@ -188,7 +190,7 @@ function AvatarSceneFullBody({ characterData, onReady }) {
     camera.far = Math.max(50, distance * 10);
     camera.updateProjectionMatrix();
 
-    if (frameAttemptsRef.current === 0 || frameAttemptsRef.current === 11) {
+    if (frameAttemptsRef.current === 0 || frameAttemptsRef.current === 14) {
       setPlatformPos({
         x: center.x,
         y: box.min.y - 0.01,
@@ -197,7 +199,7 @@ function AvatarSceneFullBody({ characterData, onReady }) {
       });
     }
     frameAttemptsRef.current += 1;
-  });
+  }, 1);
 
   return (
     <>

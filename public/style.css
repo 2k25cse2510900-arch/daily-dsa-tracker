@@ -33312,3 +33312,78 @@ body.coach-pdf-open .mobile-header {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Profile V2.4: 5 KPI Cards Inside Hero Below Identity/Badges + Full-Height Character Panel */
+.profile-v2-hero-grid {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 16px 22px;
+  align-items: center;
+}
+.profile-v2-portrait-col {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: stretch;
+  display: flex;
+}
+.profile-v2-portrait-stage {
+  height: 100%;
+  min-height: 360px;
+}
+.profile-v2-hero-main {
+  grid-column: 2;
+  grid-row: 1;
+}
+.profile-v2-hero-right {
+  grid-column: 3;
+  grid-row: 1;
+}
+.profile-v2-hero-grid > .profile-v2-kpis {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 2px;
+}
+@media (max-width: 1080px) {
+  .profile-v2-hero-grid {
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+  }
+  .profile-v2-portrait-col {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .profile-v2-hero-right {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+  .profile-v2-hero-grid > .profile-v2-kpis {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+@media (max-width: 720px) {
+  .profile-v2-hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .profile-v2-hero-main {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .profile-v2-portrait-stage {
+    min-height: 310px;
+    height: 320px;
+  }
+  .profile-v2-hero-right {
+    justify-content: center;
+    grid-row: auto;
+  }
+  .profile-v2-hero-grid > .profile-v2-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-row: auto;
+  }
+}
