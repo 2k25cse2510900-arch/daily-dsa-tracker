@@ -199,7 +199,7 @@ function AvatarSceneFullBody({ characterData, onReady }) {
       });
     }
     frameAttemptsRef.current += 1;
-  }, 1);
+  });
 
   return (
     <>

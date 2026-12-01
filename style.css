@@ -33387,3 +33387,78 @@ body.coach-pdf-open .mobile-header {
     grid-row: auto;
   }
 }
+
+/* Final 3 Profile UI Fixes: Explicit Portrait Stage Height, Coloured LeetCode Dots, Full-Width Heatmap */
+.profile-v2-portrait-stage {
+  width: 100%;
+  height: 370px;
+  min-height: 360px;
+}
+.lc-pct-box {
+  background: rgba(13, 12, 11, 0.45);
+  border: 1px solid rgba(255, 194, 71, 0.22);
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-width: 96px;
+}
+[data-theme="light"] .lc-pct-box {
+  background: rgba(255, 245, 224, 0.85);
+  border-color: rgba(217, 119, 6, 0.24);
+}
+.lc-pct-box h4 {
+  margin: 0 0 8px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffd978;
+}
+[data-theme="light"] .lc-pct-box h4 {
+  color: #9a3412;
+}
+.lc-pct-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lc-pct-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.lc-pct-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  display: inline-block;
+  flex: 0 0 auto;
+}
+.lc-pct-dot.dot-green { background: #22c55e; }
+.lc-pct-dot.dot-yellow { background: #eab308; }
+.lc-pct-dot.dot-red { background: #ef4444; }
+
+.profile-v2-heatmap-wrap {
+  width: 100%;
+  overflow-x: auto;
+  padding: 4px 0 8px;
+}
+.hm-weeks {
+  display: grid;
+  grid-template-columns: repeat(53, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 680px;
+}
+.hm-week {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: stretch;
+}
+.hm-cell {
+  width: 100%;
+  max-width: none;
+  height: auto;
+  aspect-ratio: 1;
+}
