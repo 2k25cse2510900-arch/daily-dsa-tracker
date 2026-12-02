@@ -609,7 +609,48 @@ function initMobileSidebarDrawer() {
   }
 }
 
-function showPage(pageName) {
+let userNavigatedManually = false;
+let requestedRouteBeforeLogin = null;
+let authStateEpoch = 0;
+
+function parseRouteFromLocation() {
+  const profileMatch = location.pathname.match(/^\/profile\/([\w-]{1,100})\/?$/);
+  if (profileMatch) return { type: "profile", memberId: profileMatch[1] };
+  if (/^\/learning-coach(?:\/.*)?\/?$/i.test(location.pathname)) return { type: "page", page: "coach" };
+  const pageParam = new URLSearchParams(location.search).get("page");
+  if (pageParam && PAGE_INFO[pageParam]) return { type: "page", page: pageParam };
+  return { type: "page", page: "overview" };
+}
+
+function syncUrlForPage(pageName, { replace = false } = {}) {
+  if (!PAGE_INFO[pageName] || typeof history === "undefined") return;
+  const targetUrl = pageName === "coach"
+    ? "/learning-coach"
+    : pageName === "overview"
+      ? "/"
+      : `/?page=${encodeURIComponent(pageName)}`;
+  if (`${location.pathname}${location.search}` !== targetUrl) {
+    history[replace ? "replaceState" : "pushState"]({ page: pageName }, "", targetUrl);
+  }
+}
+
+async function applyInitialRouteAfterAuth(route) {
+  if (userNavigatedManually) return;
+  const target = route || parseRouteFromLocation();
+  requestedRouteBeforeLogin = null;
+  if (target?.type === "profile" && target.memberId) {
+    await openProfileRoute(target.memberId, false);
+    return;
+  }
+  const targetPage = target?.page && PAGE_INFO[target.page] ? target.page : "overview";
+  if (targetPage === "overview") {
+    showPage("overview", { replaceUrl: true });
+    return;
+  }
+  await navigatePage(targetPage, { replaceUrl: true, _initialRouteRestore: true });
+}
+
+function showPage(pageName, options = {}) {
   setMobileSidebarOpen(false);
   if (typeof pauseAllLearningVideos === "function") {
     pauseAllLearningVideos();
@@ -621,6 +662,9 @@ function showPage(pageName) {
   const info = PAGE_INFO[pageName];
   if (!info) return;
   activePage = pageName;
+  if (!options.skipUrlSync) {
+    syncUrlForPage(pageName, { replace: Boolean(options.replaceUrl) });
+  }
 
   const appShell = document.querySelector(".app-shell");
   if (appShell) appShell.hidden = false;
@@ -2096,7 +2140,7 @@ function renderMembers() {
     link.addEventListener("click", event => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      if (isAdmin || (isMember && link.dataset.openProfile === memberProfile?.id)) openProfileRoute(link.dataset.openProfile, true);
+      if (isAdmin || isMember) openProfileRoute(link.dataset.openProfile, true);
     });
   });
 }
@@ -2876,7 +2920,46 @@ let routeAvatarInstance = null;
 let memberAvatarInstance = null;
 const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+let explicitlyLoggedOut = false;
+let memberSessionRefreshPromise = null;
+
+async function refreshMemberSessionFromFirebase() {
+  if (explicitlyLoggedOut || !window.memberFirebaseAuth || typeof window.memberFirebaseAuth.getCurrentIdToken !== "function") {
+    return false;
+  }
+  if (memberSessionRefreshPromise) return memberSessionRefreshPromise;
+  memberSessionRefreshPromise = (async () => {
+    try {
+      const idToken = await window.memberFirebaseAuth.getCurrentIdToken(true);
+      if (!idToken) return false;
+      const loginRes = await fetch("/api/member/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+      if (!loginRes.ok) return false;
+      const sessionRes = await fetch("/api/session", { credentials: "same-origin" });
+      if (!sessionRes.ok) return false;
+      const sessionData = await sessionRes.json().catch(() => null);
+      if (sessionData?.role !== "member") return false;
+      isAdmin = false;
+      isMember = true;
+      memberProfile = sessionData.member || null;
+      resetSessionExpiry();
+      setRoleUI();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      memberSessionRefreshPromise = null;
+    }
+  })();
+  return memberSessionRefreshPromise;
+}
+
 function expireLocalSession() {
+  authStateEpoch += 1;
   routeAvatarInstance?.unmount();
   routeAvatarInstance = null;
   memberAvatarInstance?.unmount();
@@ -2891,6 +2974,7 @@ function expireLocalSession() {
   memberFirebaseStatus = {};
   clearViewerData();
   setRoleUI();
+  requestedRouteBeforeLogin = requestedRouteBeforeLogin || parseRouteFromLocation();
   setSecurityGate("Your secure session expired. Sign in again to continue.", false, true);
 }
 
@@ -2909,8 +2993,14 @@ async function apiRequest(url, options = {}) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const path = new URL(url, location.href).pathname;
-    const isLoginAttempt = path === "/api/admin/login" || path === "/api/member/login";
-    if (response.status === 401 && !isLoginAttempt && (isAdmin || isMember)) expireLocalSession();
+    const isAuthLifecycleEndpoint = path === "/api/admin/login" || path === "/api/member/login" || path === "/api/logout" || path === "/api/session";
+    if (response.status === 401 && !isAuthLifecycleEndpoint && !options._retriedAfterAuthRefresh && isMember) {
+      const refreshed = await refreshMemberSessionFromFirebase();
+      if (refreshed) {
+        return apiRequest(url, { ...options, _retriedAfterAuthRefresh: true });
+      }
+    }
+    if (response.status === 401 && !isAuthLifecycleEndpoint && (isAdmin || isMember)) expireLocalSession();
     throw Object.assign(new Error(body.error || "Request failed."), { status: response.status, body });
   }
   if (isAdmin || isMember) resetSessionExpiry();
@@ -4884,6 +4974,7 @@ function renderProfileCoinsAndTimeline(data) {
 
 async function openProfileRoute(memberId, pushHistory = false) {
   if (!/^[\w-]{1,100}$/.test(memberId || "") || (!isAdmin && !isMember)) return;
+  if (pushHistory) userNavigatedManually = true;
   const route = `/profile/${encodeURIComponent(memberId)}`;
   if (pushHistory && location.pathname !== route) history.pushState({}, "", route);
   document.querySelector(".app-shell").hidden = true;
@@ -5020,12 +5111,17 @@ async function openProfileRoute(memberId, pushHistory = false) {
   }
 }
 
-function restoreDashboardRoute() {
+function restoreDashboardRoute(options = {}) {
   routeAvatarInstance?.unmount();
   routeAvatarInstance = null;
   $("profileRoutePage").hidden = true;
   setRoleUI();
-  if (isAdmin || isMember) showPage("overview");
+  if (isAdmin || isMember) {
+    const route = parseRouteFromLocation();
+    const targetPage = route.type === "page" && PAGE_INFO[route.page] ? route.page : "overview";
+    if (targetPage === "overview") showPage("overview", options);
+    else void navigatePage(targetPage, options);
+  }
 }
 
 async function loadMemberProgress(week = memberWeek) {
@@ -5444,7 +5540,8 @@ function initArenaControls() {
   });
 }
 
-async function navigatePage(page) {
+async function navigatePage(page, options = {}) {
+  if (!options._initialRouteRestore) userNavigatedManually = true;
   const activeId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || null;
   if (page === "members") {
     if (isAdmin) {
@@ -5453,7 +5550,7 @@ async function navigatePage(page) {
       groupManagementState.activeGroupId = groupManagementState.activeGroupId || "legacy-dsa-group";
       renderMembers();
       renderGroupSchedule();
-      showPage("members");
+      showPage("members", options);
       setRoleUI();
       return true;
     }
@@ -5466,7 +5563,7 @@ async function navigatePage(page) {
       renderMembers();
       renderGroupSchedule();
     }
-    showPage("members");
+    showPage("members", options);
     setRoleUI();
     return true;
   }
@@ -5475,18 +5572,18 @@ async function navigatePage(page) {
     return true;
   }
   if (page === "visualizer") {
-    showPage("visualizer");
+    showPage("visualizer", options);
     return true;
   }
   if (page === "library") {
-    showPage("library");
+    showPage("library", options);
     return true;
   }
   if (page === "coach") {
-    showPage("coach");
+    showPage("coach", options);
     return true;
   }
-  if (isAdmin) { showPage(page); return true; }
+  if (isAdmin) { showPage(page, options); return true; }
   if (!PAGE_INFO[page]) return;
   const query = new URLSearchParams({ week: String(currentWeek) });
   if (page === "daily") query.set("date", selectedCalendarDate);
@@ -5514,7 +5611,7 @@ async function navigatePage(page) {
       state = { members: data.members, weeks: { [String(data.week)]: { daily: data.statuses.daily, concepts: data.statuses.concepts } }, currentWeek: data.week };
       renderReport();
     }
-    showPage(page);
+    showPage(page, options);
     setRoleUI();
     return true;
   } catch (error) {
@@ -5526,6 +5623,9 @@ async function navigatePage(page) {
 async function completeMemberSessionWithIdToken(idToken) {
   let authStage = "backend-verification-and-profile-registration";
   try {
+    explicitlyLoggedOut = false;
+    authStateEpoch += 1;
+    const initialRoute = requestedRouteBeforeLogin || parseRouteFromLocation();
     console.info("[member-auth]", { stage: authStage, outcome: "started" });
     await apiRequest("/api/member/login", { method: "POST", body: JSON.stringify({ idToken }) });
     console.info("[member-auth]", { stage: authStage, outcome: "passed" });
@@ -5551,10 +5651,7 @@ async function completeMemberSessionWithIdToken(idToken) {
         state.members = [];
         renderAll();
       }
-      const requestedProfile = location.pathname.match(/^\/profile\/([\w-]{1,100})\/?$/);
-      if (requestedProfile) await openProfileRoute(requestedProfile[1]);
-      else showPage("overview");
-      if (!requestedProfile && /^\/learning-coach(?:\/.*)?\/?$/i.test(location.pathname)) showPage("coach");
+      await applyInitialRouteAfterAuth(initialRoute);
       $("securityGate").hidden = true;
     }
   } catch (error) {
@@ -5581,6 +5678,9 @@ async function executeMemberGoogleLoginFlow({ button = null, onError = null } = 
 }
 
 async function completeAdminCredentialLogin(email, password) {
+  explicitlyLoggedOut = false;
+  authStateEpoch += 1;
+  const initialRoute = requestedRouteBeforeLogin || parseRouteFromLocation();
   const login = await apiRequest("/api/admin/login", { method: "POST", body: JSON.stringify({ email, password }) });
   isAdmin = true;
   isMember = false;
@@ -5591,7 +5691,7 @@ async function completeAdminCredentialLogin(email, password) {
   try {
     await loadSharedData();
     $("securityGate").hidden = true;
-    if (/^\/learning-coach(?:\/.*)?\/?$/i.test(location.pathname)) showPage("coach");
+    await applyInitialRouteAfterAuth(initialRoute);
     showToast("Admin Mode is active.");
   } catch (error) {
     if (error.status === 404) {
@@ -5690,17 +5790,17 @@ $("adminPersonalProfileBtn").addEventListener("click", () => {
   });
   $("profileBackToDashboard").addEventListener("click", event => {
     event.preventDefault();
-    history.replaceState({}, "", "/");
-    restoreDashboardRoute();
+    userNavigatedManually = true;
+    history.pushState({}, "", "/");
+    restoreDashboardRoute({ skipUrlSync: true });
   });
   window.addEventListener("popstate", () => {
-    const match = location.pathname.match(/^\/profile\/([\w-]{1,100})\/?$/);
-    if (match) {
-      openProfileRoute(match[1]);
-    } else if (/^\/learning-coach(?:\/.*)?\/?$/i.test(location.pathname)) {
-      showPage("coach");
+    userNavigatedManually = true;
+    const route = parseRouteFromLocation();
+    if (route.type === "profile") {
+      openProfileRoute(route.memberId, false);
     } else {
-      restoreDashboardRoute();
+      restoreDashboardRoute({ skipUrlSync: true });
     }
   });
   bindGateLoginButton($("gateAdminLogin"));
@@ -5731,6 +5831,9 @@ $("adminPersonalProfileBtn").addEventListener("click", () => {
 }
 
 async function logoutCurrentSession() {
+  explicitlyLoggedOut = true;
+  authStateEpoch += 1;
+  requestedRouteBeforeLogin = null;
   routeAvatarInstance?.unmount();
   routeAvatarInstance = null;
   memberAvatarInstance?.unmount();
@@ -5758,12 +5861,31 @@ async function verifySecureSession() {
     const gateStrong = gate.querySelector("strong");
     if (gateStrong) gateStrong.textContent = "Checking your secure session…";
   }
-  const profileRoute = location.pathname.match(/^\/profile\/([\w-]{1,100})\/?$/);
-  const coachRoute = /^\/learning-coach(?:\/.*)?\/?$/i.test(location.pathname);
+  const initialRoute = requestedRouteBeforeLogin || parseRouteFromLocation();
+  const epochAtStart = authStateEpoch;
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timeoutId = controller ? setTimeout(() => controller.abort(), 6000) : null;
   try {
-    const session = await apiRequest("/api/session", controller ? { signal: controller.signal } : {});
+    let session = await apiRequest("/api/session", controller ? { signal: controller.signal } : {});
+    if (epochAtStart !== authStateEpoch) return;
+    if (session.role !== "admin" && session.role !== "member" && !explicitlyLoggedOut && window.memberFirebaseAuth?.getCurrentIdToken) {
+      const idToken = await window.memberFirebaseAuth.getCurrentIdToken(false).catch(() => null);
+      if (epochAtStart !== authStateEpoch) return;
+      if (idToken) {
+        const loginRes = await fetch("/api/member/login", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken }),
+        }).catch(() => null);
+        if (loginRes?.ok) {
+          const refreshedSession = await apiRequest("/api/session", controller ? { signal: controller.signal } : {}).catch(() => null);
+          if (epochAtStart !== authStateEpoch) return;
+          if (refreshedSession) session = refreshedSession;
+        }
+      }
+    }
+    if (epochAtStart !== authStateEpoch) return;
     lastSessionCheckFailed = false;
     isAdmin = session.role === "admin";
     isMember = session.role === "member";
@@ -5772,9 +5894,9 @@ async function verifySecureSession() {
     setRoleUI();
     if (isAdmin) try {
       await loadSharedData();
+      if (epochAtStart !== authStateEpoch) return;
       $("securityGate").hidden = true;
-      if (profileRoute) await openProfileRoute(profileRoute[1]);
-      else if (coachRoute) showPage("coach");
+      await applyInitialRouteAfterAuth(initialRoute);
     } catch (error) {
       if (error.status === 404) {
         localSnapshot = loadState();
@@ -5791,6 +5913,7 @@ async function verifySecureSession() {
     } else if (isMember) {
       $("securityGate").hidden = true;
       await loadGroupManagement();
+      if (epochAtStart !== authStateEpoch) return;
       const activeGroupId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || null;
       if (activeGroupId) {
         await loadGroupMembers(activeGroupId);
@@ -5799,15 +5922,17 @@ async function verifySecureSession() {
         state.members = [];
         renderAll();
       }
-      if (profileRoute) await openProfileRoute(profileRoute[1]);
-      else if (coachRoute) showPage("coach");
-      else showPage("overview");
+      if (epochAtStart !== authStateEpoch) return;
+      await applyInitialRouteAfterAuth(initialRoute);
     } else {
       state = { members: [], weeks: {}, currentWeek };
+      requestedRouteBeforeLogin = initialRoute;
       setSecurityGate("Choose an account type to sign in.", false, true);
     }
   } catch (error) {
+    if (epochAtStart !== authStateEpoch) return;
     lastSessionCheckFailed = true;
+    requestedRouteBeforeLogin = initialRoute;
     if (error?.status === 401) {
       setSecurityGate("Your secure session expired. Sign in again to continue.", false, true);
     } else {

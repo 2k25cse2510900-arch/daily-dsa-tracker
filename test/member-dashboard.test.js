@@ -199,16 +199,15 @@ test("member profile route is refreshable, navigable, and protected by owner or 
   assert.match(server, /app\.get\("\/profile\/:memberId"/);
   assert.match(server, /app\.get\("\/api\/profile\/:memberId"/);
   assert.match(server, /const isOwner = !isAdminSession\(req\) && req\.member\?\.id === memberId/);
-  assert.match(server, /const canViewGroupProfiles = !isAdminSession\(req\) && Boolean\(req\.member\?\.groupMember\)/);
-  assert.match(server, /if \(!isAdminSession\(req\) && !isOwner && !canViewGroupProfiles\)/);
-  assert.match(server, /if \(!isAdminSession\(req\) && !isOwner && !member\)/);
+  assert.match(server, /if \(!isAdminSession\(req\) && !req\.member\?\.id\) return res\.status\(401\)/);
+  assert.match(server, /email: isAdminSession\(req\) \|\| isOwner \? member\?\.email \|\| personal\?\.email \|\| null : null/);
 });
 
 test("members use the shared Overview as their login landing page and retain profile routes", () => {
   const root = path.join(__dirname, "..");
   const script = fs.readFileSync(path.join(root, "script.js"), "utf8");
-  assert.match(script, /else showPage\("overview"\)/);
+  assert.match(script, /showPage\("overview", \{ replaceUrl: true \}\)/);
   assert.doesNotMatch(script, /history\.replaceState\(\{\}, "", `\/profile\/\$\{encodeURIComponent\(memberProfile\.id\)\}`\)/);
   assert.match(script, /openProfileRoute\(memberProfile\.id, true\)/);
-  assert.match(script, /history\.replaceState\(\{\}, "", "\/"\)/);
+  assert.match(script, /history\.pushState\(\{\}, "", "\/"\)/);
 });

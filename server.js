@@ -707,8 +707,7 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
   const memberId = req.params.memberId;
   if (!/^[\w-]{1,100}$/.test(memberId)) return res.status(400).json({ error: "Profile not found." });
   const isOwner = !isAdminSession(req) && req.member?.id === memberId;
-  const canViewGroupProfiles = !isAdminSession(req) && Boolean(req.member?.groupMember);
-  if (!isAdminSession(req) && !isOwner && !canViewGroupProfiles) return res.status(403).json({ error: "You can only view your own profile or a group member's public profile." });
+  if (!isAdminSession(req) && !req.member?.id) return res.status(401).json({ error: "Authentication required." });
 
   try {
     let member = await findDashboardMemberById(memberId);
@@ -720,8 +719,12 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
         member = { id: memberId, name: groupMemberDoc.displayName || "Member" };
       }
     }
-    if (!member && isOwner) personal = await db.collection("memberProfiles").findOne({ _id: memberId, firebaseUid: req.session.firebaseUid, deactivatedAt: { $exists: false } });
-    if (!isAdminSession(req) && !isOwner && !member) return res.status(403).json({ error: "You can only view group member profiles." });
+    if (!member) {
+      const personalFilter = isOwner
+        ? { _id: memberId, firebaseUid: req.session.firebaseUid, deactivatedAt: { $exists: false } }
+        : { _id: memberId, deactivatedAt: { $exists: false } };
+      personal = await db.collection("memberProfiles").findOne(personalFilter);
+    }
     if (!member && !personal) return res.status(404).json({ error: "Profile not found." });
 
     const mergedLc = await loadMergedLeetCodeMap(db, [memberId]);

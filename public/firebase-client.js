@@ -83,6 +83,14 @@ window.memberFirebaseAuth = {
     const { auth, sendPasswordResetEmail } = await ready;
     await sendPasswordResetEmail(auth, email);
   },
+  async getCurrentIdToken(forceRefresh = false) {
+    const { auth } = await ready;
+    if (typeof auth.authStateReady === "function") {
+      await auth.authStateReady();
+    }
+    if (!auth.currentUser) return null;
+    return auth.currentUser.getIdToken(Boolean(forceRefresh));
+  },
   async signOut() {
     const { auth, signOut } = await ready;
     await signOut(auth);

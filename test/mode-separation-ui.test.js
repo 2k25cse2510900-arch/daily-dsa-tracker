@@ -21,7 +21,7 @@ test("frontend keeps session role distinct from the linked member profile and ex
   assert.match(script, /document\.querySelector\("\.app-shell"\)\.hidden = !authenticated/);
   assert.match(script, /\$\("memberHome"\)\.hidden = true/);
   assert.match(script, /apiRequest\(isAdmin \? "\/api\/data" : "\/api\/member\/shared-data"\)/);
-  assert.match(script, /if \(requestedProfile\) await openProfileRoute\(requestedProfile\[1\]\);\s*else showPage\("overview"\)/);
+  assert.match(script, /await applyInitialRouteAfterAuth\(initialRoute\)/);
 });
 
 test("admin login is cleared before display and opts out of credential autofill", () => {

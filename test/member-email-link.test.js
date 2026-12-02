@@ -82,5 +82,5 @@ test("Members Manage uses an explicit menu controller and confirmed email form",
   assert.match(script, /closeMemberActionMenus/);
   assert.match(script, /event\.key === "Escape"/);
   assert.match(css, /\.managed-member\.is-managing \{\s*flex-wrap: wrap/);
-  assert.match(css, /\.member-actions-menu\.is-open \.member-actions \{ position: static/);
+  assert.match(css, /\.member-actions-menu\.is-open \.member-actions \{\s*position:\s*static/);
 });
