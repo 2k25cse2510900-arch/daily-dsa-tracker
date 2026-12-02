@@ -56,3 +56,37 @@ test("server.js enforces platform-wide read-only public profiles and owner-only 
   assert.match(src, /app\.put\("\/api\/characterverse\/me\/appearance",\s*memberOnly/);
   assert.match(src, /app\.post\("\/api\/characterverse\/me\/purchases\/:kind\/:itemId",\s*memberOnly/);
 });
+
+test("firebase-client.js awaits authStateReady during init and exposes onAuthStateChanged", () => {
+  const src = readWorkspaceFile("firebase-client.js");
+  assert.match(src, /await setPersistence\(auth, browserLocalPersistence\);\s*if \(typeof auth\.authStateReady === "function"\) \{\s*await auth\.authStateReady\(\);/);
+  assert.match(src, /onAuthStateChanged\(callback\)/);
+  const scriptSrc = readWorkspaceFile("script.js");
+  assert.match(scriptSrc, /function bindDelayedFirebaseSessionRestore\(\)/);
+  assert.match(scriptSrc, /async function restoreMemberSessionWithFirebaseUser\(/);
+});
+
+test("script.js and groups.js deduplicate requests, guard stale navigation, and parallelize group queries", () => {
+  const scriptSrc = readWorkspaceFile("script.js");
+  assert.match(scriptSrc, /let activeNavigationSeq = 0;/);
+  assert.match(scriptSrc, /if \(navSeq !== activeNavigationSeq\) return false;/);
+  assert.match(scriptSrc, /pageDataInFlight/);
+  assert.match(scriptSrc, /groupMembersInFlight/);
+  assert.match(scriptSrc, /groupManagementInFlight/);
+  const groupsSrc = readWorkspaceFile("groups.js");
+  assert.match(groupsSrc, /Promise\.all\(memberships\.map\(m => store\.groupForId\(m\.groupId\)\)\)/);
+  assert.match(groupsSrc, /projection:\s*\{\s*username:\s*1,\s*stats:\s*1,\s*status:\s*1\s*\}/);
+});
+
+test("formatLeetCodePercentage formats two decimals and <0.01% for tiny non-zero counts", () => {
+  const scriptSrc = readWorkspaceFile("script.js");
+  const match = scriptSrc.match(/function formatLeetCodePercentage\(count, total\) \{[\s\S]*?\n\}/);
+  assert.ok(match, "formatLeetCodePercentage must exist in script.js");
+  const fn = new Function(`${match[0]}; return formatLeetCodePercentage;`)();
+  assert.equal(fn(2, 594), "0.34%");
+  assert.equal(fn(481, 594), "80.98%");
+  assert.equal(fn(111, 594), "18.69%");
+  assert.equal(fn(1, 20000), "<0.01%");
+  assert.equal(fn(0, 594), "0.00%");
+  assert.equal(fn(0, 0), "0.00%");
+});

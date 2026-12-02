@@ -73,7 +73,7 @@ function createMongoGroupStore(db) {
   const requests = db.collection("groupJoinRequests");
   const leetcodeProfiles = db.collection("leetcodeProfiles");
   let leetcodeConnections = null;
-  try { leetcodeConnections = db.collection("leetcodeConnections"); } catch {}
+  try { leetcodeConnections = db.collection("leetcodeConnections"); } catch { }
   return {
     groups, members, invitations, requests, leetcodeProfiles, leetcodeConnections,
     async groupForId(groupId) { return groups.findOne({ _id: groupId }); },
@@ -130,7 +130,7 @@ function createGroupService({ store, invitationSecret, now = () => new Date(), n
         if (timezone && !isValidTimeZone(timezone)) {
           throw groupError("INVALID_TIMEZONE", "Choose a valid IANA timezone (e.g. Asia/Kolkata).");
         }
-        
+
         const existingMembership = await getActiveMembership(owner.id);
         if (existingMembership) {
           throw groupError("ALREADY_IN_GROUP", "You already belong to a group. Accounts can only belong to one group at a time.", 409);
@@ -427,12 +427,10 @@ function createGroupService({ store, invitationSecret, now = () => new Date(), n
         if (b.groupId === "legacy-dsa-group") return 1;
         return (new Date(a.joinedAt || 0)) - (new Date(b.joinedAt || 0));
       });
+      const groups = await Promise.all(memberships.map(m => store.groupForId(m.groupId)));
       const list = [];
-      for (const m of memberships) {
-        const group = await store.groupForId(m.groupId);
-        if (group) {
-          list.push(publicGroup(group, m));
-        }
+      for (let i = 0; i < memberships.length; i++) {
+        if (groups[i]) list.push(publicGroup(groups[i], memberships[i]));
       }
       return list;
     },
@@ -451,13 +449,16 @@ function createGroupService({ store, invitationSecret, now = () => new Date(), n
     },
 
     async groupDetail({ groupId, userId, allowAdminOverride = false }) {
+      const [foundMembership, group, members] = await Promise.all([
+        store.membership(groupId, userId),
+        store.groupForId(groupId),
+        store.members.find({ groupId, status: "approved" }).sort({ joinedAt: 1 }).toArray()
+      ]);
       const membership = allowAdminOverride
-        ? (await store.membership(groupId, userId)) || { groupId, userId: userId || "admin", role: "owner", status: "approved" }
-        : await store.membership(groupId, userId);
+        ? foundMembership || { groupId, userId: userId || "admin", role: "owner", status: "approved" }
+        : foundMembership;
       if (!membership) throw groupError("GROUP_MEMBERSHIP_REQUIRED", "Group membership required.", 403);
-      const group = await store.groupForId(groupId);
       if (!group) throw groupError("GROUP_NOT_FOUND", "Group not found.", 404);
-      const members = await store.members.find({ groupId, status: "approved" }).sort({ joinedAt: 1 }).toArray();
       const at = now();
       const detail = {
         group: publicGroup(group, membership, at),
@@ -476,48 +477,39 @@ function createGroupService({ store, invitationSecret, now = () => new Date(), n
     },
 
     async groupMembersDetail({ groupId, userId, allowAdminOverride = false }) {
+      const [foundMembership, group, members] = await Promise.all([
+        store.membership(groupId, userId),
+        store.groupForId(groupId),
+        store.members.find({ groupId, status: "approved" }).sort({ joinedAt: 1 }).toArray()
+      ]);
       const membership = allowAdminOverride
-        ? (await store.membership(groupId, userId)) || { groupId, userId: userId || "admin", role: "owner", status: "approved" }
-        : await store.membership(groupId, userId);
+        ? foundMembership || { groupId, userId: userId || "admin", role: "owner", status: "approved" }
+        : foundMembership;
       if (!membership) throw groupError("GROUP_MEMBERSHIP_REQUIRED", "Group membership required.", 403);
-      const group = await store.groupForId(groupId);
       if (!group) throw groupError("GROUP_NOT_FOUND", "Group not found.", 404);
-      const members = await store.members.find({ groupId, status: "approved" }).sort({ joinedAt: 1 }).toArray();
       const userIds = members.map(m => m.userId);
 
       const leetcode = {};
-      if (store.leetcodeProfiles) {
-        try {
-          const profiles = await store.leetcodeProfiles.find({ _id: { $in: userIds } }).toArray();
-          for (const p of profiles) {
-            if (p.username) {
-              leetcode[p._id] = {
-                username: p.username,
-                profileUrl: `https://leetcode.com/u/${encodeURIComponent(p.username)}/`,
-                stats: p.stats || null,
-                status: p.status || "connected"
-              };
-            }
-          }
-        } catch {
-          for (const uid of userIds) {
-            try {
-              const p = await store.leetcodeProfiles.findOne({ _id: uid });
-              if (p?.username) {
-                leetcode[uid] = {
-                  username: p.username,
-                  profileUrl: `https://leetcode.com/u/${encodeURIComponent(p.username)}/`,
-                  stats: p.stats || null,
-                  status: p.status || "connected"
-                };
-              }
-            } catch {}
-          }
+      const [profiles, conns] = await Promise.all([
+        store.leetcodeProfiles
+          ? store.leetcodeProfiles.find({ _id: { $in: userIds } }, { projection: { username: 1, stats: 1, status: 1 } }).toArray().catch(() => [])
+          : Promise.resolve([]),
+        store.leetcodeConnections
+          ? store.leetcodeConnections.find({ _id: { $in: userIds } }, { projection: { connectionStatus: 1, leetcodeUsername: 1 } }).toArray().catch(() => [])
+          : Promise.resolve([])
+      ]);
+      for (const p of profiles) {
+        if (p.username) {
+          leetcode[p._id] = {
+            username: p.username,
+            profileUrl: `https://leetcode.com/u/${encodeURIComponent(p.username)}/`,
+            stats: p.stats || null,
+            status: p.status || "connected"
+          };
         }
       }
       if (store.leetcodeConnections) {
         try {
-          const conns = await store.leetcodeConnections.find({ _id: { $in: userIds } }).toArray();
           for (const c of conns) {
             if (c.connectionStatus === "active" && c.leetcodeUsername) {
               const existing = leetcode[c._id];
@@ -532,7 +524,7 @@ function createGroupService({ store, invitationSecret, now = () => new Date(), n
               delete leetcode[c._id];
             }
           }
-        } catch {}
+        } catch { }
       }
 
       const pageMembers = members.map(m => ({

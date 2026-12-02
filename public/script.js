@@ -2960,6 +2960,7 @@ async function refreshMemberSessionFromFirebase() {
 
 function expireLocalSession() {
   authStateEpoch += 1;
+  invalidateGroupCaches();
   routeAvatarInstance?.unmount();
   routeAvatarInstance = null;
   memberAvatarInstance?.unmount();
@@ -3315,7 +3316,18 @@ async function loadMyLeetCodeConnection() {
   }
 }
 
-async function loadGroupMembers(groupId) {
+const GROUP_CACHE_TTL_MS = 30000;
+let groupManagementInFlight = null;
+let groupManagementLoadedAt = 0;
+const groupMembersInFlight = new Map();
+const groupMembersLoadedAt = new Map();
+
+function invalidateGroupCaches() {
+  groupManagementLoadedAt = 0;
+  groupMembersLoadedAt.clear();
+}
+
+async function loadGroupMembers(groupId, { force = false } = {}) {
   const targetId = groupId || groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || null;
   if (!targetId) {
     state.members = [];
@@ -3323,44 +3335,60 @@ async function loadGroupMembers(groupId) {
     renderGroupSchedule();
     return;
   }
-  try {
-    const data = await apiRequest(`/api/groups/${encodeURIComponent(targetId)}/members`);
-    state.members = (data.members || []).map(m => ({
-      id: m.id,
-      name: m.name,
-      role: m.role,
-      rawRole: m.rawRole,
-      joinedAt: m.joinedAt
-    }));
-    leetcodeProfiles = data.leetcode || {};
-    activeGroupMeta = {
-      id: data.groupId,
-      name: data.groupName,
-      legacy: Boolean(data.legacy),
-      role: data.role,
-      ownerId: data.ownerId,
-      status: data.status
-    };
-    activeGroupSchedule = data.schedule || null;
-    const titleEl = $("membersSectionTitle") || $("membersPage")?.querySelector(".members-list-heading h3");
-    if (titleEl && data.groupName) {
-      titleEl.textContent = `${data.groupName} Members`;
-    }
+  if (!force && activeGroupMeta?.id === targetId && state.members.length && (Date.now() - (groupMembersLoadedAt.get(targetId) || 0)) < GROUP_CACHE_TTL_MS) {
     renderMembers();
     renderGroupSchedule();
     renderPhaseTracker();
-  } catch (error) {
-    if (error.status === 403) {
-      state.members = [];
-      renderMembers();
-      showToast("You are not authorized to view this group's members.", "error");
-    } else {
-      console.warn("Could not load group members:", error.message);
-    }
+    return;
   }
+  if (groupMembersInFlight.has(targetId)) {
+    return groupMembersInFlight.get(targetId);
+  }
+  const reqPromise = (async () => {
+    try {
+      const data = await apiRequest(`/api/groups/${encodeURIComponent(targetId)}/members`);
+      state.members = (data.members || []).map(m => ({
+        id: m.id,
+        name: m.name,
+        role: m.role,
+        rawRole: m.rawRole,
+        joinedAt: m.joinedAt
+      }));
+      leetcodeProfiles = data.leetcode || {};
+      activeGroupMeta = {
+        id: data.groupId,
+        name: data.groupName,
+        legacy: Boolean(data.legacy),
+        role: data.role,
+        ownerId: data.ownerId,
+        status: data.status
+      };
+      activeGroupSchedule = data.schedule || null;
+      groupMembersLoadedAt.set(targetId, Date.now());
+      const titleEl = $("membersSectionTitle") || $("membersPage")?.querySelector(".members-list-heading h3");
+      if (titleEl && data.groupName) {
+        titleEl.textContent = `${data.groupName} Members`;
+      }
+      renderMembers();
+      renderGroupSchedule();
+      renderPhaseTracker();
+    } catch (error) {
+      if (error.status === 403) {
+        state.members = [];
+        renderMembers();
+        showToast("You are not authorized to view this group's members.", "error");
+      } else {
+        console.warn("Could not load group members:", error.message);
+      }
+    } finally {
+      groupMembersInFlight.delete(targetId);
+    }
+  })();
+  groupMembersInFlight.set(targetId, reqPromise);
+  return reqPromise;
 }
 
-async function loadGroupManagement() {
+async function loadGroupManagement({ force = false } = {}) {
   if (!isMember) {
     if (isAdmin && isLegacyActiveGroup()) {
       try {
@@ -3373,30 +3401,41 @@ async function loadGroupManagement() {
     }
     return;
   }
-  try {
-    const data = await apiRequest("/api/groups");
-    groupManagementState.groups = data.groups || [];
-    groupManagementState.activeGroupId = data.activeGroupId || groupManagementState.groups[0]?.id || null;
-    groupManagementState.pendingRequest = data.pendingRequest || null;
-    groupManagementState.detail = groupManagementState.activeGroupId ? await apiRequest(`/api/groups/${encodeURIComponent(groupManagementState.activeGroupId)}`) : null;
-    if (groupManagementState.detail?.group) {
-      activeGroupMeta = groupManagementState.detail.group;
-      activeGroupSchedule = groupManagementState.detail.schedule || groupManagementState.detail.group.schedule || null;
-    } else {
-      activeGroupMeta = null;
-      activeGroupSchedule = null;
-    }
-    renderGroupManagement();
-    renderPhaseTracker();
-  } catch (error) {
-    groupManagementMessage(error.message || "Groups are temporarily unavailable.");
-    renderGroupManagement();
+  if (!force && groupManagementLoadedAt && (Date.now() - groupManagementLoadedAt) < GROUP_CACHE_TTL_MS && groupManagementState.groups.length) {
+    return;
   }
+  if (groupManagementInFlight) return groupManagementInFlight;
+  groupManagementInFlight = (async () => {
+    try {
+      const data = await apiRequest("/api/groups");
+      groupManagementState.groups = data.groups || [];
+      groupManagementState.activeGroupId = data.activeGroupId || groupManagementState.groups[0]?.id || null;
+      groupManagementState.pendingRequest = data.pendingRequest || null;
+      groupManagementState.detail = groupManagementState.activeGroupId ? await apiRequest(`/api/groups/${encodeURIComponent(groupManagementState.activeGroupId)}`) : null;
+      if (groupManagementState.detail?.group) {
+        activeGroupMeta = groupManagementState.detail.group;
+        activeGroupSchedule = groupManagementState.detail.schedule || groupManagementState.detail.group.schedule || null;
+      } else {
+        activeGroupMeta = null;
+        activeGroupSchedule = null;
+      }
+      groupManagementLoadedAt = Date.now();
+      renderGroupManagement();
+      renderPhaseTracker();
+    } catch (error) {
+      groupManagementMessage(error.message || "Groups are temporarily unavailable.");
+      renderGroupManagement();
+    } finally {
+      groupManagementInFlight = null;
+    }
+  })();
+  return groupManagementInFlight;
 }
 
 async function selectActiveGroup(groupId) {
   try {
     await apiRequest("/api/groups/active", { method: "POST", body: JSON.stringify({ groupId }) });
+    invalidateGroupCaches();
     groupManagementState.activeGroupId = groupId;
     clearViewerData();
     state.members = [];
@@ -4838,6 +4877,15 @@ function computeLeetCodeDonutSegments(stats) {
   return { total, segments };
 }
 
+function formatLeetCodePercentage(count, total) {
+  const safeTotal = Number(total) || 0;
+  const safeCount = Math.max(0, Number(count) || 0);
+  if (safeTotal <= 0 || safeCount <= 0) return "0.00%";
+  const pct = (safeCount / safeTotal) * 100;
+  if (pct < 0.01) return "<0.01%";
+  return `${pct.toFixed(2)}%`;
+}
+
 function renderProfileLeetCodeChart(stats) {
   const wrap = $("routeProfileLeetCodeChart");
   const totalEl = $("routeProfileTotal");
@@ -4864,9 +4912,9 @@ function renderProfileLeetCodeChart(stats) {
   const medCount = Math.max(0, Number(stats?.medium) || 0);
   const hardCount = Math.max(0, Number(stats?.hard) || 0);
   const sum = easyCount + medCount + hardCount;
-  if (easyPctEl) easyPctEl.textContent = sum ? `${Math.round((easyCount / sum) * 100)}%` : "0%";
-  if (medPctEl) medPctEl.textContent = sum ? `${Math.round((medCount / sum) * 100)}%` : "0%";
-  if (hardPctEl) hardPctEl.textContent = sum ? `${Math.round((hardCount / sum) * 100)}%` : "0%";
+  if (easyPctEl) easyPctEl.textContent = formatLeetCodePercentage(easyCount, sum);
+  if (medPctEl) medPctEl.textContent = formatLeetCodePercentage(medCount, sum);
+  if (hardPctEl) hardPctEl.textContent = formatLeetCodePercentage(hardCount, sum);
 
   const r = 54;
   const circ = 2 * Math.PI * r;
@@ -5540,22 +5588,33 @@ function initArenaControls() {
   });
 }
 
+let activeNavigationSeq = 0;
+const pageDataInFlight = new Map();
+
 async function navigatePage(page, options = {}) {
   if (!options._initialRouteRestore) userNavigatedManually = true;
+  if (!PAGE_INFO[page] && page !== "aimentor") return false;
+  const navSeq = ++activeNavigationSeq;
   const activeId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || null;
   if (page === "members") {
+    showPage("members", options);
     if (isAdmin) {
       // Admin already holds the full shared dashboard state; never wipe state.members or state.weeks.
       activeGroupMeta = activeGroupMeta || { id: "legacy-dsa-group", name: "Legacy DSA Group", legacy: true, role: "owner" };
       groupManagementState.activeGroupId = groupManagementState.activeGroupId || "legacy-dsa-group";
       renderMembers();
       renderGroupSchedule();
-      showPage("members", options);
       setRoleUI();
       return true;
     }
-    await loadGroupManagement();
-    if (isMember) void loadMyLeetCodeConnection();
+    if (!state.members.length && $("membersList")) {
+      $("membersList").innerHTML = `<p class="phase-schedule-note">Loading group members…</p>`;
+    }
+    await Promise.all([
+      loadGroupManagement(),
+      isMember ? loadMyLeetCodeConnection() : Promise.resolve()
+    ]);
+    if (navSeq !== activeNavigationSeq) return false;
     const resolvedId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || activeId;
     if (resolvedId) {
       await loadGroupMembers(resolvedId);
@@ -5563,7 +5622,7 @@ async function navigatePage(page, options = {}) {
       renderMembers();
       renderGroupSchedule();
     }
-    showPage("members", options);
+    if (navSeq !== activeNavigationSeq) return false;
     setRoleUI();
     return true;
   }
@@ -5571,25 +5630,25 @@ async function navigatePage(page, options = {}) {
     openAiCodeMentorWorkspace({ isStandalone: true });
     return true;
   }
-  if (page === "visualizer") {
-    showPage("visualizer", options);
-    return true;
-  }
-  if (page === "library") {
-    showPage("library", options);
-    return true;
-  }
-  if (page === "coach") {
-    showPage("coach", options);
+  if (page === "visualizer" || page === "library" || page === "coach") {
+    showPage(page, options);
     return true;
   }
   if (isAdmin) { showPage(page, options); return true; }
-  if (!PAGE_INFO[page]) return;
+  showPage(page, options);
   const query = new URLSearchParams({ week: String(currentWeek) });
   if (page === "daily") query.set("date", selectedCalendarDate);
   if (activeId) query.set("groupId", activeId);
+  const requestKey = `${page}?${query}`;
   try {
-    const data = await apiRequest(`/api/page-data/${encodeURIComponent(page)}?${query}`);
+    let reqPromise = pageDataInFlight.get(requestKey);
+    if (!reqPromise) {
+      reqPromise = apiRequest(`/api/page-data/${encodeURIComponent(page)}?${query}`)
+        .finally(() => { pageDataInFlight.delete(requestKey); });
+      pageDataInFlight.set(requestKey, reqPromise);
+    }
+    const data = await reqPromise;
+    if (navSeq !== activeNavigationSeq) return false;
     clearViewerData();
     viewerPageData = data;
     if (data.groupId) {
@@ -5611,11 +5670,18 @@ async function navigatePage(page, options = {}) {
       state = { members: data.members, weeks: { [String(data.week)]: { daily: data.statuses.daily, concepts: data.statuses.concepts } }, currentWeek: data.week };
       renderReport();
     }
-    showPage(page, options);
+    if (page === "arena") {
+      loadAndMountArenaPage(viewerPageData?.arena || null);
+    }
     setRoleUI();
     return true;
   } catch (error) {
+    if (navSeq !== activeNavigationSeq) return false;
+    if (error?.status === 401 || error?.status === 403) {
       setSecurityGate(error.message, false, !isAdmin);
+    } else {
+      showToast(error.message || `Could not load ${PAGE_INFO[page]?.title || page}.`, "error");
+    }
     return false;
   }
 }
@@ -5645,8 +5711,10 @@ async function completeMemberSessionWithIdToken(idToken) {
       await loadGroupManagement();
       const activeGroupId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || null;
       if (activeGroupId) {
-        await loadGroupMembers(activeGroupId);
-        await loadSharedData();
+        await Promise.all([
+          loadGroupMembers(activeGroupId),
+          loadSharedData()
+        ]);
       } else {
         state.members = [];
         renderAll();
@@ -5834,6 +5902,7 @@ async function logoutCurrentSession() {
   explicitlyLoggedOut = true;
   authStateEpoch += 1;
   requestedRouteBeforeLogin = null;
+  invalidateGroupCaches();
   routeAvatarInstance?.unmount();
   routeAvatarInstance = null;
   memberAvatarInstance?.unmount();
@@ -5855,6 +5924,45 @@ async function logoutCurrentSession() {
   } catch (error) { showToast(error.message, "error"); }
 }
 
+async function restoreMemberSessionWithFirebaseUser(forceRefresh = false) {
+  if (explicitlyLoggedOut || !window.memberFirebaseAuth?.getCurrentIdToken) return null;
+  let idToken = await window.memberFirebaseAuth.getCurrentIdToken(forceRefresh).catch(() => null);
+  if (!idToken) return null;
+  let loginRes = await fetch("/api/member/login", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken }),
+  }).catch(() => null);
+  if (loginRes && !loginRes.ok && !forceRefresh) {
+    idToken = await window.memberFirebaseAuth.getCurrentIdToken(true).catch(() => null);
+    if (idToken) {
+      loginRes = await fetch("/api/member/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      }).catch(() => null);
+    }
+  }
+  if (!loginRes?.ok) return null;
+  return apiRequest("/api/session").catch(() => null);
+}
+
+let delayedAuthRestoreInFlight = false;
+function bindDelayedFirebaseSessionRestore() {
+  if (typeof window === "undefined" || !window.memberFirebaseAuth?.onAuthStateChanged) return;
+  window.memberFirebaseAuth.onAuthStateChanged(async user => {
+    if (!user || explicitlyLoggedOut || isAdmin || isMember || delayedAuthRestoreInFlight) return;
+    delayedAuthRestoreInFlight = true;
+    try {
+      await verifySecureSession();
+    } finally {
+      delayedAuthRestoreInFlight = false;
+    }
+  });
+}
+
 async function verifySecureSession() {
   const gate = $("securityGate");
   if (gate && !isAdmin && !isMember) {
@@ -5864,26 +5972,15 @@ async function verifySecureSession() {
   const initialRoute = requestedRouteBeforeLogin || parseRouteFromLocation();
   const epochAtStart = authStateEpoch;
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timeoutId = controller ? setTimeout(() => controller.abort(), 6000) : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
   try {
     let session = await apiRequest("/api/session", controller ? { signal: controller.signal } : {});
+    if (timeoutId) clearTimeout(timeoutId);
     if (epochAtStart !== authStateEpoch) return;
     if (session.role !== "admin" && session.role !== "member" && !explicitlyLoggedOut && window.memberFirebaseAuth?.getCurrentIdToken) {
-      const idToken = await window.memberFirebaseAuth.getCurrentIdToken(false).catch(() => null);
+      const restoredSession = await restoreMemberSessionWithFirebaseUser(false);
       if (epochAtStart !== authStateEpoch) return;
-      if (idToken) {
-        const loginRes = await fetch("/api/member/login", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idToken }),
-        }).catch(() => null);
-        if (loginRes?.ok) {
-          const refreshedSession = await apiRequest("/api/session", controller ? { signal: controller.signal } : {}).catch(() => null);
-          if (epochAtStart !== authStateEpoch) return;
-          if (refreshedSession) session = refreshedSession;
-        }
-      }
+      if (restoredSession) session = restoredSession;
     }
     if (epochAtStart !== authStateEpoch) return;
     lastSessionCheckFailed = false;
@@ -5916,8 +6013,10 @@ async function verifySecureSession() {
       if (epochAtStart !== authStateEpoch) return;
       const activeGroupId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || null;
       if (activeGroupId) {
-        await loadGroupMembers(activeGroupId);
-        await loadSharedData(activeGroupId);
+        await Promise.all([
+          loadGroupMembers(activeGroupId),
+          loadSharedData(activeGroupId)
+        ]);
       } else {
         state.members = [];
         renderAll();
@@ -5966,6 +6065,7 @@ async function initializeApp() {
   initializeLeetCodeActivityControls();
   initializeSecurityControls();
   initArenaControls();
+  bindDelayedFirebaseSessionRestore();
   await verifySecureSession();
 }
 

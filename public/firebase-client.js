@@ -12,6 +12,7 @@ const ready = (async () => {
         createUserWithEmailAndPassword,
         getAuth,
         GoogleAuthProvider,
+        onAuthStateChanged,
         sendPasswordResetEmail,
         setPersistence,
         signInWithEmailAndPassword,
@@ -27,10 +28,14 @@ const ready = (async () => {
     const auth = getAuth(app);
     stage = "firebase-auth-persistence";
     await setPersistence(auth, browserLocalPersistence);
+    if (typeof auth.authStateReady === "function") {
+      await auth.authStateReady();
+    }
     console.info("[member-auth]", { stage: "firebase-client-ready", outcome: "passed" });
     return {
       auth,
       GoogleAuthProvider,
+      onAuthStateChanged,
       signInWithPopup,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
@@ -89,7 +94,27 @@ window.memberFirebaseAuth = {
       await auth.authStateReady();
     }
     if (!auth.currentUser) return null;
-    return auth.currentUser.getIdToken(Boolean(forceRefresh));
+    try {
+      return await auth.currentUser.getIdToken(Boolean(forceRefresh));
+    } catch (error) {
+      if (forceRefresh) {
+        return auth.currentUser.getIdToken(false).catch(() => null);
+      }
+      throw error;
+    }
+  },
+  onAuthStateChanged(callback) {
+    if (typeof callback !== "function") return () => {};
+    let unsubscribe = () => {};
+    let disposed = false;
+    ready.then(({ auth, onAuthStateChanged: subscribe }) => {
+      if (disposed || typeof subscribe !== "function") return;
+      unsubscribe = subscribe(auth, callback);
+    }).catch(() => {});
+    return () => {
+      disposed = true;
+      unsubscribe();
+    };
   },
   async signOut() {
     const { auth, signOut } = await ready;
