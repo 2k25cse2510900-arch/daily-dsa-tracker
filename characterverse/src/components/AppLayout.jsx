@@ -1,17 +1,14 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useStudio } from '../context/StudioContext';
 import TopNav from './navigation/TopNav';
-import CharacterCollection from './panels/CharacterCollection';
-import CharacterDetails from './panels/CharacterDetails';
+import LeftStudioPanel from './panels/LeftStudioPanel';
+import RightDetailsPanel from './panels/RightDetailsPanel';
 import CharacterViewer from './viewer/CharacterViewer';
 import RaceArena from './arena/RaceArena';
 import StudioControls from './panels/StudioControls';
-import CharacterRosterView from './views/CharacterRosterView';
-import WardrobeView from './views/WardrobeView';
-import VehicleStoreView from './views/VehicleStoreView';
-import InventoryView from './views/InventoryView';
 import PlaceholderModal from './ui/PlaceholderModal';
 import Toast from './ui/Toast';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { getRarityConfig } from '../config/rarity';
 
 const LIVE_ARENA_STATE = {
@@ -337,61 +334,71 @@ export default function AppLayout({ embedded = false, onPreviewReady = null }) {
     );
   }
 
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
   return (
     <div className={`flex flex-col ${embedded ? 'min-h-[640px]' : 'h-screen'} bg-[#0D0C0B] text-[#F4EFE7] overflow-hidden`}>
       {/* Top Nav */}
       <TopNav />
 
-      {/* Main workspace */}
-      <div className="flex flex-1 min-h-0 overflow-hidden relative">
-        {activeTab === 'studio' ? (
-          <>
-            {/* ── LEFT: Character Collection ── */}
-            <aside className="hidden lg:flex flex-col w-64 xl:w-72 flex-shrink-0 border-r border-[#332B24] bg-[#161412]/95 backdrop-blur-xl overflow-hidden shadow-sm z-10">
-              <CharacterCollection />
-            </aside>
-
-            {/* ── CENTER: Studio 3D Canvas ── */}
-            <main className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden relative">
-              <StudioView onPreviewReady={onPreviewReady} embedded={embedded} />
-            </main>
-
-            {/* ── RIGHT: Character Details ── */}
-            <aside className="hidden lg:flex flex-col w-72 xl:w-80 flex-shrink-0 border-l border-[#332B24] bg-[#161412]/95 backdrop-blur-xl overflow-hidden shadow-sm z-10">
-              <CharacterDetails />
-            </aside>
-          </>
-        ) : activeTab === 'wardrobe' ? (
-          /* ── INTERACTIVE WARDROBE & 3D STUDIO ── */
-          <main className="flex flex-1 min-w-0 min-h-0 overflow-hidden bg-[#0D0C0B]">
-            <WardrobeView />
-          </main>
-        ) : activeTab === 'vehicles' || activeTab === 'shop' ? (
-          /* ── PREMIUM VEHICLE HANGAR & STORE ── */
-          <main className="flex flex-1 min-w-0 min-h-0 overflow-hidden bg-[#0D0C0B]">
-            <VehicleStoreView />
-          </main>
-        ) : activeTab === 'characters' ? (
-          /* ── CHARACTERS ROSTER VIEW ── */
-          <main className="flex flex-1 min-w-0 min-h-0 overflow-hidden bg-[#0D0C0B]">
-            <CharacterRosterView />
-          </main>
-        ) : activeTab === 'inventory' ? (
-          <InventoryView />
-        ) : (
-          /* ── COMING SOON VIEW ── */
-          <main className="flex flex-1 min-w-0 min-h-0 overflow-hidden">
-            <ComingSoonScreen tab={activeTab} />
-          </main>
-        )}
+      {/* Mobile Drawer Bar */}
+      <div className="lg:hidden flex items-center justify-between px-3 py-2 border-b border-[#332B24] bg-[#171410] flex-shrink-0">
+        <button
+          type="button"
+          onClick={() => setMobileDrawerOpen(true)}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#211D18] border border-[#332B24] text-xs font-bold text-[#FFD978]"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[#FF7A24]" />
+          Categories &amp; Items
+        </button>
+        <span className="text-[11px] font-semibold text-[#B8AC9C]">3D Studio</span>
       </div>
 
-      {/* Mobile: Bottom Character Switcher for quick selection in Studio */}
-      {activeTab === 'studio' && (
-        <div className="lg:hidden border-t border-[#332B24] bg-[#161412]/95 backdrop-blur-xl px-3 py-2 flex-shrink-0">
-          <MobileCharacterRow />
+      {/* Main 3-Column Studio Workspace */}
+      <div className="flex flex-1 min-h-0 overflow-hidden relative">
+        {/* ── LEFT: Expandable Category Accordion ── */}
+        <aside className="hidden lg:flex flex-col w-72 xl:w-80 flex-shrink-0 border-r border-[#332B24] bg-[#171410] overflow-hidden shadow-sm z-10">
+          <LeftStudioPanel />
+        </aside>
+
+        {/* ── CENTER: Large 3D Showroom Stage ── */}
+        <main className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden relative bg-[#0D0C0B]">
+          <StudioView onPreviewReady={onPreviewReady} embedded={embedded} />
+        </main>
+
+        {/* ── RIGHT: Contextual Selected Item Details ── */}
+        <aside className="hidden lg:flex flex-col w-72 xl:w-80 flex-shrink-0 border-l border-[#332B24] bg-[#171410] overflow-hidden shadow-sm z-10">
+          <RightDetailsPanel />
+        </aside>
+      </div>
+
+      {/* Mobile: Collapsible Left Drawer */}
+      {mobileDrawerOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div className="fixed inset-0 bg-black/70" onClick={() => setMobileDrawerOpen(false)} />
+          <div className="relative w-72 max-w-[85vw] h-full bg-[#171410] border-r border-[#332B24] flex flex-col z-10">
+            <div className="flex items-center justify-between px-3 py-2.5 border-b border-[#332B24]">
+              <span className="text-xs font-black tracking-wider text-[#FFD978]">CATEGORIES</span>
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                className="p-1 rounded-lg bg-[#211D18] text-[#B8AC9C]"
+                aria-label="Close categories"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0">
+              <LeftStudioPanel onCloseDrawer={() => setMobileDrawerOpen(false)} />
+            </div>
+          </div>
         </div>
       )}
+
+      {/* Mobile: Contextual Details Panel Below Stage */}
+      <div className="lg:hidden border-t border-[#332B24] bg-[#171410] max-h-60 overflow-y-auto flex-shrink-0">
+        <RightDetailsPanel />
+      </div>
 
       {/* Overlays */}
       <PlaceholderModal />

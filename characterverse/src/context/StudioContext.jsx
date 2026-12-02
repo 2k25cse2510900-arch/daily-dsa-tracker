@@ -63,6 +63,27 @@ export const StudioProvider = ({ children, navigationTarget = null }) => {
     const tab = new URLSearchParams(window.location.search).get('tab');
     return ['studio', 'characters', 'wardrobe', 'vehicles', 'shop', 'inventory'].includes(tab) ? tab : 'studio';
   });
+  const [activeLeftCategory, setActiveLeftCategory] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab === 'wardrobe') return 'appearance';
+      if (tab === 'vehicles') return 'vehicles';
+      if (tab === 'inventory') return 'inventory';
+      if (tab === 'shop') return 'store';
+    }
+    return 'character';
+  });
+  const [ownershipFilter, setOwnershipFilter] = useState('ALL');
+  const [inspectedItem, setInspectedItem] = useState(() => ({
+    kind: 'character',
+    id: (() => {
+      if (typeof window !== 'undefined') {
+        const char = new URLSearchParams(window.location.search).get('char');
+        if (char && CHARACTERS.some((c) => c.id === char)) return char;
+      }
+      return 'buster-blitz';
+    })(),
+  }));
   const [isAutoRotating, setIsAutoRotating] = useState(() => {
     if (typeof window !== 'undefined') {
       const rot = new URLSearchParams(window.location.search).get('rotate');
@@ -293,6 +314,9 @@ export const StudioProvider = ({ children, navigationTarget = null }) => {
       return;
     }
     setSelectedCharacterId(id);
+    setInspectedItem({ kind: 'character', id });
+    setPreviewVehicleId(null);
+    setPreviewVehicleUpgradeId(null);
     // Clear any temporary preview overrides when switching character
     setPreviewCosmetics((prev) => ({ ...prev, [id]: {} }));
     setPreviewColors((prev) => ({ ...prev, [id]: undefined }));
@@ -920,6 +944,12 @@ export const StudioProvider = ({ children, navigationTarget = null }) => {
         // Navigation & Studio State
         activeTab,
         setActiveTab,
+        activeLeftCategory,
+        setActiveLeftCategory,
+        ownershipFilter,
+        setOwnershipFilter,
+        inspectedItem,
+        setInspectedItem,
         isAutoRotating,
         toggleAutoRotate,
         cameraResetTrigger,

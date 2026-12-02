@@ -8,8 +8,8 @@ function ControlButton({ icon: Icon, label, onClick, active, variant = 'default'
 
   const variantClass = {
     default: active
-      ? 'bg-gradient-to-r from-[#FF6A2A] to-[#E05519] border-transparent text-white shadow-sm'
-      : 'bg-[#161412] border-[#332B24] text-[#4c3c5b] hover:bg-[#f5edf8] hover:text-[#F4EFE7] active:scale-95',
+      ? 'bg-gradient-to-r from-[#FF7A24] to-[#E05519] border-transparent text-[#0D0C0B] shadow-sm'
+      : 'bg-[#211D18] border-[#332B24] text-[#B8AC9C] hover:bg-[#2A241E] hover:text-[#F4EFE7] active:scale-95',
   }[variant];
 
   return (
@@ -107,24 +107,6 @@ export default function StudioControls() {
               : 'Toggle character running test animation'
           }
         />
-      </div>
-
-      {/* Right: Equip / Status Button */}
-      <div className="flex items-center gap-2">
-        {isEquipped ? (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold shadow-xs">
-            <Check className="w-3.5 h-3.5 text-emerald-600" />
-            <span className="hidden sm:inline">Active Hero</span>
-          </div>
-        ) : (
-          <button
-            onClick={equipCurrentCharacter}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs font-bold transition-all duration-200 text-white shadow-md hover:brightness-105 active:scale-95 bg-gradient-to-r from-[#FF6A2A] to-[#E05519]"
-          >
-            <Check className="w-3.5 h-3.5" />
-            <span>Equip {selectedCharacter.name}</span>
-          </button>
-        )}
       </div>
 
     </div>
