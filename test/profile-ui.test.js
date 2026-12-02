@@ -37,7 +37,7 @@ test("profile route presents four fetched-or-unavailable statistics and a dashbo
   assert.match(html, /id="profileBackToDashboard"/);
   for (const id of ["routeProfileTotal", "routeProfileLeetCodeChart"]) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(script, /LeetCode statistics are unavailable/);
-  assert.match(script, /history\.pushState\(\{\}, "", "\/"\)/);
+  assert.match(script, /navigateBackSmart\(\)/);
 });
 
 test("self profile opens CharacterVerse at its canonical route and surfaces actual viewer failures", () => {

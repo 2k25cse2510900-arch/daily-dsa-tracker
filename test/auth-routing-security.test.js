@@ -90,3 +90,34 @@ test("formatLeetCodePercentage formats two decimals and <0.01% for tiny non-zero
   assert.equal(fn(0, 594), "0.00%");
   assert.equal(fn(0, 0), "0.00%");
 });
+
+test("openProfileRoute isolates per-member cache, resets skeleton, and blocks stale responses", () => {
+  const scriptSrc = readWorkspaceFile("script.js");
+  assert.match(scriptSrc, /const profileDataCache = new Map\(\);/);
+  assert.match(scriptSrc, /let activeProfileRequestSeq = 0;/);
+  assert.match(scriptSrc, /activeProfileAbortController\?\.abort\(\);/);
+  assert.match(scriptSrc, /resetProfileRouteSkeleton\(\);/);
+  assert.match(scriptSrc, /if \(reqSeq !== activeProfileRequestSeq \|\| currentProfileMemberId !== memberId \|\| data\?\.id !== memberId\) \{\s*return;\s*\}/);
+});
+
+test("smart arrow-only back navigation and TopNav returnTo validation reject external URLs", () => {
+  const htmlSrc = readWorkspaceFile("index.html");
+  assert.match(htmlSrc, /id="profileBackToDashboard"[^>]*aria-label="Go back"[^>]*>&#8592;<\/a>/);
+  assert.match(htmlSrc, /id="mentorBackToProfile"[^>]*aria-label="Go back"[^>]*>&#8592;<\/button>/);
+  const topNavSrc = readWorkspaceFile("characterverse/src/components/navigation/TopNav.jsx");
+  assert.match(topNavSrc, /aria-label="Go back"/);
+  assert.doesNotMatch(topNavSrc, />Back to Profile</);
+  const fnMatch = topNavSrc.match(/function validateReturnPath\(raw\) \{[\s\S]*?\n\}/);
+  assert.ok(fnMatch, "validateReturnPath must exist in TopNav.jsx");
+  const validateReturnPath = new Function(`${fnMatch[0]}; return validateReturnPath;`)();
+  assert.equal(validateReturnPath("/profile/tanmay"), "/profile/tanmay");
+  assert.equal(validateReturnPath("/?page=members"), "/?page=members");
+  assert.equal(validateReturnPath("https://evil.com"), null);
+  assert.equal(validateReturnPath("//evil.com/path"), null);
+  assert.equal(validateReturnPath("javascript:alert(1)"), null);
+});
+
+test("server.js parallelizes independent GET /api/profile/:memberId queries", () => {
+  const serverSrc = readWorkspaceFile("server.js");
+  assert.match(serverSrc, /app\.get\("\/api\/profile\/:memberId"[\s\S]*?Promise\.all\(\[\s*loadMergedLeetCodeMap\(db, \[memberId\]\)/);
+});

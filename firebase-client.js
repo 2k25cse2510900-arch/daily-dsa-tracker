@@ -79,7 +79,7 @@ window.memberFirebaseAuth = {
     const { auth, createUserWithEmailAndPassword, updateProfile } = await ready;
     const result = await createUserWithEmailAndPassword(auth, email, password);
     if (displayName && typeof displayName === "string" && displayName.trim()) {
-      await updateProfile(result.user, { displayName: displayName.trim() }).catch(() => { });
+      await updateProfile(result.user, { displayName: displayName.trim() }).catch(() => {});
     }
     const idToken = await result.user.getIdToken(true);
     return { idToken, uid: result.user.uid };
@@ -104,13 +104,13 @@ window.memberFirebaseAuth = {
     }
   },
   onAuthStateChanged(callback) {
-    if (typeof callback !== "function") return () => { };
-    let unsubscribe = () => { };
+    if (typeof callback !== "function") return () => {};
+    let unsubscribe = () => {};
     let disposed = false;
     ready.then(({ auth, onAuthStateChanged: subscribe }) => {
       if (disposed || typeof subscribe !== "function") return;
       unsubscribe = subscribe(auth, callback);
-    }).catch(() => { });
+    }).catch(() => {});
     return () => {
       disposed = true;
       unsubscribe();

@@ -612,6 +612,49 @@ function initMobileSidebarDrawer() {
 let userNavigatedManually = false;
 let requestedRouteBeforeLogin = null;
 let authStateEpoch = 0;
+const internalRouteHistory = [];
+
+function recordInternalRoute(entry) {
+  if (!entry || typeof entry !== "object") return;
+  const last = internalRouteHistory[internalRouteHistory.length - 1];
+  if (last && last.type === entry.type && last.page === entry.page && last.memberId === entry.memberId) {
+    return;
+  }
+  internalRouteHistory.push(entry);
+  if (internalRouteHistory.length > 40) internalRouteHistory.shift();
+}
+
+function validateLocalReturnPath(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
+  const firstSegment = trimmed.split("/")[1] || "";
+  if (firstSegment.includes(":")) return null;
+  if (trimmed.length > 512) return null;
+  return trimmed;
+}
+
+function navigateBackSmart() {
+  userNavigatedManually = true;
+  if (internalRouteHistory.length > 1) {
+    internalRouteHistory.pop();
+    const prev = internalRouteHistory[internalRouteHistory.length - 1];
+    if (prev?.type === "profile" && prev.memberId) {
+      void openProfileRoute(prev.memberId, true);
+      return;
+    }
+    if (prev?.type === "page" && PAGE_INFO[prev.page]) {
+      restoreDashboardRoute({ targetPage: prev.page });
+      return;
+    }
+  }
+  if (history.state?.dsaverseInternal && window.history.length > 1) {
+    history.back();
+    return;
+  }
+  history.pushState({ page: "overview", dsaverseInternal: true }, "", "/");
+  restoreDashboardRoute({ skipUrlSync: true, targetPage: "overview" });
+}
 
 function parseRouteFromLocation() {
   const profileMatch = location.pathname.match(/^\/profile\/([\w-]{1,100})\/?$/);
@@ -630,7 +673,7 @@ function syncUrlForPage(pageName, { replace = false } = {}) {
       ? "/"
       : `/?page=${encodeURIComponent(pageName)}`;
   if (`${location.pathname}${location.search}` !== targetUrl) {
-    history[replace ? "replaceState" : "pushState"]({ page: pageName }, "", targetUrl);
+    history[replace ? "replaceState" : "pushState"]({ page: pageName, dsaverseInternal: true }, "", targetUrl);
   }
 }
 
@@ -662,6 +705,7 @@ function showPage(pageName, options = {}) {
   const info = PAGE_INFO[pageName];
   if (!info) return;
   activePage = pageName;
+  recordInternalRoute({ type: "page", page: pageName });
   if (!options.skipUrlSync) {
     syncUrlForPage(pageName, { replace: Boolean(options.replaceUrl) });
   }
@@ -2961,6 +3005,7 @@ async function refreshMemberSessionFromFirebase() {
 function expireLocalSession() {
   authStateEpoch += 1;
   invalidateGroupCaches();
+  invalidateProfileCache();
   routeAvatarInstance?.unmount();
   routeAvatarInstance = null;
   memberAvatarInstance?.unmount();
@@ -5020,22 +5065,64 @@ function renderProfileCoinsAndTimeline(data) {
   }
 }
 
+const PROFILE_CACHE_TTL_MS = 30000;
+const profileDataCache = new Map();
+let activeProfileRequestSeq = 0;
+let activeProfileAbortController = null;
+
+function invalidateProfileCache(memberId = null) {
+  if (memberId) profileDataCache.delete(memberId);
+  else profileDataCache.clear();
+}
+
+function resetProfileRouteSkeleton() {
+  if ($("routeProfileName")) $("routeProfileName").textContent = "Loading profile…";
+  if ($("routeProfileAvatar")) { $("routeProfileAvatar").textContent = "…"; $("routeProfileAvatar").hidden = false; }
+  if ($("routeProfileSource")) $("routeProfileSource").textContent = "Loading statistics…";
+  if ($("routeProfileUsername")) $("routeProfileUsername").textContent = "Loading…";
+  if ($("routeProfileLink")) $("routeProfileLink").hidden = true;
+  if ($("routeProfileMessage")) $("routeProfileMessage").hidden = true;
+  if ($("routeProfileCharacterIdentity")) { $("routeProfileCharacterIdentity").textContent = ""; $("routeProfileCharacterIdentity").hidden = true; }
+  if ($("routeProfileLevelPill")) $("routeProfileLevelPill").hidden = true;
+  if ($("routeProfileXpWrap")) $("routeProfileXpWrap").hidden = true;
+  if ($("routeProfileXpLabel")) $("routeProfileXpLabel").textContent = "Loading XP…";
+  if ($("routeProfileXpNext")) $("routeProfileXpNext").textContent = "—";
+  if ($("routeProfileXpBar")) $("routeProfileXpBar").style.width = "0%";
+  if ($("routeProfileXpTrack")) $("routeProfileXpTrack").setAttribute("aria-valuenow", "0");
+  if ($("routeProfileXpSub")) $("routeProfileXpSub").textContent = "—";
+  if ($("routeProfileLongestStreakSub")) $("routeProfileLongestStreakSub").textContent = "—";
+  if ($("routeProfileTasksSub")) $("routeProfileTasksSub").textContent = "—";
+  if ($("routeProfileCoinsSub")) $("routeProfileCoinsSub").textContent = "—";
+  if ($("routeProfileMonthlyNote")) { $("routeProfileMonthlyNote").textContent = ""; $("routeProfileMonthlyNote").hidden = true; }
+  ["routeProfileTotal", "routeProfileStreakStat", "routeProfileLongestStreakStatCard", "routeProfileActiveDaysStat", "routeProfileTasksStat", "routeProfileXpStat", "routeProfileCoinsStat", "routeProfileEasyPct", "routeProfileMediumPct", "routeProfileHardPct"].forEach(id => {
+    if ($(id)) $(id).textContent = "—";
+  });
+  if ($("routeProfileTotalCaption")) $("routeProfileTotalCaption").textContent = "Total";
+  const svg = $("routeProfileLeetCodeChart")?.querySelector(".lc-donut-svg");
+  if (svg) svg.innerHTML = `<circle class="lc-donut-track" cx="70" cy="70" r="54"></circle>`;
+  ["routeProfileBadgesGrid", "routeProfileShowcaseGrid", "routeProfileHeatmapGrid", "routeProfileMonthlyStats", "routeProfileTimeline", "routeProfileCoinsGrid"].forEach(id => {
+    if ($(id)) $(id).innerHTML = "";
+  });
+  if ($("routeProfileCharacterBtn")) {
+    $("routeProfileCharacterBtn").hidden = true;
+    $("routeProfileCharacterBtn").setAttribute("hidden", "");
+  }
+}
+
 async function openProfileRoute(memberId, pushHistory = false) {
   if (!/^[\w-]{1,100}$/.test(memberId || "") || (!isAdmin && !isMember)) return;
   if (pushHistory) userNavigatedManually = true;
+  recordInternalRoute({ type: "profile", memberId });
+  const reqSeq = ++activeProfileRequestSeq;
+  activeProfileAbortController?.abort();
+  activeProfileAbortController = typeof AbortController !== "undefined" ? new AbortController() : null;
   const route = `/profile/${encodeURIComponent(memberId)}`;
-  if (pushHistory && location.pathname !== route) history.pushState({}, "", route);
+  if (pushHistory && location.pathname !== route) history.pushState({ profileMemberId: memberId, dsaverseInternal: true }, "", route);
   document.querySelector(".app-shell").hidden = true;
   $("memberHome").hidden = true;
   $("profileRoutePage").hidden = false;
-  $("routeProfileSource").textContent = "Loading statistics…";
-  $("routeProfileSource").textContent = "Loading statistics…";
-  $("routeProfileUsername").textContent = "Not linked";
-  $("routeProfileLink").hidden = true;
-  $("routeProfileMessage").hidden = true;
-  ["routeProfileTotal", "routeProfileStreakStat", "routeProfileLongestStreakStatCard", "routeProfileActiveDaysStat", "routeProfileTasksStat", "routeProfileXpStat", "routeProfileCoinsStat"].forEach(id => { if ($(id)) $(id).textContent = "—"; });
-  if ($("routeProfileTotalCaption")) $("routeProfileTotalCaption").textContent = "Total";
   currentProfileMemberId = memberId;
+  resetProfileRouteSkeleton();
   const dailyDate = $("routeProfileDailyDate");
   const dailyStatus = $("routeProfileDailyStatus");
   const dailyContent = $("routeProfileDailyContent");
@@ -5056,7 +5143,22 @@ async function openProfileRoute(memberId, pushHistory = false) {
   };
   if (characterBtn) characterBtn.hidden = true;
   try {
-    const data = await apiRequest(`/api/profile/${encodeURIComponent(memberId)}`);
+    const cached = profileDataCache.get(memberId);
+    let data = null;
+    if (cached && cached.data?.id === memberId && (Date.now() - cached.fetchedAt) < PROFILE_CACHE_TTL_MS) {
+      data = cached.data;
+    } else {
+      data = await apiRequest(
+        `/api/profile/${encodeURIComponent(memberId)}`,
+        activeProfileAbortController ? { signal: activeProfileAbortController.signal } : {}
+      );
+      if (data?.id === memberId) {
+        profileDataCache.set(memberId, { data, fetchedAt: Date.now() });
+      }
+    }
+    if (reqSeq !== activeProfileRequestSeq || currentProfileMemberId !== memberId || data?.id !== memberId) {
+      return;
+    }
     const displayName = (data.name || "Member").replace(/\s*\(ADMIN\)\s*$/i, "").trim();
     $("routeProfileName").textContent = displayName;
     routeFallback.textContent = getInitials(displayName);
@@ -5151,6 +5253,9 @@ async function openProfileRoute(memberId, pushHistory = false) {
       showPortraitStatus("The 3D character viewer bundle is unavailable. Reload the profile and try again.");
     }
   } catch (error) {
+    if (error?.name === "AbortError" || reqSeq !== activeProfileRequestSeq || currentProfileMemberId !== memberId) {
+      return;
+    }
     $("routeProfileName").textContent = "Profile unavailable";
     $("routeProfileSource").textContent = "Profile statistics could not be loaded.";
     $("routeProfileMessage").textContent = error.message || "Profile data could not be loaded.";
@@ -5166,7 +5271,8 @@ function restoreDashboardRoute(options = {}) {
   setRoleUI();
   if (isAdmin || isMember) {
     const route = parseRouteFromLocation();
-    const targetPage = route.type === "page" && PAGE_INFO[route.page] ? route.page : "overview";
+    const fallbackPage = options.targetPage && PAGE_INFO[options.targetPage] ? options.targetPage : null;
+    const targetPage = fallbackPage || (route.type === "page" && PAGE_INFO[route.page] ? route.page : "overview");
     if (targetPage === "overview") showPage("overview", options);
     else void navigatePage(targetPage, options);
   }
@@ -5858,9 +5964,7 @@ $("adminPersonalProfileBtn").addEventListener("click", () => {
   });
   $("profileBackToDashboard").addEventListener("click", event => {
     event.preventDefault();
-    userNavigatedManually = true;
-    history.pushState({}, "", "/");
-    restoreDashboardRoute({ skipUrlSync: true });
+    navigateBackSmart();
   });
   window.addEventListener("popstate", () => {
     userNavigatedManually = true;
@@ -5903,6 +6007,7 @@ async function logoutCurrentSession() {
   authStateEpoch += 1;
   requestedRouteBeforeLogin = null;
   invalidateGroupCaches();
+  invalidateProfileCache();
   routeAvatarInstance?.unmount();
   routeAvatarInstance = null;
   memberAvatarInstance?.unmount();

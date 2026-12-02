@@ -727,17 +727,39 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
     }
     if (!member && !personal) return res.status(404).json({ error: "Profile not found." });
 
-    const mergedLc = await loadMergedLeetCodeMap(db, [memberId]);
+    const [
+      mergedLc,
+      initialProfileRecord,
+      cvDoc,
+      ledgerRows,
+      activeMembership,
+      anyMembership
+    ] = await Promise.all([
+      loadMergedLeetCodeMap(db, [memberId]),
+      db.collection("leetcodeProfiles").findOne(
+        { _id: memberId },
+        { projection: { username: 1, stats: 1, status: 1, lastFetchedAt: 1 } }
+      ),
+      ensureCharacterVerseProfile(db.collection("characterVerseProfiles"), memberId).catch(() => null),
+      db.collection("characterVerseRewardLedger")
+        .find({ memberId, status: "applied" })
+        .sort({ appliedAt: -1, createdAt: -1 })
+        .limit(100)
+        .toArray()
+        .catch(() => []),
+      req.session?.activeGroupId
+        ? db.collection("groupMembers").findOne({ groupId: req.session.activeGroupId, userId: memberId, status: "approved" }).catch(() => null)
+        : Promise.resolve(null),
+      db.collection("groupMembers").findOne({ userId: memberId, status: "approved" }).catch(() => null)
+    ]);
+
     const mergedEntry = mergedLc.get(memberId);
     const username = mergedEntry?.username
       || (member ? profileForMember(member)?.username || null : null)
       || personal?.leetCodeUsername
       || null;
 
-    let profileRecord = await db.collection("leetcodeProfiles").findOne(
-      { _id: memberId },
-      { projection: { username: 1, stats: 1, status: 1, lastFetchedAt: 1 } }
-    );
+    let profileRecord = initialProfileRecord;
     if (profileRecord && username && profileRecord.username && profileRecord.username.toLowerCase() !== username.toLowerCase()) {
       profileRecord = null;
     }
@@ -761,12 +783,6 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
           }
         }
       } catch {}
-    }
-    let cvDoc = null;
-    try {
-      cvDoc = await ensureCharacterVerseProfile(db.collection("characterVerseProfiles"), memberId);
-    } catch {
-      cvDoc = null;
     }
 
     const isAdminOwner = isAdminSession(req) && (req.session?.memberId === memberId || (member && normalizeMemberEmail(member.email) === normalizeMemberEmail(req.session.adminEmail)));
@@ -888,23 +904,14 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
     let profileMemberRecord = null;
 
     try {
-      let profileMembership = null;
-      if (req.session?.activeGroupId) {
-        profileMembership = await db.collection("groupMembers").findOne({
-          groupId: req.session.activeGroupId,
-          userId: memberId,
-          status: "approved"
-        });
-      }
-      if (!profileMembership) {
-        profileMembership = await db.collection("groupMembers").findOne({
-          userId: memberId,
-          status: "approved"
-        });
-      }
+      const profileMembership = activeMembership || anyMembership;
       const profileGroupId = profileMembership?.groupId || (member ? "legacy-dsa-group" : null);
       if (profileGroupId) {
-        profileGroup = await db.collection("groups").findOne({ _id: profileGroupId });
+        const [foundGroup, foundGroupDoc] = await Promise.all([
+          db.collection("groups").findOne({ _id: profileGroupId }),
+          getGroupDashboardDocument(db, profileGroupId, [])
+        ]);
+        profileGroup = foundGroup;
         if (profileGroup) {
           const tz = normalizeTimeZone(profileGroup.timezone, DEFAULT_TIMEZONE);
           const todayInTz = currentDateInTimeZone(tz, new Date());
@@ -926,7 +933,7 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
           }));
           const requestedMonth = typeof req.query.month === "string" && isValidYearMonth(req.query.month) ? req.query.month : currentYm;
           const selectedMonth = availableMonths.some(m => m.month === requestedMonth) ? requestedMonth : currentYm;
-          profileGroupDoc = await getGroupDashboardDocument(db, profileGroupId, []);
+          profileGroupDoc = foundGroupDoc;
           const summary = scoreMemberMonth({
             yearMonth: selectedMonth,
             weeks: profileGroupDoc?.weeks || {},
@@ -1075,11 +1082,6 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
       transactions: []
     };
     try {
-      const ledgerRows = await db.collection("characterVerseRewardLedger")
-        .find({ memberId, status: "applied" })
-        .sort({ appliedAt: -1, createdAt: -1 })
-        .limit(100)
-        .toArray();
       let earned = 0;
       let spent = 0;
       for (const row of ledgerRows) {

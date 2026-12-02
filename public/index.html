@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0D0C0B">
   <meta name="description"
-    content="DSAverse — Structured DSA learning workspace, AI code mentor, and cohort consistency tracker">
-  <title>DSAverse — DSA Learning &amp; Cohort Workspace</title>
+    content="DSAverse â€” Structured DSA learning workspace, AI code mentor, and cohort consistency tracker">
+  <title>DSAverse â€” DSA Learning &amp; Cohort Workspace</title>
   <script src="/activity-date.js"></script>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -195,7 +195,7 @@
               <span class="account-profile-name" id="adminProfileName">Member</span>
             </button>
             <span id="adminModeIndicator" class="admin-mode-indicator" hidden>Admin Mode</span>
-            <span id="memberModeIndicator" class="admin-mode-indicator" hidden>Member Mode · Read only</span>
+            <span id="memberModeIndicator" class="admin-mode-indicator" hidden>Member Mode Â· Read only</span>
           </div>
           <div class="topbar-command-cluster">
             <button class="btn btn-light my-profile-nav-btn" id="myProfileNavBtn" type="button" hidden>
@@ -262,29 +262,29 @@
             <p id="overviewScheduleMeta">Track daily problem-solving and weekly concept proofs in one place.</p>
             <div class="overview-hero-kpis" id="overviewHeroKpis">
               <div class="hero-kpi-item">
-                <strong id="overviewHeroDoneValue">—</strong>
+                <strong id="overviewHeroDoneValue">â€”</strong>
                 <span>Week Tasks Completed</span>
               </div>
               <div class="hero-kpi-divider" aria-hidden="true"></div>
               <div class="hero-kpi-item">
-                <strong id="overviewHeroPctValue">—</strong>
+                <strong id="overviewHeroPctValue">â€”</strong>
                 <span>Weekly Completion</span>
               </div>
             </div>
             <div class="welcome-actions">
               <button class="btn btn-primary" data-go="coach" type="button">Learning Coach</button>
               <button class="btn btn-light" data-go="aimentor" type="button">AI Code Mentor</button>
-              <button class="btn btn-light" data-go="daily" type="button">Daily Submissions →</button>
+              <button class="btn btn-light" data-go="daily" type="button">Daily Submissions â†’</button>
             </div>
           </div>
 
           <!-- Interactive Three.js 3D Binary Search Stage -->
           <div class="overview-3d-shell" id="overviewHero3DShell"
-            aria-label="Interactive 3D Binary Search visualization — drag to rotate">
+            aria-label="Interactive 3D Binary Search visualization â€” drag to rotate">
             <canvas id="overviewThreeCanvas"></canvas>
             <div class="overview-3d-hud-top">
-              <span class="hud-pill">3D BINARY SEARCH · TARGET = 23</span>
-              <span class="hud-drag-hint">Drag to Rotate · Scroll to Zoom</span>
+              <span class="hud-pill">3D BINARY SEARCH Â· TARGET = 23</span>
+              <span class="hud-drag-hint">Drag to Rotate Â· Scroll to Zoom</span>
             </div>
             <div class="overview-3d-hud-bottom">
               <div class="hud-step-readout" id="overview3DStepReadout">Step 1/3: low=0, high=7, mid=3 &rarr; arr[3]=11
@@ -316,7 +316,7 @@
           <section class="panel focus-contrast-panel" id="overviewContrastPanel" aria-labelledby="focusPanelTitle">
             <div class="panel-heading">
               <div>
-                <h3 id="focusPanelTitle">Today’s focus &amp; actions</h3>
+                <h3 id="focusPanelTitle">Todayâ€™s focus &amp; actions</h3>
                 <p id="overviewFocusSubtitle">Active day readiness, leader snapshot, and workflow tools</p>
               </div>
               <span class="tiny-tag contrast-tag">LIVE STATUS</span>
@@ -325,15 +325,15 @@
             <div class="focus-utility-actions">
               <button class="focus-utility-btn" data-go="concepts" type="button">
                 <span><strong>Review Weekly Concepts</strong><small>Check and mark both proof slots</small></span>
-                <span aria-hidden="true">→</span>
+                <span aria-hidden="true">â†’</span>
               </button>
               <button class="focus-utility-btn" data-go="report" type="button">
                 <span><strong>Export Weekly Report</strong><small>Full summary and printable PDF</small></span>
-                <span aria-hidden="true">→</span>
+                <span aria-hidden="true">â†’</span>
               </button>
               <button class="focus-utility-btn admin-only" id="restoreAction" type="button" hidden>
                 <span><strong>Restore JSON Backup</strong><small>Load a previously saved tracker export</small></span>
-                <span aria-hidden="true">→</span>
+                <span aria-hidden="true">â†’</span>
               </button>
             </div>
           </section>
@@ -345,9 +345,9 @@
             <span>Applies to all members for the selected week, including daily and concept statuses.</span>
           </div>
           <div class="bulk-buttons">
-            <button class="btn btn-success admin-only" id="markAllDoneBtn" type="button" hidden>✓ Mark everything
+            <button class="btn btn-success admin-only" id="markAllDoneBtn" type="button" hidden>âœ“ Mark everything
               done</button>
-            <button class="btn btn-light admin-only" id="markAllBlankBtn" type="button" hidden>□ Make everything
+            <button class="btn btn-light admin-only" id="markAllBlankBtn" type="button" hidden>â–¡ Make everything
               blank</button>
           </div>
         </div>
@@ -362,7 +362,7 @@
               </div>
               <div class="preview-header-actions">
                 <span class="tiny-tag">THIS WEEK</span>
-                <button class="text-btn" data-go="leaderboard" type="button">Full leaderboard →</button>
+                <button class="text-btn" data-go="leaderboard" type="button">Full leaderboard â†’</button>
               </div>
             </div>
             <div id="memberSummary" class="member-summary"></div>
@@ -373,7 +373,7 @@
             <div class="panel-heading">
               <div>
                 <h3 id="overviewHeatmapTitle">Weekly activity matrix</h3>
-                <p id="overviewHeatmapSubtitle">Verified Mon–Sat submission and concept proof blocks</p>
+                <p id="overviewHeatmapSubtitle">Verified Monâ€“Sat submission and concept proof blocks</p>
               </div>
               <span class="tiny-tag">ACTIVITY GRID</span>
             </div>
@@ -390,7 +390,7 @@
             </div>
             <div class="preview-header-actions">
               <span class="tiny-tag">WEEKLY HONORS</span>
-              <button class="text-btn" data-go="arena" type="button">Enter Race Arena →</button>
+              <button class="text-btn" data-go="arena" type="button">Enter Race Arena â†’</button>
             </div>
           </div>
           <div id="arenaAchievements" class="arena-achievements"></div>
@@ -404,7 +404,7 @@
             </div>
             <div class="preview-header-actions">
               <span class="tiny-tag" id="previewMemberCount">0 MEMBERS</span>
-              <button class="text-btn" data-go="report" type="button">Full report →</button>
+              <button class="text-btn" data-go="report" type="button">Full report â†’</button>
             </div>
           </div>
           <div class="table-wrap">
@@ -430,7 +430,7 @@
           <div class="panel-heading">
             <div>
               <h3>Weekly DSA progress</h3>
-              <p id="selectedWeekLabel">Week 1 · dates loading</p>
+              <p id="selectedWeekLabel">Week 1 Â· dates loading</p>
             </div>
             <div class="daily-week-controls"><button class="btn btn-light" id="previousWeekBtn" type="button"
                 aria-label="Previous week">Previous Week</button><button class="btn btn-light" id="nextWeekBtn"
@@ -455,11 +455,11 @@
         <section class="phase-tracker" id="phaseTracker" aria-label="DSA group schedule tracker">
           <div class="phase-tracker-head">
             <div><span class="phase-kicker">GROUP SCHEDULE &amp; BREAKS</span><strong id="phaseSummary">Loading
-                schedule…</strong><small id="phaseToday"></small></div>
+                scheduleâ€¦</strong><small id="phaseToday"></small></div>
             <div class="phase-head-actions">
               <span class="phase-selected-summary" id="phaseSelectionSummary"></span>
               <button class="btn btn-primary phase-toggle" id="phaseToggle" type="button" aria-expanded="false"
-                aria-controls="phaseContent">📅 Open Phase Calendar</button>
+                aria-controls="phaseContent">ðŸ“… Open Phase Calendar</button>
             </div>
           </div>
           <p class="phase-schedule-note">Review a selected week or date. Sundays, configured group breaks, and future
@@ -468,9 +468,9 @@
             <div class="phase-list" id="phaseList"></div>
             <div class="phase-calendar" id="phaseCalendar" hidden>
               <div class="calendar-toolbar"><button type="button" id="previousMonthBtn"
-                  aria-label="Previous month">‹</button><label><span class="sr-only">Calendar month</span><select
+                  aria-label="Previous month">â€¹</button><label><span class="sr-only">Calendar month</span><select
                     id="calendarMonth" aria-label="Choose calendar month"></select></label><button type="button"
-                  id="nextMonthBtn" aria-label="Next month">›</button><button class="calendar-today-btn" type="button"
+                  id="nextMonthBtn" aria-label="Next month">â€º</button><button class="calendar-today-btn" type="button"
                   id="returnTodayBtn">Return to Today</button></div>
               <div class="calendar-boundary-message" id="calendarBoundaryMessage" role="status" aria-live="polite">
               </div>
@@ -484,7 +484,7 @@
                     class="legend-selected"></i>Selected</span><span><i class="legend-today"></i>Today</span><span><i
                     class="legend-future"></i>Future</span></div>
               <p class="calendar-note" id="calendarNote">Saved submissions are organized by numbered week, without
-                individual date fields. Calendar dates follow the existing Monday–Saturday week schedule.</p>
+                individual date fields. Calendar dates follow the existing Mondayâ€“Saturday week schedule.</p>
             </div>
           </div>
         </section>
@@ -506,8 +506,8 @@
           </div>
           <div class="table-foot concepts-info-foot">
             <span id="conceptCount"></span>
-            <span>Track written notes or proof for the two weekly concepts. Click a status box to cycle through Done →
-              Not submitted → Not marked.</span>
+            <span>Track written notes or proof for the two weekly concepts. Click a status box to cycle through Done â†’
+              Not submitted â†’ Not marked.</span>
           </div>
         </section>
 
@@ -516,7 +516,7 @@
           <div class="panel-heading concepts-heading-row">
             <div class="concepts-title-group">
               <h3>Handwritten Concept PDF Submissions</h3>
-              <span class="wc-progress-pill" id="wcProgressBadge">0/2 — No qualifying submission yet</span>
+              <span class="wc-progress-pill" id="wcProgressBadge">0/2 â€” No qualifying submission yet</span>
             </div>
           </div>
           <p id="wcBreakNotice" class="group-break-notice" role="status" hidden></p>
@@ -777,12 +777,12 @@
           <div class="arena-mode-tabs" role="tablist">
             <button type="button" class="btn btn-sm arena-mode-tab active" id="arenaTabCodingRace"
               data-tab="coding-race">
-              <span class="arena-tab-icon">🏁</span>
+              <span class="arena-tab-icon">ðŸ</span>
               <strong>Competitive Coding Races</strong>
               <span class="arena-mode-pill">MODULE 10</span>
             </button>
             <button type="button" class="btn btn-sm arena-mode-tab" id="arenaTab3DTrack" data-tab="3d-track">
-              <span class="arena-tab-icon">🏟️</span>
+              <span class="arena-tab-icon">ðŸŸï¸</span>
               <span>3D Olympic Track</span>
             </button>
           </div>
@@ -1214,9 +1214,9 @@
               </button>
               <div class="arena-weather-badge" id="arenaWeatherBadge"
                 title="Live weather & season cycling automatically">
-                <span class="weather-icon" id="arenaWeatherIcon">☀️</span>
-                <span class="weather-label" id="arenaWeatherLabel">Summer · Sunny</span>
-                <span class="weather-temp" id="arenaWeatherTemp">Temp: 28°C</span>
+                <span class="weather-icon" id="arenaWeatherIcon">â˜€ï¸</span>
+                <span class="weather-label" id="arenaWeatherLabel">Summer Â· Sunny</span>
+                <span class="weather-temp" id="arenaWeatherTemp">Temp: 28Â°C</span>
               </div>
             </div>
           </div>
@@ -1236,9 +1236,9 @@
                   <span class="hud-value" id="arenaTargetMilestoneValue">100 Solved</span>
                 </div>
                 <div class="arena-quick-legend">
-                  <span>🏟️ 3D Circular Circuit · 8 Parallel Running Lanes</span>
-                  <span>🖱️ Drag to Pan/Orbit · Scroll to Zoom</span>
-                  <span>⚡ Click any contestant to Focus</span>
+                  <span>ðŸŸï¸ 3D Circular Circuit Â· 8 Parallel Running Lanes</span>
+                  <span>ðŸ–±ï¸ Drag to Pan/Orbit Â· Scroll to Zoom</span>
+                  <span>âš¡ Click any contestant to Focus</span>
                 </div>
               </div>
             </div>
@@ -1981,7 +1981,7 @@
 
       <footer class="app-footer">
         <span>DSA Admin Dashboard</span>
-        <span>Shared group dashboard · Admin edits only</span>
+        <span>Shared group dashboard Â· Admin edits only</span>
       </footer>
     </main>
   </div>
@@ -2027,7 +2027,7 @@
           <div id="memberConceptProgress" class="member-progress-list"></div>
           <div id="memberConceptSubmitWrap" class="member-wc-submit-wrap">
             <div class="wc-member-header">
-              <strong id="memberWcProgressBadge" class="wc-progress-pill">0/2 — No qualifying submission yet</strong>
+              <strong id="memberWcProgressBadge" class="wc-progress-pill">0/2 â€” No qualifying submission yet</strong>
             </div>
             <p id="memberWcBreakNotice" class="group-break-notice" role="status" hidden></p>
             <form id="memberWcSubmitForm" class="wc-submit-form">
@@ -2094,7 +2094,7 @@
           <div class="member-profile-title-row">
             <div>
               <span class="member-stat-label">Member</span>
-              <strong id="memberDashboardName" class="member-stat-value">Loading…</strong>
+              <strong id="memberDashboardName" class="member-stat-value">Loadingâ€¦</strong>
             </div>
             <a id="memberViewCharacterBtn" class="btn btn-primary view-character-btn" href="/characterverse">
               <svg class="view-character-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16"
@@ -2112,7 +2112,7 @@
         <div class="panel-heading">
           <div>
             <h2 id="dailyWorkspaceTitle">Daily LeetCode Workspace</h2>
-            <p id="dailyWorkspaceDate">Loading today’s activity workspace…</p>
+            <p id="dailyWorkspaceDate">Loading todayâ€™s activity workspaceâ€¦</p>
           </div>
           <div class="daily-workspace-actions"><label for="dailyWorkspaceActivityDate">View date<input
                 id="dailyWorkspaceActivityDate" type="date" aria-label="View workspace activity date"></label><button
@@ -2165,13 +2165,13 @@
             placeholder="Not linked yet"></label><button class="btn btn-light" type="submit">Save</button></form>
       <div class="member-stat-grid" aria-live="polite">
         <article class="panel member-stat-card"><span class="member-stat-label">Total solved</span><strong
-            id="memberDashboardSolved" class="member-stat-value">Loading…</strong></article>
+            id="memberDashboardSolved" class="member-stat-value">Loadingâ€¦</strong></article>
         <article class="panel member-stat-card"><span class="member-stat-label">Easy solved</span><strong
-            id="memberDashboardEasy" class="member-stat-value">Loading…</strong></article>
+            id="memberDashboardEasy" class="member-stat-value">Loadingâ€¦</strong></article>
         <article class="panel member-stat-card"><span class="member-stat-label">Medium solved</span><strong
-            id="memberDashboardMedium" class="member-stat-value">Loading…</strong></article>
+            id="memberDashboardMedium" class="member-stat-value">Loadingâ€¦</strong></article>
         <article class="panel member-stat-card"><span class="member-stat-label">Hard solved</span><strong
-            id="memberDashboardHard" class="member-stat-value">Loading…</strong></article>
+            id="memberDashboardHard" class="member-stat-value">Loadingâ€¦</strong></article>
       </div>
       <section class="panel member-peer-list" aria-labelledby="memberPeerListTitle">
         <div class="panel-heading">
@@ -2188,7 +2188,7 @@
   <main id="profileRoutePage" class="leetcode-profile-page" hidden>
     <div class="leetcode-profile-shell">
       <div class="leetcode-profile-toolbar">
-        <a id="profileBackToDashboard" class="leetcode-profile-back" href="/">&#8592; Back to Dashboard</a>
+        <a id="profileBackToDashboard" class="leetcode-profile-back leetcode-profile-back-icon" href="/" aria-label="Go back" title="Go back">&#8592;</a>
         <div class="profile-toolbar-right">
           <a id="routeProfileCharacterBtn" class="btn btn-primary view-character-btn" href="/characterverse" hidden>
             <svg class="view-character-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M10 2a4 4 0 100 8 4 4 0 000-8zm-6 14a6 6 0 1112 0H4z"/></svg>
@@ -2223,7 +2223,7 @@
                 </div>
                 <div class="leetcode-profile-title-block">
                   <div class="profile-v2-name-row">
-                    <h1 id="routeProfileName">Loading profile…</h1>
+                    <h1 id="routeProfileName">Loading profileâ€¦</h1>
                     <span id="routeProfileLevelPill" class="profile-v2-level-pill" hidden>LVL 1</span>
                   </div>
                   <p id="routeProfileEmail" hidden></p>
@@ -2239,7 +2239,7 @@
 
             <div id="routeProfileXpWrap" class="profile-v2-xp-wrap" hidden>
               <div class="profile-v2-xp-meta">
-                <span id="routeProfileXpLabel">Level 1 · 0 Lifetime XP</span>
+                <span id="routeProfileXpLabel">Level 1 Â· 0 Lifetime XP</span>
                 <span id="routeProfileXpNext">0 / 100 XP in Level 1 (100 XP to Lv 2)</span>
               </div>
               <div class="profile-v2-xp-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="routeProfileXpTrack">
@@ -2260,16 +2260,16 @@
               <div id="routeProfileLeetCodeChart" class="lc-donut-wrap" aria-label="LeetCode solved distribution">
                 <svg class="lc-donut-svg" viewBox="0 0 140 140" role="img" aria-label="LeetCode solved problems circular chart"></svg>
                 <div class="lc-donut-center" aria-live="polite">
-                  <strong id="routeProfileTotal">—</strong>
+                  <strong id="routeProfileTotal">â€”</strong>
                   <small id="routeProfileTotalCaption">Total</small>
                 </div>
               </div>
               <div id="routeProfileLeetCodePctBox" class="lc-pct-box" aria-label="LeetCode distribution percentages">
                 <h4>LeetCode</h4>
                 <div class="lc-pct-list">
-                  <div class="lc-pct-item"><span class="lc-pct-dot dot-green" aria-hidden="true"></span><strong id="routeProfileEasyPct">—</strong></div>
-                  <div class="lc-pct-item"><span class="lc-pct-dot dot-yellow" aria-hidden="true"></span><strong id="routeProfileMediumPct">—</strong></div>
-                  <div class="lc-pct-item"><span class="lc-pct-dot dot-red" aria-hidden="true"></span><strong id="routeProfileHardPct">—</strong></div>
+                  <div class="lc-pct-item"><span class="lc-pct-dot dot-green" aria-hidden="true"></span><strong id="routeProfileEasyPct">â€”</strong></div>
+                  <div class="lc-pct-item"><span class="lc-pct-dot dot-yellow" aria-hidden="true"></span><strong id="routeProfileMediumPct">â€”</strong></div>
+                  <div class="lc-pct-item"><span class="lc-pct-dot dot-red" aria-hidden="true"></span><strong id="routeProfileHardPct">â€”</strong></div>
                 </div>
               </div>
             </div>
@@ -2277,11 +2277,11 @@
 
           <!-- Five Evenly Spaced Compact Statistics Cards INSIDE Hero below First Step -->
           <div class="profile-v2-kpis" aria-label="Profile statistics">
-            <article class="profile-v2-kpi"><span>CURRENT STREAK</span><strong id="routeProfileStreakStat">—</strong><small id="routeProfileLongestStreakSub">Longest: —</small></article>
-            <article class="profile-v2-kpi"><span>ACTIVE DAYS</span><strong id="routeProfileActiveDaysStat">—</strong><small>Verified days</small></article>
-            <article class="profile-v2-kpi"><span>DSA TASKS</span><strong id="routeProfileTasksStat">—</strong><small id="routeProfileTasksSub">Daily &amp; concepts</small></article>
-            <article class="profile-v2-kpi"><span>LEVEL &amp; XP</span><strong id="routeProfileXpStat">—</strong><small id="routeProfileXpSub">Lifetime XP</small></article>
-            <article class="profile-v2-kpi"><span>COINS</span><strong id="routeProfileCoinsStat">—</strong><small id="routeProfileCoinsSub">Lifetime: —</small></article>
+            <article class="profile-v2-kpi"><span>CURRENT STREAK</span><strong id="routeProfileStreakStat">â€”</strong><small id="routeProfileLongestStreakSub">Longest: â€”</small></article>
+            <article class="profile-v2-kpi"><span>ACTIVE DAYS</span><strong id="routeProfileActiveDaysStat">â€”</strong><small>Verified days</small></article>
+            <article class="profile-v2-kpi"><span>DSA TASKS</span><strong id="routeProfileTasksStat">â€”</strong><small id="routeProfileTasksSub">Daily &amp; concepts</small></article>
+            <article class="profile-v2-kpi"><span>LEVEL &amp; XP</span><strong id="routeProfileXpStat">â€”</strong><small id="routeProfileXpSub">Lifetime XP</small></article>
+            <article class="profile-v2-kpi"><span>COINS</span><strong id="routeProfileCoinsStat">â€”</strong><small id="routeProfileCoinsSub">Lifetime: â€”</small></article>
           </div>
         </div>
       </section>
@@ -2439,9 +2439,7 @@
     <div class="ai-mentor-shell">
       <!-- Top Navigation & Breadcrumb -->
       <div class="mentor-toolbar">
-        <button id="mentorBackToProfile" class="leetcode-profile-back" type="button">
-          &#8592; Back to Dashboard
-        </button>
+        <button id="mentorBackToProfile" class="leetcode-profile-back leetcode-profile-back-icon" type="button" aria-label="Go back" title="Go back">&#8592;</button>
         <nav class="mentor-breadcrumb" aria-label="Breadcrumb">
           <span class="crumb-root">DSAverse</span>
           <span class="crumb-sep">&rsaquo;</span>
@@ -2523,7 +2521,7 @@
               <p id="mentorHomeTodayMeta" class="mentor-muted-copy">Real submissions synced from your Daily Workspace.
                 No submissions are fabricated when unavailable.</p>
               <div id="mentorHomeTodayGrid" class="mentor-home-today-grid">
-                <div class="mentor-empty-center">Loading your Daily Workspace questions…</div>
+                <div class="mentor-empty-center">Loading your Daily Workspace questionsâ€¦</div>
               </div>
             </div>
 
@@ -2562,7 +2560,7 @@
                 <h2 class="mentor-section-heading">Manual Problem Entry</h2>
               </div>
             </div>
-            <p class="mentor-muted-copy">Start with any DSA problem below — works whether you already wrote code or want
+            <p class="mentor-muted-copy">Start with any DSA problem below â€” works whether you already wrote code or want
               step-by-step Learning Mode without code.</p>
             <div class="mentor-manual-form-stack">
               <label class="mentor-field-label">
@@ -2573,7 +2571,7 @@
               <label class="mentor-field-label">
                 <span>Problem Statement, Examples &amp; Constraints</span>
                 <textarea id="mentorHomeManualDesc" class="mentor-textarea" rows="4"
-                  placeholder="Paste the problem description, sample input/output, and constraints (optional)…"></textarea>
+                  placeholder="Paste the problem description, sample input/output, and constraints (optional)â€¦"></textarea>
               </label>
               <label class="mentor-field-label">
                 <span>Programming Language</span>
@@ -2584,10 +2582,10 @@
                 </select>
               </label>
               <label class="mentor-field-label">
-                <span>Your Code (Optional — leave blank for Learning Mode)</span>
+                <span>Your Code (Optional â€” leave blank for Learning Mode)</span>
                 <textarea id="mentorHomeManualCode" class="mentor-textarea mentor-mono-textarea" rows="5"
                   spellcheck="false"
-                  placeholder="Optional: paste your attempt here, or leave blank to learn interactively first…"></textarea>
+                  placeholder="Optional: paste your attempt here, or leave blank to learn interactively firstâ€¦"></textarea>
               </label>
               <div class="mentor-home-manual-actions">
                 <button id="mentorHomeStartLearningBtn" class="mentor-btn-outline" type="button">Start Learning Mode (No
@@ -2758,9 +2756,9 @@
                       </div>
                       <div class="mentor-modal-tools">
                         <button id="mentorImportPasteClipboardBtn" class="btn btn-light btn-sm" type="button"
-                          title="Paste from clipboard">📋 Paste Clipboard</button>
+                          title="Paste from clipboard">ðŸ“‹ Paste Clipboard</button>
                         <label class="btn btn-light btn-sm file-upload-btn" title="Upload source file">
-                          📁 Choose File
+                          ðŸ“ Choose File
                           <input type="file" id="mentorImportFileInput" accept=".java,.py,.cpp,.c,.js,.ts,.go,.rs,.txt"
                             style="display:none;">
                         </label>
@@ -2771,7 +2769,7 @@
                       autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
                     <div class="mentor-modal-meta">
                       <span id="mentorImportCharCount">0 lines &middot; 0 chars</span>
-                      <span class="mentor-modal-privacy-note">🔒 Private to your account &middot; Never sent to AI until
+                      <span class="mentor-modal-privacy-note">ðŸ”’ Private to your account &middot; Never sent to AI until
                         you request analysis</span>
                     </div>
                   </div>
@@ -3116,7 +3114,7 @@
               <div id="mentorOutdatedBanner" class="mentor-alert-card outdated-alert" hidden>
                 <div class="mentor-alert-icon">&#8635;</div>
                 <div class="mentor-alert-content">
-                  <strong class="mentor-alert-title">Analysis Outdated — Workspace Changed</strong>
+                  <strong class="mentor-alert-title">Analysis Outdated â€” Workspace Changed</strong>
                   <p class="mentor-alert-body">Your code, language, or problem context changed after the last review.
                     Click <strong>Review with AI Mentor</strong> to generate an accurate review for your current
                     submission.</p>
@@ -3416,7 +3414,7 @@
                   </div>
                   <div class="mentor-card-tools">
                     <span id="mentorBruteForceTechniqueBadge" class="badge-tag badge-technique">Exhaustive</span>
-                    <span id="mentorBruteForceTimeBadge" class="badge-tag">O(n²) Time</span>
+                    <span id="mentorBruteForceTimeBadge" class="badge-tag">O(nÂ²) Time</span>
                     <span id="mentorBruteForceSpaceBadge" class="badge-tag">O(1) Space</span>
                     <button id="mentorRunBruteForceBtn" class="mentor-btn-icon btn-run-execution" type="button"
                       aria-label="Run brute force verification">
@@ -3487,7 +3485,7 @@
                       </tr>
                       <tr>
                         <td><strong>Time Complexity</strong></td>
-                        <td><code id="mentorCompTimeBf">O(n²)</code></td>
+                        <td><code id="mentorCompTimeBf">O(nÂ²)</code></td>
                         <td><code id="mentorCompTimeImp">O(n log n)</code></td>
                         <td class="highlight-cell"><code id="mentorCompTimeOpt">O(n)</code></td>
                         <td id="mentorCompTimeStudentCell"><code id="mentorCompTimeStudent">O(n)</code></td>
@@ -3867,7 +3865,7 @@
         <div id="interviewSetupView" class="interview-view-panel">
           <div class="interview-hero-card mentor-card">
             <div class="interview-hero-content">
-              <div class="interview-hero-badge">MODULE 7 — ASSESSMENT ENGINE</div>
+              <div class="interview-hero-badge">MODULE 7 â€” ASSESSMENT ENGINE</div>
               <h2 class="interview-hero-title">Technical Mock Interview with Ada</h2>
               <p class="interview-hero-desc">
                 Experience realistic Big Tech coding interviews. Ada assesses problem clarification, algorithmic
@@ -3911,7 +3909,7 @@
                 <label class="mode-radio-label" data-mode="weak-area-focused">
                   <input type="radio" name="interviewMode" value="weak-area-focused">
                   <div class="mode-card-body">
-                    <strong>🎯 Weak-Area Focused</strong>
+                    <strong>ðŸŽ¯ Weak-Area Focused</strong>
                     <span>Directly targets your lowest-mastery concepts identified by Module 6.</span>
                   </div>
                 </label>
@@ -3984,7 +3982,7 @@
 
                 <div class="setup-action-wrap">
                   <button id="startInterviewSessionBtn" class="btn btn-primary btn-lg btn-block" type="button">
-                    🚀 Launch Live Interview Session
+                    ðŸš€ Launch Live Interview Session
                   </button>
                   <div id="setupErrorMsg" class="security-error" role="alert" hidden></div>
                 </div>
@@ -4013,7 +4011,7 @@
             </div>
             <div class="room-header-right">
               <div class="timer-display" id="roomTimerDisplay">
-                <span class="timer-icon">⏱️</span>
+                <span class="timer-icon">â±ï¸</span>
                 <span class="timer-digits" id="roomTimerDigits">45:00</span>
               </div>
               <button id="roomSubmitFinalBtn" class="btn btn-sm btn-success" type="button">Finish &amp;
@@ -4028,7 +4026,7 @@
             <div class="interview-left-pane mentor-card">
               <div class="interview-pane-head">
                 <div class="interviewer-profile">
-                  <div class="interviewer-avatar">👩‍💻</div>
+                  <div class="interviewer-avatar">ðŸ‘©â€ðŸ’»</div>
                   <div class="interviewer-info">
                     <strong>Ada</strong>
                     <span id="interviewerStatusText" class="interviewer-status">Online &middot; Senior Staff
@@ -4038,7 +4036,7 @@
                 <div class="interview-hint-control">
                   <button id="requestHintBtn" class="btn btn-sm btn-warning" type="button"
                     title="Request a progressive hint from Ada">
-                    💡 Request Hint (<span id="hintLevelBadge">Level 1/3</span>)
+                    ðŸ’¡ Request Hint (<span id="hintLevelBadge">Level 1/3</span>)
                   </button>
                 </div>
               </div>
@@ -4060,7 +4058,7 @@
                   <button id="sendInterviewMessageBtn" class="btn btn-primary" type="button">Send</button>
                 </div>
                 <div class="input-hints-bar">
-                  <small>💡 Pro Tip: Ask clarifying questions about input bounds, duplicate values, and memory
+                  <small>ðŸ’¡ Pro Tip: Ask clarifying questions about input bounds, duplicate values, and memory
                     constraints before jumping to code!</small>
                 </div>
               </div>
@@ -4080,11 +4078,11 @@
                 </div>
                 <div class="editor-head-actions">
                   <button id="interviewRunCodeBtn" class="btn btn-sm btn-secondary" type="button">
-                    ▶ Run Test Cases
+                    â–¶ Run Test Cases
                   </button>
                   <button id="interviewResetCodeBtn" class="btn btn-sm btn-light" type="button"
                     title="Reset starter code">
-                    ↺ Reset
+                    â†º Reset
                   </button>
                 </div>
               </div>
@@ -4102,7 +4100,7 @@
                   <span id="testSummaryBadge" class="badge-test-status badge-neutral">Not Run Yet</span>
                 </div>
                 <div class="test-drawer-body" id="testDrawerBody">
-                  <p class="test-drawer-placeholder">Click <strong>▶ Run Test Cases</strong> to verify your solution
+                  <p class="test-drawer-placeholder">Click <strong>â–¶ Run Test Cases</strong> to verify your solution
                     against canonical test suites before final submission.</p>
                 </div>
               </div>
@@ -4130,13 +4128,13 @@
                   implemented optimal time complexity, and cleanly handled edge cases.
                 </p>
                 <div class="report-meta-tags">
-                  <span class="meta-tag" id="reportDurationTag">⏱️ Duration: 34 mins</span>
-                  <span class="meta-tag" id="reportModeTag">🎯 Mode: Standard Mock</span>
-                  <span class="meta-tag" id="reportHintsTag">💡 Hints Used: 1</span>
-                  <span class="meta-tag" id="reportTestsTag">✅ Tests Passed: 3/3</span>
+                  <span class="meta-tag" id="reportDurationTag">â±ï¸ Duration: 34 mins</span>
+                  <span class="meta-tag" id="reportModeTag">ðŸŽ¯ Mode: Standard Mock</span>
+                  <span class="meta-tag" id="reportHintsTag">ðŸ’¡ Hints Used: 1</span>
+                  <span class="meta-tag" id="reportTestsTag">âœ… Tests Passed: 3/3</span>
                 </div>
                 <div class="report-disclaimer">
-                  <small>⚖️ <em>DSAverse Assessment Engine delivers evidence-grounded educational evaluations based on
+                  <small>âš–ï¸ <em>DSAverse Assessment Engine delivers evidence-grounded educational evaluations based on
                       transparent rubric dimensions, test execution suites, and algorithmic heuristics.</em></small>
                 </div>
               </div>
@@ -4186,13 +4184,13 @@
           <!-- Action Bar -->
           <div class="report-action-bar">
             <button id="reportPracticeWeakAreasBtn" class="btn btn-primary btn-lg" type="button">
-              🎯 Practice Weak Areas in Learning Coach
+              ðŸŽ¯ Practice Weak Areas in Learning Coach
             </button>
             <button id="reportNewInterviewBtn" class="btn btn-secondary btn-lg" type="button">
-              ↺ Start Another Interview
+              â†º Start Another Interview
             </button>
             <button id="reportViewHistoryBtn" class="btn btn-light btn-lg" type="button">
-              📜 View Past Interview History
+              ðŸ“œ View Past Interview History
             </button>
           </div>
         </div>
@@ -4205,7 +4203,7 @@
                 <span class="mentor-card-kicker">PERFORMANCE RECORD</span>
                 <h3 class="mentor-card-title">Interview History &amp; Scorecards</h3>
               </div>
-              <button id="historyRefreshBtn" class="btn btn-sm btn-light" type="button">↻ Refresh</button>
+              <button id="historyRefreshBtn" class="btn btn-sm btn-light" type="button">â†» Refresh</button>
             </div>
             <div class="interview-history-list" id="interviewHistoryList">
               <!-- Populated dynamically -->
@@ -4325,7 +4323,7 @@
             </div>
             <div class="auth-password-wrap">
               <input class="auth-text-input" type="password" id="gatePasswordInput" autocomplete="current-password"
-                maxlength="128" placeholder="••••••••" required />
+                maxlength="128" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" required />
               <button type="button" class="auth-eye-btn" id="gateTogglePasswordBtn" aria-label="Show password"
                 aria-pressed="false">Show</button>
             </div>
@@ -4350,7 +4348,7 @@
         </div>
 
         <div class="auth-session-foot">
-          <strong class="auth-session-status-line">Checking your secure session…</strong>
+          <strong class="auth-session-status-line">Checking your secure sessionâ€¦</strong>
           <div class="auth-form-actions" id="authGateActionsSlot">
             <div class="gate-actions">
               <button class="auth-role-link" id="gateAdminLogin" type="button">Admin Login</button>

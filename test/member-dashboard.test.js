@@ -209,5 +209,5 @@ test("members use the shared Overview as their login landing page and retain pro
   assert.match(script, /showPage\("overview", \{ replaceUrl: true \}\)/);
   assert.doesNotMatch(script, /history\.replaceState\(\{\}, "", `\/profile\/\$\{encodeURIComponent\(memberProfile\.id\)\}`\)/);
   assert.match(script, /openProfileRoute\(memberProfile\.id, true\)/);
-  assert.match(script, /history\.pushState\(\{\}, "", "\/"\)/);
+  assert.match(script, /navigateBackSmart\(\)/);
 });

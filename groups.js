@@ -436,17 +436,17 @@ function createGroupService({ store, invitationSecret, now = () => new Date(), n
     },
 
     async pendingRequestForUser(userId) {
-      const req = await getPendingRequest(userId);
-      if (!req) return null;
-      const group = await store.groupForId(req.groupId);
-      return {
-        id: req._id,
-        groupId: req.groupId,
-        groupName: group?.name || "Learning Group",
-        requestedAt: req.requestedAt,
-        status: req.status
-      };
-    },
+        const req = await getPendingRequest(userId);
+        if (!req) return null;
+        const group = await store.groupForId(req.groupId);
+        return {
+          id: req._id,
+          groupId: req.groupId,
+          groupName: group?.name || "Learning Group",
+          requestedAt: req.requestedAt,
+          status: req.status
+        };
+      },
 
     async groupDetail({ groupId, userId, allowAdminOverride = false }) {
       const [foundMembership, group, members] = await Promise.all([
@@ -459,22 +459,22 @@ function createGroupService({ store, invitationSecret, now = () => new Date(), n
         : foundMembership;
       if (!membership) throw groupError("GROUP_MEMBERSHIP_REQUIRED", "Group membership required.", 403);
       if (!group) throw groupError("GROUP_NOT_FOUND", "Group not found.", 404);
-      const at = now();
-      const detail = {
-        group: publicGroup(group, membership, at),
-        members: members.map(member => ({ userId: member.userId, displayName: member.displayName, role: member.role, joinedAt: member.joinedAt })),
-        schedule: buildGroupScheduleSnapshot(group, at)
-      };
-      if (membership.role === "owner") {
-        const [requests, invitations] = await Promise.all([
-          store.requests.find({ groupId, status: "pending" }).sort({ requestedAt: 1 }).toArray(),
-          store.invitations.find({ groupId, status: "active" }).sort({ createdAt: -1 }).toArray()
-        ]);
-        detail.pendingRequests = requests.map(request => ({ userId: request.userId, displayName: request.displayName, requestedAt: request.requestedAt }));
-        detail.invitations = invitations.map(invitation => ({ id: invitation._id, status: invitation.status, createdAt: invitation.createdAt || null, expiresAt: invitation.expiresAt }));
-      }
-      return detail;
-    },
+        const at = now();
+        const detail = {
+          group: publicGroup(group, membership, at),
+          members: members.map(member => ({ userId: member.userId, displayName: member.displayName, role: member.role, joinedAt: member.joinedAt })),
+          schedule: buildGroupScheduleSnapshot(group, at)
+        };
+        if (membership.role === "owner") {
+          const [requests, invitations] = await Promise.all([
+            store.requests.find({ groupId, status: "pending" }).sort({ requestedAt: 1 }).toArray(),
+            store.invitations.find({ groupId, status: "active" }).sort({ createdAt: -1 }).toArray()
+          ]);
+          detail.pendingRequests = requests.map(request => ({ userId: request.userId, displayName: request.displayName, requestedAt: request.requestedAt }));
+          detail.invitations = invitations.map(invitation => ({ id: invitation._id, status: invitation.status, createdAt: invitation.createdAt || null, expiresAt: invitation.expiresAt }));
+        }
+        return detail;
+      },
 
     async groupMembersDetail({ groupId, userId, allowAdminOverride = false }) {
       const [foundMembership, group, members] = await Promise.all([
@@ -495,7 +495,7 @@ function createGroupService({ store, invitationSecret, now = () => new Date(), n
           ? store.leetcodeProfiles.find({ _id: { $in: userIds } }, { projection: { username: 1, stats: 1, status: 1 } }).toArray().catch(() => [])
           : Promise.resolve([]),
         store.leetcodeConnections
-          ? store.leetcodeConnections.find({ _id: { $in: userIds } }, { projection: { connectionStatus: 1, leetcodeUsername: 1 } }).toArray().catch(() => [])
+          ? store.leetcodeConnections.find({ _id: { $in: userIds } }, { projection: { connectionStatus: 1, leetcodeUsername: 1, verifiedAt: 1 } }).toArray().catch(() => [])
           : Promise.resolve([])
       ]);
       for (const p of profiles) {
@@ -511,53 +511,53 @@ function createGroupService({ store, invitationSecret, now = () => new Date(), n
       if (store.leetcodeConnections) {
         try {
           for (const c of conns) {
-            if (c.connectionStatus === "active" && c.leetcodeUsername) {
-              const existing = leetcode[c._id];
-              leetcode[c._id] = {
-                username: c.leetcodeUsername,
-                profileUrl: `https://leetcode.com/u/${encodeURIComponent(c.leetcodeUsername)}/`,
-                stats: existing?.username?.toLowerCase() === c.leetcodeUsername.toLowerCase() ? (existing.stats || null) : null,
-                status: "active",
-                verifiedAt: c.verifiedAt || null
-              };
-            } else if (c.connectionStatus === "disconnected") {
-              delete leetcode[c._id];
+                  if (c.connectionStatus === "active" && c.leetcodeUsername) {
+                    const existing = leetcode[c._id];
+                    leetcode[c._id] = {
+                      username: c.leetcodeUsername,
+                      profileUrl: `https://leetcode.com/u/${encodeURIComponent(c.leetcodeUsername)}/`,
+                      stats: existing?.username?.toLowerCase() === c.leetcodeUsername.toLowerCase() ? (existing.stats || null) : null,
+                      status: "active",
+                      verifiedAt: c.verifiedAt || null
+                    };
+                  } else if (c.connectionStatus === "disconnected") {
+                    delete leetcode[c._id];
+                  }
+                }
+              } catch { }
             }
-          }
-        } catch { }
-      }
 
-      const pageMembers = members.map(m => ({
-        id: m.userId,
-        name: m.displayName,
-        role: m.role === "owner" ? "Leader" : "Member",
-        rawRole: m.role,
-        joinedAt: m.joinedAt
-      }));
+            const pageMembers = members.map(m => ({
+              id: m.userId,
+              name: m.displayName,
+              role: m.role === "owner" ? "Leader" : "Member",
+              rawRole: m.role,
+              joinedAt: m.joinedAt
+            }));
 
-      const at = now();
-      return {
-        groupId: group._id,
-        groupName: (typeof group.name === "string" && group.name.trim()) ? group.name.trim() : "Unnamed Group",
-        ownerId: group.ownerId,
-        status: group.status,
-        memberCount: Number(group.memberCount) || pageMembers.length,
-        maxMembers: Number(group.maxMembers) || MAX_GROUP_MEMBERS,
-        legacy: Boolean(group.legacy),
-        role: membership.role,
-        timezone: normalizeTimeZone(group.timezone, DEFAULT_TIMEZONE),
-        schedule: buildGroupScheduleSnapshot(group, at),
-        members: pageMembers,
-        leetcode
-      };
-    },
+            const at = now();
+            return {
+              groupId: group._id,
+              groupName: (typeof group.name === "string" && group.name.trim()) ? group.name.trim() : "Unnamed Group",
+              ownerId: group.ownerId,
+              status: group.status,
+              memberCount: Number(group.memberCount) || pageMembers.length,
+              maxMembers: Number(group.maxMembers) || MAX_GROUP_MEMBERS,
+              legacy: Boolean(group.legacy),
+              role: membership.role,
+              timezone: normalizeTimeZone(group.timezone, DEFAULT_TIMEZONE),
+              schedule: buildGroupScheduleSnapshot(group, at),
+              members: pageMembers,
+              leetcode
+            };
+          },
 
     async setActiveGroup({ groupId, userId }) {
-      const membership = await store.membership(groupId, userId);
-      if (!membership) throw groupError("GROUP_MEMBERSHIP_REQUIRED", "Group membership required.", 403);
-      return publicGroup(await store.groupForId(groupId), membership);
-    }
-  };
-}
+            const membership = await store.membership(groupId, userId);
+            if (!membership) throw groupError("GROUP_MEMBERSHIP_REQUIRED", "Group membership required.", 403);
+            return publicGroup(await store.groupForId(groupId), membership);
+          }
+        };
+      }
 
-module.exports = { MIN_GROUP_MEMBERS, MAX_GROUP_MEMBERS, GROUP_NAME_MAX_LENGTH, normalizeGroupName, publicGroup, createInvitationCode, hashInvitationCode, createMongoGroupStore, createGroupService, groupError };
+      module.exports = { MIN_GROUP_MEMBERS, MAX_GROUP_MEMBERS, GROUP_NAME_MAX_LENGTH, normalizeGroupName, publicGroup, createInvitationCode, hashInvitationCode, createMongoGroupStore, createGroupService, groupError };

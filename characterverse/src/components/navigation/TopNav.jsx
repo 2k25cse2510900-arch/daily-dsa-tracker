@@ -198,12 +198,11 @@ export default function TopNav() {
         <a
           href={safeReturnUrl}
           onClick={handleBackToProfile}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#FF6A2A] bg-[#1E1A16] hover:bg-[#1E1A16] border border-[#332B24] hover:border-[#4A3D32] transition-all shadow-xs select-none whitespace-nowrap flex-shrink-0"
-          title="Return to DSA Member Profile"
+          className="flex items-center justify-center w-9 h-9 rounded-xl text-xs font-bold text-[#FF6A2A] bg-[#1E1A16] hover:bg-[#1E1A16] border border-[#332B24] hover:border-[#4A3D32] transition-all shadow-xs select-none flex-shrink-0"
+          aria-label="Go back"
+          title={safeReturnUrl.startsWith('/profile/') ? 'Go back to Profile' : 'Go back'}
         >
-          <ArrowLeft className="w-3.5 h-3.5 flex-shrink-0" />
-          <span className="hidden xs:inline sm:inline">Back to Profile</span>
-          <span className="xs:hidden sm:hidden">←</span>
+          <ArrowLeft className="w-4 h-4 flex-shrink-0" />
         </a>
 
         {/* Coins Wallet */}
