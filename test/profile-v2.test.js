@@ -227,4 +227,105 @@ test("Full-body Box3 Character framing, Superman support, Ember & Gold theme, ci
   assert.equal(indexHtml.includes('id="profileDailyModal"'), true);
   assert.equal(scriptJs.includes("data-profile-member-id"), true);
   assert.equal(styleCss.includes(".profile-v2-portrait-stage"), true);
+
+  // 6. Heatmap is placed OUTSIDE hero, immediately BEFORE the 3-card summary row
+  const heroEndIdx = indexHtml.indexOf("</section>", indexHtml.indexOf("class=\"leetcode-profile-card profile-v2-hero\""));
+  const heatmapIdx = indexHtml.indexOf('id="routeProfileHeatmapSection"');
+  const threeColIdx = indexHtml.indexOf('class="profile-v2-three-col"');
+  assert.ok(heroEndIdx > 0 && heatmapIdx > heroEndIdx && threeColIdx > heatmapIdx);
+  assert.equal(scriptJs.includes("hm-board"), true);
+  assert.equal(scriptJs.includes("hm-month-block"), true);
+  assert.equal(scriptJs.includes("--hm-month-cols"), true);
+  assert.equal(styleCss.includes("#ff8b42"), true);
+  assert.equal(styleCss.includes("#ffc247"), true);
+});
+
+test("Yearly heatmap monthly mini-grids compute exact 4, 5, 6 week columns, leap Feb 29, and weekday offsets", () => {
+  const vm = require("node:vm");
+  const scriptJs = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  const fnStart = scriptJs.indexOf("function buildHeatmapMonthBlocks(");
+  const fnEnd = scriptJs.indexOf("function renderProfileHeatmap(", fnStart);
+  const ctx = {};
+  vm.runInNewContext(scriptJs.slice(fnStart, fnEnd), ctx);
+
+  const makeMonth = (ym, days) => Array.from({ length: days }, (_, i) => ({
+    date: `${ym}-${String(i + 1).padStart(2, "0")}`,
+    status: "pending",
+    level: 0
+  }));
+
+  // Feb 2026: 28 days starting Sunday (offset 0) -> 4 columns
+  // Feb 2024: 29 days (leap) starting Thursday (offset 4) -> 5 columns
+  // Aug 2026: 31 days starting Saturday (offset 6) -> 6 columns
+  const blocks = ctx.buildHeatmapMonthBlocks([
+    ...makeMonth("2024-02", 29),
+    ...makeMonth("2026-02", 28),
+    ...makeMonth("2026-08", 31)
+  ]);
+  assert.equal(blocks.length, 3);
+
+  const [febLeap, feb2026, aug2026] = blocks;
+  assert.equal(febLeap.daysCount, 29);
+  assert.equal(febLeap.firstWeekdayOffset, 4);
+  assert.equal(febLeap.weekColumns, 5);
+  assert.equal(febLeap.firstWeekdayOffset + febLeap.daysCount + febLeap.trailingPads, 35);
+
+  assert.equal(feb2026.daysCount, 28);
+  assert.equal(feb2026.firstWeekdayOffset, 0);
+  assert.equal(feb2026.weekColumns, 4);
+  assert.equal(feb2026.trailingPads, 0);
+
+  assert.equal(aug2026.daysCount, 31);
+  assert.equal(aug2026.firstWeekdayOffset, 6);
+  assert.equal(aug2026.weekColumns, 6);
+  assert.equal(aug2026.firstWeekdayOffset + aug2026.daysCount + aug2026.trailingPads, 42);
+});
+
+test("Monthly calendars render exact 28, 29 (leap), 30, and 31 days with proper eligibility and future pending", () => {
+  const { scoreMemberMonth } = require("../scoring");
+  const { computeProfileActivityAndStreaks } = require("../profile-v2");
+  const group = {
+    id: "g1",
+    timezone: "Asia/Kolkata",
+    startDate: "2024-01-01",
+    breaks: []
+  };
+  const member = { id: "m1", joinedDate: "2024-01-01", legacy: true };
+
+  // Feb non-leap (2025-02 -> 28 days), Feb leap (2024-02 -> 29 days), 30-day (2026-09), 31-day (2026-10)
+  const feb2025 = scoreMemberMonth({ yearMonth: "2025-02", group, member, todayIso: "2026-12-03" });
+  const feb2024 = scoreMemberMonth({ yearMonth: "2024-02", group, member, todayIso: "2026-12-03" });
+  const sep2026 = scoreMemberMonth({ yearMonth: "2026-09", group, member, todayIso: "2026-12-03" });
+  const oct2026 = scoreMemberMonth({ yearMonth: "2026-10", group, member, todayIso: "2026-12-03" });
+
+  assert.equal(feb2025.days.length, 28);
+  assert.equal(feb2024.days.length, 29);
+  assert.equal(sep2026.days.length, 30);
+  assert.equal(oct2026.days.length, 31);
+
+  // Leading alignment: 2024-02-01 is Thursday (dayOfWeek = 4)
+  assert.equal(feb2024.days[0].dayOfWeek, 4);
+  // Sunday has status null and eligible false (2024-02-04 is Sunday)
+  const sunday = feb2024.days.find(d => d.date === "2024-02-04");
+  assert.equal(sunday.isSunday, true);
+  assert.equal(sunday.eligible, false);
+  assert.equal(sunday.status, null);
+
+  // Future dates in current month must not be counted as missed
+  const dec2026 = scoreMemberMonth({ yearMonth: "2026-12", group, member, upToDateIso: "2026-12-03", todayIso: "2026-12-03" });
+  const futureDay = dec2026.days.find(d => d.date === "2026-12-15");
+  assert.equal(futureDay.isFuture, true);
+  assert.notEqual(futureDay.status, "missed");
+
+  // Yearly heatmap preserves chronological 365-day rolling coverage
+  const activity = computeProfileActivityAndStreaks({
+    memberId: "m1",
+    group,
+    member,
+    weeks: {},
+    now: new Date("2026-12-03T12:00:00Z")
+  });
+  assert.equal(activity.heatmap.length, 365);
+  assert.equal(activity.heatmap[0].date < activity.heatmap[364].date, true);
+  assert.equal(activity.heatmap[364].date, "2026-12-03");
 });

@@ -2315,29 +2315,30 @@
               <article class="profile-v2-kpi"><span>COINS</span><strong id="routeProfileCoinsStat">—</strong><small
                   id="routeProfileCoinsSub">Lifetime: —</small></article>
             </div>
-
-            <!-- 4. Yearly Activity Heatmap Inside Right Hero -->
-            <section class="profile-v2-heatmap-section profile-v2-heatmap-inline" id="routeProfileHeatmapSection"
-              aria-labelledby="routeProfileHeatmapTitle" hidden>
-              <div class="profile-daily-header profile-v2-heatmap-header">
-                <div class="profile-daily-title-wrap">
-                  <span class="profile-daily-kicker">CONSISTENCY GRAPH</span>
-                  <h2 id="routeProfileHeatmapTitle" class="profile-daily-title">Yearly Activity Heatmap</h2>
-                </div>
-                <div class="profile-daily-actions">
-                  <label class="week-picker"><span>MONTH</span><select id="routeProfileHeatmapMonthJump"
-                      aria-label="Jump to heatmap month"></select></label>
-                </div>
-              </div>
-              <div id="routeProfileHeatmapGrid" class="profile-v2-heatmap-wrap"></div>
-              <div class="profile-v2-heatmap-legend">
-                <span>Pre-join / Break: Blank</span>
-                <span class="hm-leg"><i class="hm-cell lvl-0"></i> Missed / Pending</span>
-                <span class="hm-leg"><i class="hm-cell lvl-2"></i> Daily Done</span>
-                <span class="hm-leg"><i class="hm-cell lvl-3"></i> Daily + Concept</span>
-              </div>
-            </section>
           </div>
+        </div>
+      </section>
+
+      <!-- 2. SEPARATE FULL-WIDTH YEARLY ACTIVITY HEATMAP CARD -->
+      <section class="leetcode-profile-card profile-v2-heatmap-section" id="routeProfileHeatmapSection"
+        aria-labelledby="routeProfileHeatmapTitle" hidden>
+        <div class="profile-daily-header profile-v2-heatmap-header">
+          <div class="profile-daily-title-wrap">
+            <span class="profile-daily-kicker">CONSISTENCY GRAPH</span>
+            <h2 id="routeProfileHeatmapTitle" class="profile-daily-title">Yearly Activity Heatmap</h2>
+            <p id="routeProfileHeatmapSubtitle" class="profile-daily-date">Verified daily completions over the past 12 months</p>
+          </div>
+          <div class="profile-daily-actions">
+            <label class="week-picker"><span>MONTH</span><select id="routeProfileHeatmapMonthJump"
+                aria-label="Jump to heatmap month"></select></label>
+          </div>
+        </div>
+        <div id="routeProfileHeatmapGrid" class="profile-v2-heatmap-wrap"></div>
+        <div class="profile-v2-heatmap-legend">
+          <span>Pre-join / Break: Blank</span>
+          <span class="hm-leg"><i class="hm-cell lvl-0"></i> Missed / Pending</span>
+          <span class="hm-leg"><i class="hm-cell lvl-2"></i> Daily Done</span>
+          <span class="hm-leg"><i class="hm-cell lvl-3"></i> Daily + Concept</span>
         </div>
       </section>
 

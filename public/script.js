@@ -4791,6 +4791,36 @@ function renderProfileMonthlyOverview(data, memberId) {
   }
 }
 
+function buildHeatmapMonthBlocks(cells) {
+  if (!Array.isArray(cells) || !cells.length) return [];
+  const monthMap = new Map();
+  for (const cell of cells) {
+    if (!cell?.date) continue;
+    const ym = cell.date.slice(0, 7);
+    if (!monthMap.has(ym)) monthMap.set(ym, []);
+    monthMap.get(ym).push(cell);
+  }
+  const blocks = [];
+  for (const [ym, monthCells] of monthMap.entries()) {
+    const firstDate = monthCells[0].date;
+    const firstWeekdayOffset = new Date(`${firstDate}T00:00:00Z`).getUTCDay();
+    const daysCount = monthCells.length;
+    const weekColumns = Math.ceil((firstWeekdayOffset + daysCount) / 7);
+    const trailingPads = Math.max(0, weekColumns * 7 - (firstWeekdayOffset + daysCount));
+    const label = new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(undefined, { month: "short", timeZone: "UTC" });
+    blocks.push({
+      ym,
+      label,
+      firstWeekdayOffset,
+      daysCount,
+      weekColumns,
+      trailingPads,
+      cells: monthCells
+    });
+  }
+  return blocks;
+}
+
 function renderProfileHeatmap(data) {
   const section = $("routeProfileHeatmapSection");
   const grid = $("routeProfileHeatmapGrid");
@@ -4802,52 +4832,42 @@ function renderProfileHeatmap(data) {
     return;
   }
   section.hidden = false;
-  const weeks = [];
-  let currentCol = [];
-  const firstDow = new Date(`${cells[0].date}T00:00:00Z`).getUTCDay();
-  for (let p = 0; p < firstDow; p++) currentCol.push(null);
-  for (const cell of cells) {
-    currentCol.push(cell);
-    if (currentCol.length === 7) {
-      weeks.push(currentCol);
-      currentCol = [];
-    }
-  }
-  if (currentCol.length) {
-    while (currentCol.length < 7) currentCol.push(null);
-    weeks.push(currentCol);
-  }
-  const monthsSeen = [];
-  const weekMonthLabels = weeks.map(col => {
-    const firstValid = col.find(c => c && c.date.endsWith("-01")) || col.find(Boolean);
-    if (!firstValid) return "";
-    const ym = firstValid.date.slice(0, 7);
-    if (monthsSeen[monthsSeen.length - 1]?.ym === ym) return "";
-    const label = new Date(`${ym}-15T12:00:00`).toLocaleDateString(undefined, { month: "short" });
-    monthsSeen.push({ ym, label, colIndex: weeks.indexOf(col) });
-    return label;
-  });
+  const blocks = buildHeatmapMonthBlocks(cells);
   if (jump) {
-    jump.innerHTML = monthsSeen.map(m => `<option value="${m.colIndex}">${escapeHTML(m.label)} ${m.ym.slice(0, 4)}</option>`).join("");
+    jump.innerHTML = blocks.map((b, idx) => `<option value="${idx}">${escapeHTML(b.label)} ${b.ym.slice(0, 4)}</option>`).join("");
     jump.onchange = () => {
-      const targetCol = grid.querySelector(`[data-hm-col="${jump.value}"]`);
-      if (targetCol) targetCol.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+      const targetBlock = grid.querySelector(`[data-hm-month="${jump.value}"]`);
+      if (targetBlock) targetBlock.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
     };
   }
-  grid.innerHTML = `<div class="hm-weeks">${weeks.map((col, idx) => `
-    <div class="hm-week" data-hm-col="${idx}">
-      <span class="hm-month-lbl">${weekMonthLabels[idx] || ""}</span>
-      ${col.map(c => {
-        if (!c) return `<span class="hm-cell is-pad" aria-hidden="true"></span>`;
-        if (c.status === null) {
-          const reason = c.isBeforeJoin || c.isBeforeGroup ? "Not yet joined" : c.isBreak ? "Official break" : "Sunday";
-          return `<span class="hm-cell is-blank" title="${c.date}: ${reason}" aria-label="${c.date}: ${reason}"></span>`;
-        }
-        const statusText = c.status === "done" ? (c.level >= 3 ? "Daily + Concept Done" : "Daily Done") : c.status === "missed" ? "Missed" : "Pending";
-        return `<span class="hm-cell lvl-${c.level} ${c.status === "missed" ? "is-missed" : ""}" title="${c.date}: ${statusText}" aria-label="${c.date}: ${statusText}"></span>`;
-      }).join("")}
-    </div>
-  `).join("")}</div>`;
+  grid.innerHTML = `
+    <div class="hm-board">
+      <div class="hm-weekdays" aria-hidden="true">
+        <span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span>
+      </div>
+      <div class="hm-months-row">
+        ${blocks.map((b, idx) => {
+          const leading = Array.from({ length: b.firstWeekdayOffset }, () => `<span class="hm-cell is-pad" aria-hidden="true"></span>`).join("");
+          const daySquares = b.cells.map(c => {
+            if (c.status === null) {
+              const reason = c.isBeforeJoin || c.isBeforeGroup ? "Not yet joined" : c.isBreak ? "Official break" : "Sunday";
+              return `<span class="hm-cell is-blank" title="${c.date}: ${reason}" aria-label="${c.date}: ${reason}"></span>`;
+            }
+            const statusText = c.status === "done" ? (c.level >= 3 ? "Daily + Concept Done" : "Daily Done") : c.status === "missed" ? "Missed" : "Pending";
+            return `<span class="hm-cell lvl-${c.level} ${c.status === "missed" ? "is-missed" : ""}" title="${c.date}: ${statusText}" aria-label="${c.date}: ${statusText}"></span>`;
+          }).join("");
+          const trailing = Array.from({ length: b.trailingPads }, () => `<span class="hm-cell is-pad" aria-hidden="true"></span>`).join("");
+          return `
+            <div class="hm-month-block" data-hm-month="${idx}" data-hm-ym="${escapeHTML(b.ym)}" style="--hm-month-cols:${b.weekColumns}">
+              <span class="hm-month-lbl">${escapeHTML(b.label)}</span>
+              <div class="hm-month-grid" role="group" aria-label="${escapeHTML(b.label)} ${b.ym.slice(0, 4)}">
+                ${leading}${daySquares}${trailing}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>`;
 }
 
 function renderProfileBadges(data, memberId, isSelf) {
