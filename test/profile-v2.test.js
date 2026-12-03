@@ -187,12 +187,13 @@ test("Full-body Box3 Character framing, Superman support, Ember & Gold theme, ci
   assert.equal(profilePageCss.includes("#0d0c0b"), true);
   assert.equal(profilePageCss.includes("#ebe6f0"), false);
 
-  // 3. Compact circular LeetCode chart (zero pct text on ring, separate LeetCode % box, click-only interaction)
+  // 3. Compact circular LeetCode chart (zero pct text on ring, separate LeetCode % box, hover + touch/click interaction)
   assert.equal(indexHtml.includes('id="routeProfileLeetCodeChart"'), true);
   assert.equal(indexHtml.includes('id="routeProfileLeetCodePctBox"'), true);
   assert.equal(indexHtml.includes('<h4>LeetCode</h4>'), true);
   assert.equal(scriptJs.includes('class="lc-donut-pct"'), false);
-  assert.equal(scriptJs.includes('pointerenter'), false);
+  assert.equal(scriptJs.includes('pointerenter'), true);
+  assert.equal(scriptJs.includes('pointerleave'), true);
   assert.equal(indexHtml.includes('id="routeProfileLeetCodeTitle"'), false);
   const fnStart = scriptJs.indexOf("function computeLeetCodeDonutSegments(");
   const fnEnd = scriptJs.indexOf("function renderProfileLeetCodeChart(", fnStart);
@@ -221,6 +222,9 @@ test("Full-body Box3 Character framing, Superman support, Ember & Gold theme, ci
   assert.equal(indexHtml.includes('id="routeProfileHeatmapSection"'), true);
   assert.equal(indexHtml.includes('id="routeProfileBadgesSection"'), true);
   assert.equal(indexHtml.includes('id="routeProfileActivitySection"'), true);
+  assert.equal(indexHtml.includes('id="profileMonthlyModal"'), true);
+  assert.equal(indexHtml.includes('id="profileBadgesModal"'), true);
+  assert.equal(indexHtml.includes('id="profileDailyModal"'), true);
   assert.equal(scriptJs.includes("data-profile-member-id"), true);
   assert.equal(styleCss.includes(".profile-v2-portrait-stage"), true);
 });

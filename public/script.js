@@ -4647,7 +4647,11 @@ function renderProfileDailyActivity(data, isSelf) {
   if (!dailySection || !dailyContent) return;
 
   const activity = data?.dailyActivity;
+  const dailyCountSum = $("routeProfileDailyCountSum");
+  const dailyLatestSum = $("routeProfileDailyLatestSum");
   if (!activity) {
+    if (dailyCountSum) dailyCountSum.textContent = "—";
+    if (dailyLatestSum) dailyLatestSum.textContent = isSelf ? "LeetCode account not linked" : "Activity is private";
     if (!isSelf) {
       if (dailySyncBtn) dailySyncBtn.hidden = true;
       if (dailyDate) dailyDate.textContent = "Activity is private";
@@ -4686,6 +4690,17 @@ function renderProfileDailyActivity(data, isSelf) {
   }
 
   const questions = Array.isArray(activity.questions) ? activity.questions : [];
+  if (dailyCountSum) dailyCountSum.textContent = String(activity.questionsCount ?? questions.length);
+  if (dailyLatestSum) {
+    if (questions.length === 0) {
+      dailyLatestSum.textContent = "No LeetCode questions detected today";
+    } else {
+      const latest = questions[0];
+      const title = latest.title || latest.problemName || latest.titleSlug || "Latest problem";
+      const meta = [latest.difficulty, latest.latestVerdict || latest.statusDisplay || latest.status].filter(Boolean).join(" · ");
+      dailyLatestSum.textContent = meta ? `Latest: ${title} (${meta})` : `Latest: ${title}`;
+    }
+  }
   if (questions.length === 0) {
     dailyContent.innerHTML = `
       <div class="profile-daily-empty">
@@ -4732,9 +4747,12 @@ function renderProfileMonthlyOverview(data, memberId) {
     };
   }
   const statsEl = $("routeProfileMonthlyStats");
+  const rateText = overview.completionRate !== null && overview.completionRate !== undefined ? `${overview.completionRate}%` : "—";
+  const rankText = overview.monthlyRank ? `#${overview.monthlyRank}${overview.monthlyParticipants ? ` / ${overview.monthlyParticipants}` : ""}` : "—";
+  if ($("routeProfileMonthlyRateSum")) $("routeProfileMonthlyRateSum").textContent = rateText;
+  if ($("routeProfileMonthlyDaysSum")) $("routeProfileMonthlyDaysSum").textContent = `${overview.completedDays} / ${overview.eligibleDays} eligible days`;
+  if ($("routeProfileMonthlyRankSum")) $("routeProfileMonthlyRankSum").textContent = `Streak: ${overview.monthlyStreak ?? 0}d · Rank: ${rankText}`;
   if (statsEl) {
-    const rateText = overview.completionRate !== null && overview.completionRate !== undefined ? `${overview.completionRate}%` : "—";
-    const rankText = overview.monthlyRank ? `#${overview.monthlyRank}${overview.monthlyParticipants ? ` / ${overview.monthlyParticipants}` : ""}` : "—";
     statsEl.innerHTML = `
       <div class="profile-monthly-stat"><span>COMPLETION RATE</span><strong>${rateText}</strong></div>
       <div class="profile-monthly-stat"><span>ELIGIBLE DAYS</span><strong>${overview.completedDays}/${overview.eligibleDays}</strong></div>
@@ -4843,6 +4861,14 @@ function renderProfileBadges(data, memberId, isSelf) {
     showcaseEl.innerHTML = pinned.length
       ? pinned.map(b => `<span class="profile-v2-showcase-chip tier-${escapeHTML(b.tier)}" title="${escapeHTML(b.description)}"><span>${b.icon}</span><b>${escapeHTML(b.name)}</b></span>`).join("")
       : "";
+  }
+  const earnedBadges = badges.filter(b => b.unlocked);
+  if ($("routeProfileBadgesCountSum")) $("routeProfileBadgesCountSum").textContent = `${earnedBadges.length} / ${badges.length}`;
+  if ($("routeProfileBadgesPreviewSum")) {
+    const featured = earnedBadges.slice(0, 3);
+    $("routeProfileBadgesPreviewSum").innerHTML = featured.length
+      ? featured.map(b => `<span class="profile-v2-showcase-chip tier-${escapeHTML(b.tier)}"><span>${b.icon}</span><b>${escapeHTML(b.name)}</b></span>`).join("")
+      : `<span class="profile-v2-summary-sub">No badges unlocked yet</span>`;
   }
   if (!section || !grid) return;
   if (!badges.length) {
@@ -4957,9 +4983,9 @@ function renderProfileLeetCodeChart(stats) {
   const medCount = Math.max(0, Number(stats?.medium) || 0);
   const hardCount = Math.max(0, Number(stats?.hard) || 0);
   const sum = easyCount + medCount + hardCount;
-  if (easyPctEl) easyPctEl.textContent = formatLeetCodePercentage(easyCount, sum);
-  if (medPctEl) medPctEl.textContent = formatLeetCodePercentage(medCount, sum);
-  if (hardPctEl) hardPctEl.textContent = formatLeetCodePercentage(hardCount, sum);
+  if (easyPctEl) easyPctEl.textContent = `${easyCount} (${formatLeetCodePercentage(easyCount, sum)})`;
+  if (medPctEl) medPctEl.textContent = `${medCount} (${formatLeetCodePercentage(medCount, sum)})`;
+  if (hardPctEl) hardPctEl.textContent = `${hardCount} (${formatLeetCodePercentage(hardCount, sum)})`;
 
   const r = 54;
   const circ = 2 * Math.PI * r;
@@ -4991,7 +5017,16 @@ function renderProfileLeetCodeChart(stats) {
 
   svg.innerHTML = `<circle class="lc-donut-track" cx="70" cy="70" r="${r}"></circle>${paths}`;
 
+  const segLabelMap = { easy: "Easy", medium: "Medium", hard: "Hard" };
   let selectedKey = null;
+  const previewSegment = segEl => {
+    svg.querySelectorAll(".lc-donut-seg").forEach(el => {
+      const active = el === segEl;
+      el.classList.toggle("is-active", active);
+    });
+    totalEl.textContent = Number(segEl.dataset.segCount).toLocaleString();
+    captionEl.textContent = segLabelMap[segEl.dataset.segKey] || "Solved";
+  };
   const applySelection = segEl => {
     selectedKey = segEl.dataset.segKey;
     svg.querySelectorAll(".lc-donut-seg").forEach(el => {
@@ -5000,7 +5035,7 @@ function renderProfileLeetCodeChart(stats) {
       el.setAttribute("aria-pressed", String(active));
     });
     totalEl.textContent = Number(segEl.dataset.segCount).toLocaleString();
-    captionEl.textContent = "Solved";
+    captionEl.textContent = segLabelMap[segEl.dataset.segKey] || "Solved";
   };
   const resetToTotal = () => {
     selectedKey = null;
@@ -5017,6 +5052,18 @@ function renderProfileLeetCodeChart(stats) {
       if (selectedKey === segEl.dataset.segKey) resetToTotal();
       else applySelection(segEl);
     };
+    segEl.addEventListener("pointerenter", event => {
+      if (event.pointerType === "touch") return;
+      previewSegment(segEl);
+    });
+    segEl.addEventListener("pointerleave", event => {
+      if (event.pointerType === "touch") return;
+      if (selectedKey) {
+        const pinned = svg.querySelector(`.lc-donut-seg[data-seg-key="${selectedKey}"]`);
+        if (pinned) { previewSegment(pinned); return; }
+      }
+      resetToTotal();
+    });
     segEl.addEventListener("click", toggle);
     segEl.addEventListener("keydown", event => {
       if (event.key === "Enter" || event.key === " ") {
@@ -5075,7 +5122,24 @@ function invalidateProfileCache(memberId = null) {
   else profileDataCache.clear();
 }
 
+function closeAllProfileModals() {
+  ["profileMonthlyModal", "profileBadgesModal", "profileDailyModal"].forEach(id => {
+    const modal = $(id);
+    if (modal) modal.hidden = true;
+  });
+}
+
+function openProfileModal(modalId) {
+  closeAllProfileModals();
+  const modal = $(modalId);
+  if (!modal) return;
+  modal.hidden = false;
+  const closeBtn = modal.querySelector(".profile-v2-modal-close");
+  if (closeBtn) closeBtn.focus();
+}
+
 function resetProfileRouteSkeleton() {
+  closeAllProfileModals();
   if ($("routeProfileName")) $("routeProfileName").textContent = "Loading profile…";
   if ($("routeProfileAvatar")) { $("routeProfileAvatar").textContent = "…"; $("routeProfileAvatar").hidden = false; }
   if ($("routeProfileSource")) $("routeProfileSource").textContent = "Loading statistics…";
@@ -5094,9 +5158,13 @@ function resetProfileRouteSkeleton() {
   if ($("routeProfileTasksSub")) $("routeProfileTasksSub").textContent = "—";
   if ($("routeProfileCoinsSub")) $("routeProfileCoinsSub").textContent = "—";
   if ($("routeProfileMonthlyNote")) { $("routeProfileMonthlyNote").textContent = ""; $("routeProfileMonthlyNote").hidden = true; }
-  ["routeProfileTotal", "routeProfileStreakStat", "routeProfileLongestStreakStatCard", "routeProfileActiveDaysStat", "routeProfileTasksStat", "routeProfileXpStat", "routeProfileCoinsStat", "routeProfileEasyPct", "routeProfileMediumPct", "routeProfileHardPct"].forEach(id => {
+  ["routeProfileTotal", "routeProfileStreakStat", "routeProfileLongestStreakStatCard", "routeProfileActiveDaysStat", "routeProfileTasksStat", "routeProfileXpStat", "routeProfileCoinsStat", "routeProfileEasyPct", "routeProfileMediumPct", "routeProfileHardPct", "routeProfileMonthlyRateSum", "routeProfileBadgesCountSum", "routeProfileDailyCountSum"].forEach(id => {
     if ($(id)) $(id).textContent = "—";
   });
+  if ($("routeProfileMonthlyDaysSum")) $("routeProfileMonthlyDaysSum").textContent = "0 / 0 eligible days";
+  if ($("routeProfileMonthlyRankSum")) $("routeProfileMonthlyRankSum").textContent = "Monthly streak & group rank";
+  if ($("routeProfileDailyLatestSum")) $("routeProfileDailyLatestSum").textContent = "Latest activity summary";
+  if ($("routeProfileBadgesPreviewSum")) $("routeProfileBadgesPreviewSum").innerHTML = "";
   if ($("routeProfileTotalCaption")) $("routeProfileTotalCaption").textContent = "Total";
   const svg = $("routeProfileLeetCodeChart")?.querySelector(".lc-donut-svg");
   if (svg) svg.innerHTML = `<circle class="lc-donut-track" cx="70" cy="70" r="54"></circle>`;
@@ -5965,6 +6033,29 @@ $("adminPersonalProfileBtn").addEventListener("click", () => {
   $("profileBackToDashboard").addEventListener("click", event => {
     event.preventDefault();
     navigateBackSmart();
+  });
+  [
+    ["openProfileMonthlyModalBtn", "profileMonthlyModal"],
+    ["openProfileBadgesModalBtn", "profileBadgesModal"],
+    ["openProfileDailyModalBtn", "profileDailyModal"]
+  ].forEach(([btnId, modalId]) => {
+    const btn = $(btnId);
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = "true";
+      btn.addEventListener("click", () => openProfileModal(modalId));
+    }
+  });
+  document.querySelectorAll("[data-close-profile-modal]").forEach(el => {
+    if (!el.dataset.bound) {
+      el.dataset.bound = "true";
+      el.addEventListener("click", () => {
+        const modal = $(el.dataset.closeProfileModal);
+        if (modal) modal.hidden = true;
+      });
+    }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeAllProfileModals();
   });
   window.addEventListener("popstate", () => {
     userNavigatedManually = true;
