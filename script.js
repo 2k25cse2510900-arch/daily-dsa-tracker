@@ -4800,22 +4800,29 @@ function buildHeatmapMonthBlocks(cells) {
     if (!monthMap.has(ym)) monthMap.set(ym, []);
     monthMap.get(ym).push(cell);
   }
+  const monthEntries = Array.from(monthMap.entries()).slice(-12);
   const blocks = [];
-  for (const [ym, monthCells] of monthMap.entries()) {
+  for (const [ym, monthCells] of monthEntries) {
     const firstDate = monthCells[0].date;
     const firstWeekdayOffset = new Date(`${firstDate}T00:00:00Z`).getUTCDay();
     const daysCount = monthCells.length;
     const weekColumns = Math.ceil((firstWeekdayOffset + daysCount) / 7);
-    const trailingPads = Math.max(0, weekColumns * 7 - (firstWeekdayOffset + daysCount));
     const label = new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(undefined, { month: "short", timeZone: "UTC" });
+    const positionedCells = monthCells.map((cell, idx) => {
+      const linearIndex = firstWeekdayOffset + idx;
+      return {
+        ...cell,
+        gridColumn: Math.floor(linearIndex / 7) + 1,
+        gridRow: (linearIndex % 7) + 1
+      };
+    });
     blocks.push({
       ym,
       label,
       firstWeekdayOffset,
       daysCount,
       weekColumns,
-      trailingPads,
-      cells: monthCells
+      cells: positionedCells
     });
   }
   return blocks;
@@ -4847,21 +4854,20 @@ function renderProfileHeatmap(data) {
       </div>
       <div class="hm-months-row">
         ${blocks.map((b, idx) => {
-          const leading = Array.from({ length: b.firstWeekdayOffset }, () => `<span class="hm-cell is-pad" aria-hidden="true"></span>`).join("");
           const daySquares = b.cells.map(c => {
+            const posStyle = `style="grid-column:${c.gridColumn};grid-row:${c.gridRow}"`;
             if (c.status === null) {
               const reason = c.isBeforeJoin || c.isBeforeGroup ? "Not yet joined" : c.isBreak ? "Official break" : "Sunday";
-              return `<span class="hm-cell is-blank" title="${c.date}: ${reason}" aria-label="${c.date}: ${reason}"></span>`;
+              return `<span class="hm-cell is-blank" ${posStyle} title="${c.date}: ${reason}" aria-label="${c.date}: ${reason}"></span>`;
             }
             const statusText = c.status === "done" ? (c.level >= 3 ? "Daily + Concept Done" : "Daily Done") : c.status === "missed" ? "Missed" : "Pending";
-            return `<span class="hm-cell lvl-${c.level} ${c.status === "missed" ? "is-missed" : ""}" title="${c.date}: ${statusText}" aria-label="${c.date}: ${statusText}"></span>`;
+            return `<span class="hm-cell lvl-${c.level} ${c.status === "missed" ? "is-missed" : ""}" ${posStyle} title="${c.date}: ${statusText}" aria-label="${c.date}: ${statusText}"></span>`;
           }).join("");
-          const trailing = Array.from({ length: b.trailingPads }, () => `<span class="hm-cell is-pad" aria-hidden="true"></span>`).join("");
           return `
             <div class="hm-month-block" data-hm-month="${idx}" data-hm-ym="${escapeHTML(b.ym)}" style="--hm-month-cols:${b.weekColumns}">
               <span class="hm-month-lbl">${escapeHTML(b.label)}</span>
               <div class="hm-month-grid" role="group" aria-label="${escapeHTML(b.label)} ${b.ym.slice(0, 4)}">
-                ${leading}${daySquares}${trailing}
+                ${daySquares}
               </div>
             </div>
           `;

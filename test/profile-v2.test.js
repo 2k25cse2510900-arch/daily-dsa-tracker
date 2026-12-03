@@ -236,11 +236,13 @@ test("Full-body Box3 Character framing, Superman support, Ember & Gold theme, ci
   assert.equal(scriptJs.includes("hm-board"), true);
   assert.equal(scriptJs.includes("hm-month-block"), true);
   assert.equal(scriptJs.includes("--hm-month-cols"), true);
+  const hmFn = scriptJs.slice(scriptJs.indexOf("function renderProfileHeatmap("), scriptJs.indexOf("function renderProfileBadges("));
+  assert.equal(hmFn.includes("is-pad"), false);
   assert.equal(styleCss.includes("#ff8b42"), true);
   assert.equal(styleCss.includes("#ffc247"), true);
 });
 
-test("Yearly heatmap monthly mini-grids compute exact 4, 5, 6 week columns, leap Feb 29, and weekday offsets", () => {
+test("Yearly heatmap monthly mini-grids compute exact 4, 5, 6 week columns, leap Feb 29, 12-month cap, and zero phantom cells", () => {
   const vm = require("node:vm");
   const scriptJs = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
   const fnStart = scriptJs.indexOf("function buildHeatmapMonthBlocks(");
@@ -268,17 +270,38 @@ test("Yearly heatmap monthly mini-grids compute exact 4, 5, 6 week columns, leap
   assert.equal(febLeap.daysCount, 29);
   assert.equal(febLeap.firstWeekdayOffset, 4);
   assert.equal(febLeap.weekColumns, 5);
-  assert.equal(febLeap.firstWeekdayOffset + febLeap.daysCount + febLeap.trailingPads, 35);
+  assert.equal(febLeap.cells.length, 29);
+  assert.equal(febLeap.cells[0].gridColumn, 1);
+  assert.equal(febLeap.cells[0].gridRow, 5); // Thursday = row 5 (1-indexed)
 
   assert.equal(feb2026.daysCount, 28);
   assert.equal(feb2026.firstWeekdayOffset, 0);
   assert.equal(feb2026.weekColumns, 4);
-  assert.equal(feb2026.trailingPads, 0);
+  assert.equal(feb2026.cells[27].gridColumn, 4);
+  assert.equal(feb2026.cells[27].gridRow, 7); // Saturday = row 7
 
   assert.equal(aug2026.daysCount, 31);
   assert.equal(aug2026.firstWeekdayOffset, 6);
   assert.equal(aug2026.weekColumns, 6);
-  assert.equal(aug2026.firstWeekdayOffset + aug2026.daysCount + aug2026.trailingPads, 42);
+  assert.equal(aug2026.cells[0].gridColumn, 1);
+  assert.equal(aug2026.cells[0].gridRow, 7); // Saturday = row 7
+
+  // Rolling 365-day range (Dec 2025..Dec 2026 = 13 prefixes) caps cleanly at 12 chronological month blocks
+  const { computeProfileActivityAndStreaks } = require("../profile-v2");
+  const rolling = computeProfileActivityAndStreaks({
+    memberId: "m1",
+    group: { id: "g1", timezone: "Asia/Kolkata", startDate: "2024-01-01", breaks: [] },
+    member: { id: "m1", joinedDate: "2024-01-01", legacy: true },
+    weeks: {},
+    now: new Date("2026-12-03T12:00:00Z")
+  });
+  const rollingBlocks = ctx.buildHeatmapMonthBlocks(rolling.heatmap);
+  assert.equal(rollingBlocks.length, 12);
+  assert.equal(rollingBlocks[0].ym, "2026-01");
+  assert.equal(rollingBlocks[11].ym, "2026-12");
+  // No duplicate dates across all 12 blocks
+  const seenDates = new Set(rollingBlocks.flatMap(b => b.cells.map(c => c.date)));
+  assert.equal(seenDates.size, rollingBlocks.reduce((acc, b) => acc + b.cells.length, 0));
 });
 
 test("Monthly calendars render exact 28, 29 (leap), 30, and 31 days with proper eligibility and future pending", () => {
