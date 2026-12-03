@@ -2969,32 +2969,36 @@ let memberSessionRefreshPromise = null;
 
 async function refreshMemberSessionFromFirebase() {
   if (explicitlyLoggedOut || !window.memberFirebaseAuth || typeof window.memberFirebaseAuth.getCurrentIdToken !== "function") {
-    return false;
+    return { ok: false, transient: false };
   }
   if (memberSessionRefreshPromise) return memberSessionRefreshPromise;
   memberSessionRefreshPromise = (async () => {
     try {
       const idToken = await window.memberFirebaseAuth.getCurrentIdToken(true);
-      if (!idToken) return false;
+      if (!idToken) return { ok: false, transient: false };
       const loginRes = await fetch("/api/member/login", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ idToken }),
       });
-      if (!loginRes.ok) return false;
+      if (!loginRes.ok) {
+        return { ok: false, transient: loginRes.status >= 500 || loginRes.status === 429 };
+      }
       const sessionRes = await fetch("/api/session", { credentials: "same-origin" });
-      if (!sessionRes.ok) return false;
+      if (!sessionRes.ok) {
+        return { ok: false, transient: sessionRes.status >= 500 || sessionRes.status === 429 };
+      }
       const sessionData = await sessionRes.json().catch(() => null);
-      if (sessionData?.role !== "member") return false;
+      if (sessionData?.role !== "member") return { ok: false, transient: false };
       isAdmin = false;
       isMember = true;
       memberProfile = sessionData.member || null;
       resetSessionExpiry();
       setRoleUI();
-      return true;
+      return { ok: true, transient: false };
     } catch {
-      return false;
+      return { ok: false, transient: true };
     } finally {
       memberSessionRefreshPromise = null;
     }
@@ -3042,9 +3046,11 @@ async function apiRequest(url, options = {}) {
     const isAuthLifecycleEndpoint = path === "/api/admin/login" || path === "/api/member/login" || path === "/api/logout" || path === "/api/session";
     if (response.status === 401 && !isAuthLifecycleEndpoint && !options._retriedAfterAuthRefresh && isMember) {
       const refreshed = await refreshMemberSessionFromFirebase();
-      if (refreshed) {
+      if (refreshed?.ok) {
         return apiRequest(url, { ...options, _retriedAfterAuthRefresh: true });
       }
+      if (!refreshed?.transient) expireLocalSession();
+      throw Object.assign(new Error(body.error || "Request failed."), { status: response.status, body });
     }
     if (response.status === 401 && !isAuthLifecycleEndpoint && (isAdmin || isMember)) expireLocalSession();
     throw Object.assign(new Error(body.error || "Request failed."), { status: response.status, body });
@@ -5395,6 +5401,17 @@ async function updateMemberProgress(button) {
 function clearViewerData() {
   state = { members: [], weeks: {}, currentWeek };
   viewerPageData = null;
+  activeGroupMeta = null;
+  activeGroupSchedule = null;
+  if (typeof coachArraysProgressState === "object" && coachArraysProgressState) {
+    coachArraysProgressState.loaded = false;
+    coachArraysProgressState.completedIds = new Set();
+    coachArraysProgressState.pendingIds = new Set();
+  }
+  if (typeof learningCoachState === "object" && learningCoachState) {
+    learningCoachState.profile = null;
+    learningCoachState.mockPhase = "setup";
+  }
   ["statsGrid", "overviewActivityBody", "overviewFocusBody", "overviewHeatmapBody", "memberSummary", "previewRows", "dailyTable", "conceptTable", "dailyAchievements", "conceptAchievements", "memberManager", "leaderboardRows", "leaderboardPodium", "leaderboardSummary", "printReport"].forEach(id => { if ($(id)) $(id).innerHTML = ""; });
   ["memberCountTag", "dailyCount", "conceptCount"].forEach(id => { if ($(id)) $(id).textContent = ""; });
   leetcodeActivityRecord = null;
@@ -6185,11 +6202,11 @@ function bindDelayedFirebaseSessionRestore() {
   });
 }
 
-async function verifySecureSession() {
+async function verifySecureSession(retryAttempt = 0) {
   const gate = $("securityGate");
   if (gate && !isAdmin && !isMember) {
     const gateStrong = gate.querySelector("strong");
-    if (gateStrong) gateStrong.textContent = "Checking your secure session…";
+    if (gateStrong) gateStrong.textContent = retryAttempt > 0 ? "Restoring your secure session…" : "Checking your secure session…";
   }
   const initialRoute = requestedRouteBeforeLogin || parseRouteFromLocation();
   const epochAtStart = authStateEpoch;
@@ -6199,10 +6216,19 @@ async function verifySecureSession() {
     let session = await apiRequest("/api/session", controller ? { signal: controller.signal } : {});
     if (timeoutId) clearTimeout(timeoutId);
     if (epochAtStart !== authStateEpoch) return;
-    if (session.role !== "admin" && session.role !== "member" && !explicitlyLoggedOut && window.memberFirebaseAuth?.getCurrentIdToken) {
-      const restoredSession = await restoreMemberSessionWithFirebaseUser(false);
+    if (session.role !== "admin" && session.role !== "member" && !explicitlyLoggedOut) {
+      if (window.memberFirebaseAuth?.ready) {
+        await Promise.race([
+          window.memberFirebaseAuth.ready.catch(() => null),
+          new Promise(resolve => setTimeout(resolve, 4000))
+        ]);
+      }
       if (epochAtStart !== authStateEpoch) return;
-      if (restoredSession) session = restoredSession;
+      if (window.memberFirebaseAuth?.getCurrentIdToken) {
+        const restoredSession = await restoreMemberSessionWithFirebaseUser(false);
+        if (epochAtStart !== authStateEpoch) return;
+        if (restoredSession) session = restoredSession;
+      }
     }
     if (epochAtStart !== authStateEpoch) return;
     lastSessionCheckFailed = false;
@@ -6254,6 +6280,15 @@ async function verifySecureSession() {
     if (epochAtStart !== authStateEpoch) return;
     lastSessionCheckFailed = true;
     requestedRouteBeforeLogin = initialRoute;
+    const isTransient = error?.status !== 401 && error?.status !== 403;
+    if (isTransient && retryAttempt < 3 && !explicitlyLoggedOut) {
+      const retryDelays = [1500, 3000, 5000];
+      setTimeout(() => {
+        if (epochAtStart === authStateEpoch && !isAdmin && !isMember && !explicitlyLoggedOut) {
+          verifySecureSession(retryAttempt + 1);
+        }
+      }, retryDelays[retryAttempt] || 3000);
+    }
     if (error?.status === 401) {
       setSecurityGate("Your secure session expired. Sign in again to continue.", false, true);
     } else {

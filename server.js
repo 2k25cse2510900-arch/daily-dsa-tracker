@@ -707,39 +707,38 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
   const memberId = req.params.memberId;
   if (!/^[\w-]{1,100}$/.test(memberId)) return res.status(400).json({ error: "Profile not found." });
   const isOwner = !isAdminSession(req) && req.member?.id === memberId;
-  let canViewGroupProfiles = !isAdminSession(req) && Boolean(req.member?.groupMember);
-  let requesterGroupIds = null;
-  if (!isAdminSession(req) && !isOwner && !canViewGroupProfiles && req.member?.id) {
+  if (!isAdminSession(req) && !req.member?.id) return res.status(401).json({ error: "Authentication required." });
+  let requesterGroupIds = [];
+  if (!isAdminSession(req) && !isOwner) {
     const requesterMemberships = await db.collection("groupMembers").find(
       { userId: req.member.id, status: "approved" },
       { projection: { groupId: 1 } }
     ).toArray();
-    if (requesterMemberships.length > 0) {
-      canViewGroupProfiles = true;
-      requesterGroupIds = requesterMemberships.map(m => m.groupId).filter(Boolean);
+    requesterGroupIds = requesterMemberships.map(m => m.groupId).filter(Boolean);
+    if (!requesterGroupIds.length) {
+      return res.status(403).json({ error: "You can only view your own profile or a group member's public profile." });
     }
   }
-  if (!isAdminSession(req) && !isOwner && !canViewGroupProfiles) return res.status(403).json({ error: "You can only view your own profile or a group member's public profile." });
-  if (!isAdminSession(req) && !req.member?.id) return res.status(401).json({ error: "Authentication required." });
 
   try {
     let member = await findDashboardMemberById(memberId);
     let personal = null;
     let groupMemberDoc = null;
     if (!member) {
-      const groupFilter = requesterGroupIds?.length
+      const groupFilter = !isAdminSession(req) && !isOwner
         ? { userId: memberId, status: "approved", groupId: { $in: requesterGroupIds } }
         : { userId: memberId, status: "approved" };
       groupMemberDoc = await db.collection("groupMembers").findOne(groupFilter);
-      groupMemberDoc = await db.collection("groupMembers").findOne({ userId: memberId, status: "approved" });
       if (groupMemberDoc) {
         member = { id: memberId, name: groupMemberDoc.displayName || "Member" };
       }
-    } else if (!isAdminSession(req) && !isOwner && !req.member?.groupMember) {
-      // Requester is only a Groups V2 member (not legacy groupMember); verify target shares an approved group.
-      const sharedMembership = requesterGroupIds?.length
-        ? await db.collection("groupMembers").findOne({ userId: memberId, status: "approved", groupId: { $in: requesterGroupIds } })
-        : null;
+    } else if (!isAdminSession(req) && !isOwner) {
+      // Verify target shares at least one approved group with the requester (never trust groupMember flag globally).
+      const sharedMembership = await db.collection("groupMembers").findOne({
+        userId: memberId,
+        status: "approved",
+        groupId: { $in: requesterGroupIds }
+      });
       if (!sharedMembership) member = null;
     }
     if (!member && isOwner) personal = await db.collection("memberProfiles").findOne({ _id: memberId, firebaseUid: req.session.firebaseUid, deactivatedAt: { $exists: false } });
@@ -772,10 +771,14 @@ app.get("/api/profile/:memberId", async (req, res, next) => {
         .limit(100)
         .toArray()
         .catch(() => []),
-      req.session?.activeGroupId
+      (req.session?.activeGroupId && (isAdminSession(req) || isOwner || requesterGroupIds.includes(req.session.activeGroupId)))
         ? db.collection("groupMembers").findOne({ groupId: req.session.activeGroupId, userId: memberId, status: "approved" }).catch(() => null)
         : Promise.resolve(null),
-      db.collection("groupMembers").findOne({ userId: memberId, status: "approved" }).catch(() => null)
+      db.collection("groupMembers").findOne(
+        !isAdminSession(req) && !isOwner
+          ? { userId: memberId, status: "approved", groupId: { $in: requesterGroupIds } }
+          : { userId: memberId, status: "approved" }
+      ).catch(() => null)
     ]);
 
     const mergedEntry = mergedLc.get(memberId);
