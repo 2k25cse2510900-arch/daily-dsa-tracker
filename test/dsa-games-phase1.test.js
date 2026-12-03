@@ -120,6 +120,12 @@ test("DSA Games sidebar, Hub UI, and Battle Left(AI)/Right(User) positioning are
   assert.equal(indexHtml.includes('id="gamesPage"'), true);
   assert.equal(scriptJs.includes('games: { title: "DSA Games", id: "gamesPage" }'), true);
 
+  // server.js must mount static /games BEFORE the /games/*path SPA shell fallback
+  const serverJs = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  const staticGamesIdx = serverJs.indexOf('app.use("/games", express.static(');
+  const spaGamesIdx = serverJs.indexOf('app.get(["/games", "/games/*path"]');
+  assert.ok(staticGamesIdx > 0 && spaGamesIdx > staticGamesIdx, "Static /games middleware must precede /games SPA fallback");
+
   // Left = AI (Player B), Right = User (Player A)
   const leftIdx = battleUiJs.indexOf('id="dsaBattleLeftSide"');
   const rightIdx = battleUiJs.indexOf('id="dsaBattleRightSide"');

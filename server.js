@@ -375,6 +375,8 @@ function sendDashboardShell(_req, res) {
 }
 app.get(["/", "/index.html"], sendDashboardShell);
 app.get(["/learning-coach", "/learning-coach/*path"], sendDashboardShell);
+// Serve static /games/* assets BEFORE the /games SPA shell fallback so CSS/JS never return text/html.
+app.use("/games", express.static(path.join(__dirname, "games"), { index: false, maxAge: production ? "1h" : 0 }));
 app.get(["/games", "/games/*path"], sendDashboardShell);
 app.get("/profile/:memberId", (req, res) => {
   if (!/^[\w-]{1,100}$/.test(req.params.memberId)) return res.status(404).send("Profile not found.");
@@ -552,7 +554,6 @@ const characterVersePublicDir = path.join(__dirname, "public", "characterverse")
 const characterVerseEmbedPublicDir = path.join(__dirname, "public", "characterverse-embed");
 app.use("/characterverse", express.static(characterVersePublicDir, { index: false, maxAge: production ? "1h" : 0 }));
 app.use("/characterverse-embed", express.static(characterVerseEmbedPublicDir, { index: false, maxAge: production ? "1h" : 0 }));
-app.use("/games", express.static(path.join(__dirname, "games"), { index: false, maxAge: production ? "1h" : 0 }));
 
 const sessionMiddleware = session(createAdminSessionOptions({
   secret: createSessionSecret(),
