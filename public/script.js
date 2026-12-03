@@ -19,6 +19,7 @@ const PAGE_INFO = {
   concepts: { title: "Weekly Concepts", id: "conceptsPage" },
   members: { title: "Members", id: "membersPage" },
   arena: { title: "Race Arena", id: "arenaPage" },
+  games: { title: "DSA Games", id: "gamesPage" },
   leaderboard: { title: "Leaderboard", id: "leaderboardPage" },
   report: { title: "Weekly Report", id: "reportPage" },
   aimentor: { title: "AI Code Mentor", id: "aiMentorPage" },
@@ -33,6 +34,7 @@ const PAGE_META = {
   concepts: { crumb: "Weekly Concepts", subtitle: "Review and verify conceptual proofs for the selected week" },
   members: { crumb: "Members", subtitle: "Manage group roster, member profiles, and invitation requests" },
   arena: { crumb: "Race Arena", subtitle: "Live group progress visualization and weekly performance arena" },
+  games: { crumb: "DSA Games", subtitle: "Play DSA Battle vs AI and explore upcoming DSAverse competitive games" },
   leaderboard: { crumb: "Leaderboard", subtitle: "Weekly rankings across daily consistency and concept mastery" },
   report: { crumb: "Weekly Report", subtitle: "Printable summary of submissions, concepts, and overall completion" },
   aimentor: { crumb: "AI Code Mentor", subtitle: "Interactive code workspace for algorithmic diagnosis and complexity analysis" },
@@ -755,6 +757,12 @@ function showPage(pageName, options = {}) {
   }
   if (pageName === "coach" && typeof initLearningCoachPage === "function") {
     initLearningCoachPage();
+  }
+  if (pageName === "games" && window.DSAGamesHub?.renderGamesHub) {
+    window.DSAGamesHub.renderGamesHub($("gamesHubMount"));
+  } else if (pageName !== "games") {
+    window.DSABattleUI?.stopBattleTimer?.();
+    window.DSAGamesCharacterUI?.unmountAllGameCharacters?.();
   }
   if (pageName === "daily" && isAdmin) loadDailyActivityStatus();
   if (pageName === "arena") {
@@ -5863,7 +5871,7 @@ async function navigatePage(page, options = {}) {
     openAiCodeMentorWorkspace({ isStandalone: true });
     return true;
   }
-  if (page === "visualizer" || page === "library" || page === "coach") {
+  if (page === "visualizer" || page === "library" || page === "coach" || page === "games") {
     showPage(page, options);
     return true;
   }

@@ -1,0 +1,180 @@
+"use strict";
+
+(function initDsaGamesHub() {
+  let hubState = null;
+  let selectedDifficulty = "Medium";
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function apiCall(url, options = {}) {
+    if (typeof window.apiRequest === "function") {
+      return window.apiRequest(url, options);
+    }
+    const res = await fetch(url, { credentials: "same-origin", ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Request failed.");
+    return data;
+  }
+
+  function openGameIntroModal(container, game) {
+    const modal = container.querySelector("#dsaGamesIntroModal");
+    const body = container.querySelector("#dsaGamesIntroBody");
+    if (!modal || !body) return;
+
+    const isBattle = game.id === "dsa-battle";
+    const feeText = (hubState?.entryFee || 0) === 0 ? "Free (0 Coins during Phase 1 dev)" : `${hubState.entryFee} Coins`;
+
+    body.innerHTML = `
+      <span class="dsa-games-kicker">${isBattle ? "PLAYABLE NOW · PHASE 1" : "COMING SOON"}</span>
+      <h2 style="margin:0;color:#ffd978;">${esc(game.title)}</h2>
+      <p style="margin:0;font-size:0.9rem;line-height:1.45;opacity:0.9;">${esc(game.description)}</p>
+      ${isBattle ? `
+        <div class="dsa-battle-output" style="display:flex;flex-direction:column;gap:6px;">
+          <div><strong>Format:</strong> 3 Rounds · 5 Minutes / Round · Hidden AI Code Until Reveal</div>
+          <div><strong>Scoring (100 pts):</strong> Correctness 60 · Efficiency 20 · Runtime 10 · Speed 10</div>
+          <div><strong>Entry Fee:</strong> ${esc(feeText)} (Your Balance: ${Number(hubState?.coins || 0).toLocaleString()} Coins)</div>
+        </div>
+        <div>
+          <span style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:6px;">SELECT AI DIFFICULTY</span>
+          <div class="dsa-games-diff-group" id="dsaBattleDiffPicker">
+            ${["Easy", "Medium", "Hard"].map(d => `<button type="button" class="dsa-games-diff-btn ${selectedDifficulty === d ? "is-selected" : ""}" data-diff="${d}">${d}</button>`).join("")}
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
+          <button type="button" class="btn btn-light" id="dsaGamesCancelIntroBtn">Cancel</button>
+          <button type="button" class="btn btn-primary" id="dsaGamesStartBattleBtn">Confirm Entry &amp; Start Battle</button>
+        </div>
+      ` : `
+        <div class="dsa-battle-output">
+          ${esc(game.subtitle)} — Stay tuned for upcoming DSAverse phases!
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-primary" id="dsaGamesCancelIntroBtn">Got It</button>
+        </div>
+      `}
+    `;
+
+    modal.hidden = false;
+    body.querySelector("#dsaGamesCancelIntroBtn")?.addEventListener("click", () => { modal.hidden = true; });
+    body.querySelectorAll("[data-diff]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedDifficulty = btn.dataset.diff;
+        body.querySelectorAll("[data-diff]").forEach(b => b.classList.toggle("is-selected", b === btn));
+      });
+    });
+
+    body.querySelector("#dsaGamesStartBattleBtn")?.addEventListener("click", async e => {
+      const startBtn = e.currentTarget;
+      startBtn.disabled = true;
+      startBtn.textContent = "Starting Battle…";
+      try {
+        const idempotencyKey = (window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`).replace(/[^a-z0-9-]/gi, "");
+        const res = await apiCall("/api/games/battle/matches", {
+          method: "POST",
+          body: JSON.stringify({ difficulty: selectedDifficulty, language: "python3", idempotencyKey })
+        });
+        modal.hidden = true;
+        window.DSABattleUI.mountBattle(container, res.match, {
+          onExit: () => renderGamesHub(container)
+        });
+      } catch (err) {
+        if (typeof window.showToast === "function") window.showToast(err.message || "Could not start battle.", "error");
+        startBtn.disabled = false;
+        startBtn.textContent = "Confirm Entry & Start Battle";
+      }
+    });
+  }
+
+  function renderHubMarkup(container) {
+    const games = hubState?.games || [];
+    const charName = hubState?.character?.equippedCharacterId || "rogue-hooded";
+    const prettyChar = charName.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+
+    container.innerHTML = `
+      <div class="dsa-games-root">
+        <section class="dsa-games-hero" aria-label="DSA Games Hub">
+          <div class="dsa-games-hero-copy">
+            <span class="dsa-games-kicker">COMMUNITY &amp; ARENA</span>
+            <h2 class="dsa-games-title">DSA Games Hub</h2>
+            <p class="dsa-games-subtitle">Step into competitive algorithmic arenas with your CharacterVerse champion.</p>
+          </div>
+          <div class="dsa-games-hero-player">
+            <div class="dsa-games-char-stage" id="dsaGamesHubCharMount" aria-label="Equipped Character"></div>
+            <div class="dsa-games-wallet-pill">
+              <span>${esc(prettyChar)}</span>
+              <strong>${Number(hubState?.coins || 0).toLocaleString()} Coins</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="dsa-games-grid" aria-label="Available Games">
+          ${games.map(g => `
+            <article class="dsa-games-card ${g.status === "coming_soon" ? "is-coming-soon" : ""}" data-game-id="${esc(g.id)}" tabindex="0" role="button">
+              <div class="dsa-games-card-top">
+                <span class="dsa-games-badge ${g.status === "playable" ? "is-live" : "is-soon"}">
+                  ${g.status === "playable" ? "Playable · Phase 1" : "Coming Soon"}
+                </span>
+                <span style="font-size:1.25rem;" aria-hidden="true">${g.id === "dsa-battle" ? "⚔️" : g.id === "dsa-quiz" ? "⚡" : "🎮"}</span>
+              </div>
+              <h3>${esc(g.title)}</h3>
+              <p>${esc(g.description)}</p>
+              <div class="dsa-games-card-footer">
+                <span>${esc(g.subtitle)}</span>
+                <strong style="color:#ffc247;">${g.status === "playable" ? "Play →" : "Preview →"}</strong>
+              </div>
+            </article>
+          `).join("")}
+        </section>
+      </div>
+
+      <div id="dsaGamesIntroModal" class="dsa-games-modal" role="dialog" aria-modal="true" hidden>
+        <div class="dsa-games-modal-backdrop" id="dsaGamesIntroBackdrop"></div>
+        <div class="dsa-games-modal-dialog">
+          <button type="button" class="dsa-games-modal-close" id="dsaGamesIntroCloseBtn" aria-label="Close">&times;</button>
+          <div id="dsaGamesIntroBody"></div>
+        </div>
+      </div>
+    `;
+
+    window.DSAGamesCharacterUI?.mountGameCharacter(
+      container.querySelector("#dsaGamesHubCharMount"),
+      hubState?.character?.appearance,
+      "hub-player"
+    );
+
+    const modal = container.querySelector("#dsaGamesIntroModal");
+    container.querySelector("#dsaGamesIntroCloseBtn")?.addEventListener("click", () => { modal.hidden = true; });
+    container.querySelector("#dsaGamesIntroBackdrop")?.addEventListener("click", () => { modal.hidden = true; });
+
+    container.querySelectorAll("[data-game-id]").forEach(card => {
+      const open = () => {
+        const game = games.find(x => x.id === card.dataset.gameId);
+        if (game) openGameIntroModal(container, game);
+      };
+      card.addEventListener("click", open);
+      card.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+      });
+    });
+  }
+
+  async function renderGamesHub(container) {
+    if (!container) return;
+    window.DSABattleUI?.stopBattleTimer?.();
+    container.innerHTML = `<div class="dsa-games-root"><div class="dsa-games-hero"><p style="margin:0;">Loading DSA Games Hub…</p></div></div>`;
+    try {
+      hubState = await apiCall("/api/games/hub");
+      renderHubMarkup(container);
+    } catch (err) {
+      container.innerHTML = `<div class="dsa-games-root"><div class="dsa-games-hero"><p style="margin:0;">${esc(err.message || "Sign in as a member to enter DSA Games.")}</p></div></div>`;
+    }
+  }
+
+  window.DSAGamesHub = { renderGamesHub };
+})();

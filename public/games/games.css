@@ -1,0 +1,591 @@
+/* DSA Games Hub & DSA Battle — Strictly Namespaced under .dsa-games-* and .dsa-battle-* */
+.dsa-games-root {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: #faf5eb;
+}
+
+[data-theme="light"] .dsa-games-root {
+  color: #241e18;
+}
+
+.dsa-games-hero {
+  background: linear-gradient(145deg, #21201e 0%, #141210 100%);
+  border: 1px solid rgba(255, 194, 71, 0.24);
+  border-radius: 18px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="light"] .dsa-games-hero {
+  background: linear-gradient(145deg, #fffdf8 0%, #f6ecd9 100%);
+  border-color: rgba(217, 119, 6, 0.26);
+}
+
+.dsa-games-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 560px;
+}
+
+.dsa-games-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ff7a24;
+}
+
+.dsa-games-title {
+  margin: 0;
+  font-size: 1.75rem;
+  color: #ffd978;
+}
+
+[data-theme="light"] .dsa-games-title {
+  color: #9a3412;
+}
+
+.dsa-games-subtitle {
+  margin: 0;
+  font-size: 0.92rem;
+  opacity: 0.85;
+}
+
+.dsa-games-hero-player {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.dsa-games-char-stage {
+  width: 96px;
+  height: 112px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 40%, rgba(255, 122, 36, 0.18), rgba(13, 12, 11, 0.9) 78%);
+  border: 1px solid rgba(255, 194, 71, 0.28);
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .dsa-games-char-stage {
+  background: radial-gradient(circle at 50% 40%, rgba(255, 194, 71, 0.25), #f5ebd8 82%);
+}
+
+.dsa-games-wallet-pill {
+  background: rgba(13, 12, 11, 0.65);
+  border: 1px solid rgba(255, 194, 71, 0.3);
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-theme="light"] .dsa-games-wallet-pill {
+  background: rgba(255, 250, 240, 0.9);
+}
+
+.dsa-games-wallet-pill span {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  opacity: 0.72;
+  text-transform: uppercase;
+}
+
+.dsa-games-wallet-pill strong {
+  font-size: 1.2rem;
+  color: #ffc247;
+}
+
+[data-theme="light"] .dsa-games-wallet-pill strong {
+  color: #b45309;
+}
+
+.dsa-games-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+@media (max-width: 900px) {
+  .dsa-games-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dsa-games-card {
+  background: #21201e;
+  border: 1px solid rgba(255, 194, 71, 0.22);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dsa-games-card:hover {
+  transform: translateY(-2px);
+  border-color: #ff7a24;
+  box-shadow: 0 14px 32px rgba(255, 122, 36, 0.14);
+}
+
+.dsa-games-card.is-coming-soon {
+  opacity: 0.84;
+}
+
+[data-theme="light"] .dsa-games-card {
+  background: #fffdf8;
+  border-color: rgba(217, 119, 6, 0.22);
+}
+
+.dsa-games-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dsa-games-badge {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.dsa-games-badge.is-live {
+  background: linear-gradient(135deg, #ff7a24, #ffc247);
+  color: #0d0c0b;
+}
+
+.dsa-games-badge.is-soon {
+  background: rgba(255, 194, 71, 0.14);
+  border: 1px solid rgba(255, 194, 71, 0.3);
+  color: #ffd978;
+}
+
+[data-theme="light"] .dsa-games-badge.is-soon {
+  color: #9a3412;
+}
+
+.dsa-games-card h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #faf5eb;
+}
+
+[data-theme="light"] .dsa-games-card h3 {
+  color: #241e18;
+}
+
+.dsa-games-card p {
+  margin: 0;
+  font-size: 0.86rem;
+  opacity: 0.82;
+  line-height: 1.45;
+  flex: 1;
+}
+
+.dsa-games-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 194, 71, 0.14);
+  font-size: 0.8rem;
+}
+
+/* Intro Modal */
+.dsa-games-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.dsa-games-modal[hidden] {
+  display: none;
+}
+
+.dsa-games-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 7, 6, 0.78);
+  backdrop-filter: blur(6px);
+}
+
+.dsa-games-modal-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #171410;
+  border: 1px solid rgba(255, 194, 71, 0.34);
+  border-radius: 18px;
+  padding: 24px;
+  color: #faf5eb;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+[data-theme="light"] .dsa-games-modal-dialog {
+  background: #fffdf8;
+  color: #241e18;
+}
+
+.dsa-games-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 194, 71, 0.3);
+  background: #21201e;
+  color: #ffd978;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.dsa-games-diff-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.dsa-games-diff-btn {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 194, 71, 0.25);
+  background: #21201e;
+  color: #faf5eb;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dsa-games-diff-btn.is-selected {
+  background: linear-gradient(135deg, #ff7a24, #ffc247);
+  color: #0d0c0b;
+  border-color: #ffd978;
+}
+
+[data-theme="light"] .dsa-games-diff-btn {
+  background: #f5ebd8;
+  color: #241e18;
+}
+
+/* DSA Battle Arena */
+.dsa-battle-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dsa-battle-hud {
+  background: linear-gradient(145deg, #21201e, #151412);
+  border: 1px solid rgba(255, 194, 71, 0.25);
+  border-radius: 14px;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+[data-theme="light"] .dsa-battle-hud {
+  background: #fffdf8;
+}
+
+.dsa-battle-timer {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #ffd978;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: rgba(255, 122, 36, 0.14);
+  border: 1px solid rgba(255, 122, 36, 0.4);
+}
+
+[data-theme="light"] .dsa-battle-timer {
+  color: #c2410c;
+}
+
+.dsa-battle-problem-bar {
+  background: #21201e;
+  border: 1px solid rgba(255, 194, 71, 0.2);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-theme="light"] .dsa-battle-problem-bar {
+  background: #fffdf8;
+}
+
+.dsa-battle-samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.dsa-battle-sample-box {
+  background: rgba(13, 12, 11, 0.55);
+  border: 1px solid rgba(255, 194, 71, 0.16);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+}
+
+[data-theme="light"] .dsa-battle-sample-box {
+  background: #faf5eb;
+}
+
+/* Two-Sided Battle Grid: LEFT = Player B (AI), RIGHT = Player A (User) */
+.dsa-battle-arena-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+@media (max-width: 960px) {
+  .dsa-battle-arena-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dsa-battle-side {
+  background: #21201e;
+  border: 1px solid rgba(255, 194, 71, 0.22);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dsa-battle-side.is-user {
+  border-color: rgba(255, 122, 36, 0.45);
+}
+
+[data-theme="light"] .dsa-battle-side {
+  background: #fffdf8;
+}
+
+.dsa-battle-player-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 194, 71, 0.14);
+}
+
+.dsa-battle-player-id {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dsa-battle-avatar-stage {
+  width: 68px;
+  height: 78px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 40%, rgba(255, 122, 36, 0.18), rgba(13, 12, 11, 0.9) 78%);
+  border: 1px solid rgba(255, 194, 71, 0.28);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.dsa-battle-score-box {
+  text-align: right;
+}
+
+.dsa-battle-score-box strong {
+  font-size: 1.35rem;
+  color: #ffc247;
+  display: block;
+}
+
+[data-theme="light"] .dsa-battle-score-box strong {
+  color: #c2410c;
+}
+
+/* Critical Hidden-Code Opaque White/Locked Cover for AI Side */
+.dsa-battle-locked-cover {
+  flex: 1;
+  min-height: 310px;
+  border-radius: 12px;
+  background: #f8f6f2;
+  color: #1c1917;
+  border: 2px dashed rgba(255, 122, 36, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  gap: 10px;
+}
+
+.dsa-battle-locked-icon {
+  font-size: 2rem;
+}
+
+.dsa-battle-progress-bar {
+  width: min(260px, 100%);
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(28, 25, 23, 0.14);
+  overflow: hidden;
+}
+
+.dsa-battle-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff7a24, #ffc247);
+  transition: width 0.35s ease;
+}
+
+/* Syntax-Highlighted Editor */
+.dsa-battle-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dsa-battle-editor-wrap {
+  position: relative;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 194, 71, 0.24);
+  background: #0d0c0b;
+  overflow: hidden;
+  min-height: 290px;
+  display: flex;
+}
+
+.dsa-battle-gutter {
+  width: 40px;
+  padding: 12px 6px;
+  background: #141210;
+  color: rgba(250, 245, 235, 0.45);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  text-align: right;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.dsa-battle-editor-stack {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.dsa-battle-highlight,
+.dsa-battle-textarea {
+  margin: 0;
+  padding: 12px;
+  width: 100%;
+  height: 100%;
+  min-height: 290px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+  box-sizing: border-box;
+  border: 0;
+}
+
+.dsa-battle-highlight {
+  pointer-events: none;
+  color: #faf5eb;
+}
+
+.dsa-battle-textarea {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: #ffd978;
+  resize: none;
+  outline: none;
+}
+
+.dsa-tok-kw { color: #ff7a24; font-weight: 700; }
+.dsa-tok-str { color: #ffd978; }
+.dsa-tok-num { color: #ffc247; }
+.dsa-tok-cmt { color: rgba(250, 245, 235, 0.45); font-style: italic; }
+
+.dsa-battle-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dsa-battle-output {
+  background: rgba(13, 12, 11, 0.65);
+  border: 1px solid rgba(255, 194, 71, 0.18);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+}
+
+[data-theme="light"] .dsa-battle-output {
+  background: #faf5eb;
+}
+
+.dsa-battle-reveal-banner {
+  background: linear-gradient(135deg, rgba(255, 122, 36, 0.16), rgba(255, 194, 71, 0.14));
+  border: 1px solid rgba(255, 194, 71, 0.35);
+  border-radius: 14px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.dsa-battle-code-readonly {
+  margin: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: #0d0c0b;
+  color: #faf5eb;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  overflow-x: auto;
+  max-height: 290px;
+}

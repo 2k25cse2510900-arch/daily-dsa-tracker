@@ -210,6 +210,11 @@ function prepareVercelAssets({
   if (fsImpl.existsSync(threeSource)) {
     copyFileIfChanged(threeSource, path.join(publicDir, "vendor", "three.module.min.js"), fsImpl);
   }
+
+  const gamesSource = path.join(root, "games");
+  if (fsImpl.existsSync(gamesSource)) {
+    syncDirectoryNonDestructive(gamesSource, path.join(publicDir, "games"), { fsImpl });
+  }
 }
 
 if (require.main === module) {

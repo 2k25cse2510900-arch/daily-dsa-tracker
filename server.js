@@ -69,6 +69,8 @@ const { createCommunityLibraryRouter } = require("./community-library-routes");
 const { createCodingRaceArenaService } = require("./coding-race-arena");
 const { createCodingRaceArenaRouter } = require("./coding-race-arena-routes");
 const { createLearningCoachProgressRouter } = require("./learning-coach-progress-routes");
+const { createBattleService } = require("./games/battle/battle-service");
+const { createGamesRouter } = require("./games-routes");
 const { groupDailySubmissions, fetchLeetCodeQuestionDetail } = require("./daily-activity-helper");
 
 const PAGES = ["overview", "daily", "concepts", "members", "arena", "report", "leaderboard", "visualizer", "library"];
@@ -352,6 +354,11 @@ const codingRaceArenaService = () => createCodingRaceArenaService({
   executionProvider: typeof createExecutionProvider === "function" ? createExecutionProvider(process.env) : null
 });
 
+const dsaBattleService = () => createBattleService({
+  db,
+  executionProvider: typeof createExecutionProvider === "function" ? createExecutionProvider(process.env) : null
+});
+
 app.disable("x-powered-by");
 app.set("trust proxy", (production || process.env.RENDER === "true") ? 1 : false);
 app.use(helmet({ crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }, contentSecurityPolicy: { directives: { "default-src": ["'self'"], "script-src": ["'self'", "https://www.gstatic.com", "https://apis.google.com"], "style-src": ["'self'", "'unsafe-inline'"], "img-src": ["'self'", "data:", "blob:"], "connect-src": ["'self'", "blob:", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://www.googleapis.com", "https://*.firebaseapp.com", "https://*.web.app"], "frame-src": ["'self'", "https://accounts.google.com", "https://*.firebaseapp.com", "https://*.web.app"], "object-src": ["'self'"], "frame-ancestors": ["'self'"] } } }));
@@ -368,6 +375,7 @@ function sendDashboardShell(_req, res) {
 }
 app.get(["/", "/index.html"], sendDashboardShell);
 app.get(["/learning-coach", "/learning-coach/*path"], sendDashboardShell);
+app.get(["/games", "/games/*path"], sendDashboardShell);
 app.get("/profile/:memberId", (req, res) => {
   if (!/^[\w-]{1,100}$/.test(req.params.memberId)) return res.status(404).send("Profile not found.");
   return sendDashboardShell(req, res);
@@ -544,6 +552,7 @@ const characterVersePublicDir = path.join(__dirname, "public", "characterverse")
 const characterVerseEmbedPublicDir = path.join(__dirname, "public", "characterverse-embed");
 app.use("/characterverse", express.static(characterVersePublicDir, { index: false, maxAge: production ? "1h" : 0 }));
 app.use("/characterverse-embed", express.static(characterVerseEmbedPublicDir, { index: false, maxAge: production ? "1h" : 0 }));
+app.use("/games", express.static(path.join(__dirname, "games"), { index: false, maxAge: production ? "1h" : 0 }));
 
 const sessionMiddleware = session(createAdminSessionOptions({
   secret: createSessionSecret(),
@@ -617,6 +626,11 @@ app.use("/api/races", createCodingRaceArenaRouter({
 app.use("/api/learning-coach", createLearningCoachProgressRouter({
   getDb: () => db,
   memberOnly
+}));
+app.use("/api/games", createGamesRouter({
+  memberOnly,
+  getDb: () => db,
+  battleServiceFor: dsaBattleService
 }));
 
 app.get("/api/session", async (req, res) => {
