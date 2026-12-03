@@ -353,7 +353,7 @@ const codingRaceArenaService = () => createCodingRaceArenaService({
 });
 
 app.disable("x-powered-by");
-app.set("trust proxy", production ? 1 : false);
+app.set("trust proxy", (production || process.env.RENDER === "true") ? 1 : false);
 app.use(helmet({ crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }, contentSecurityPolicy: { directives: { "default-src": ["'self'"], "script-src": ["'self'", "https://www.gstatic.com", "https://apis.google.com"], "style-src": ["'self'", "'unsafe-inline'"], "img-src": ["'self'", "data:", "blob:"], "connect-src": ["'self'", "blob:", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://www.googleapis.com", "https://*.firebaseapp.com", "https://*.web.app"], "frame-src": ["'self'", "https://accounts.google.com", "https://*.firebaseapp.com", "https://*.web.app"], "object-src": ["'self'"], "frame-ancestors": ["'self'"] } } }));
 app.use("/api/library/weekly-concepts/submit", express.raw({ type: "application/pdf", limit: "10500kb" }));
 app.use("/api/library/weekly-concepts/submit", express.json({ limit: "15mb", strict: true }));

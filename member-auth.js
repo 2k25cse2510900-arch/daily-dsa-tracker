@@ -92,8 +92,12 @@ function createMemberFirebaseLoginHandler({ verifyIdToken, resolveMember, isAuth
 function createMemberOnly({ findActiveMemberById, findActiveAdminMemberById = async () => null }) {
   return async (req, res, next) => {
     const isMemberSession = req.session?.role === "member" && typeof req.session.memberId === "string" && validFirebaseUid(req.session.firebaseUid);
-    const isAdminMemberSession = req.session?.role === "admin" && typeof req.session.memberId === "string" && typeof req.session.adminEmail === "string";
+    const isAdminSession = req.session?.role === "admin" && typeof req.session.adminEmail === "string";
+    const isAdminMemberSession = isAdminSession && typeof req.session.memberId === "string";
     if (!isMemberSession && !isAdminMemberSession) {
+      if (isAdminSession) {
+        return res.status(403).json({ error: "This administrator account is not linked to a member profile." });
+      }
       return res.status(401).json({ error: "Member authentication required." });
     }
     try {
@@ -101,6 +105,10 @@ function createMemberOnly({ findActiveMemberById, findActiveAdminMemberById = as
         ? await findActiveMemberById(req.session.memberId, req.session.firebaseUid, req.session.memberSessionVersion)
         : await findActiveAdminMemberById(req.session.memberId, req.session.adminEmail);
       if (!member) {
+        // Never destroy an authenticated admin's Express session because a linked member record was not found.
+        if (isAdminSession) {
+          return res.status(403).json({ error: "This administrator account is not linked to an active member profile." });
+        }
         req.session.destroy(() => {});
         return res.status(401).json({ error: "Member authentication required." });
       }

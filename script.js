@@ -3052,7 +3052,23 @@ async function apiRequest(url, options = {}) {
       if (!refreshed?.transient) expireLocalSession();
       throw Object.assign(new Error(body.error || "Request failed."), { status: response.status, body });
     }
-    if (response.status === 401 && !isAuthLifecycleEndpoint && (isAdmin || isMember)) expireLocalSession();
+    if (response.status === 401 && !isAuthLifecycleEndpoint && isAdmin) {
+      try {
+        const checkRes = await fetch("/api/session", { credentials: "same-origin" });
+        const checkBody = checkRes.ok ? await checkRes.json().catch(() => null) : null;
+        if (checkBody?.role === "admin") {
+          throw Object.assign(new Error(body.error || "Permission restricted."), { status: 403, body });
+        }
+        if (checkRes.status >= 500) {
+          throw Object.assign(new Error(body.error || "Service temporarily unavailable."), { status: checkRes.status, body });
+        }
+      } catch (verifyErr) {
+        if (verifyErr?.status === 403 || verifyErr?.status >= 500) throw verifyErr;
+      }
+      expireLocalSession();
+    } else if (response.status === 401 && !isAuthLifecycleEndpoint && isMember) {
+      expireLocalSession();
+    }
     throw Object.assign(new Error(body.error || "Request failed."), { status: response.status, body });
   }
   if (isAdmin || isMember) resetSessionExpiry();
@@ -5894,8 +5910,8 @@ async function navigatePage(page, options = {}) {
     return true;
   } catch (error) {
     if (navSeq !== activeNavigationSeq) return false;
-    if (error?.status === 401 || error?.status === 403) {
-      setSecurityGate(error.message, false, !isAdmin);
+    if (error?.status === 401 && !isAdmin && !isMember) {
+      setSecurityGate(error.message, false, true);
     } else {
       showToast(error.message || `Could not load ${PAGE_INFO[page]?.title || page}.`, "error");
     }
@@ -5905,10 +5921,11 @@ async function navigatePage(page, options = {}) {
 
 async function completeMemberSessionWithIdToken(idToken) {
   let authStage = "backend-verification-and-profile-registration";
+  let initialRoute = null;
   try {
     explicitlyLoggedOut = false;
     authStateEpoch += 1;
-    const initialRoute = requestedRouteBeforeLogin || parseRouteFromLocation();
+    initialRoute = requestedRouteBeforeLogin || parseRouteFromLocation();
     console.info("[member-auth]", { stage: authStage, outcome: "started" });
     await apiRequest("/api/member/login", { method: "POST", body: JSON.stringify({ idToken }) });
     console.info("[member-auth]", { stage: authStage, outcome: "passed" });
@@ -5924,7 +5941,17 @@ async function completeMemberSessionWithIdToken(idToken) {
     setRoleUI();
     $("memberLoginDialog")?.close();
     $("securityGate").hidden = true;
-    if (isMember && memberProfile) {
+  } catch (error) {
+    console.warn("[member-auth]", { stage: authStage, outcome: "failed", code: error?.code || "request-error", status: Number.isInteger(error?.status) ? error.status : undefined });
+    if ((error?.status === 401 || error?.status === 403) && window.memberFirebaseAuth) {
+      await window.memberFirebaseAuth.signOut().catch(() => {});
+    }
+    throw error;
+  }
+
+  // Post-authentication data loading must never destroy a verified Firebase/backend session on transient errors.
+  if (isMember && memberProfile) {
+    try {
       await loadGroupManagement();
       const activeGroupId = groupManagementState.activeGroupId || (groupManagementState.groups[0]?.id) || null;
       if (activeGroupId) {
@@ -5937,12 +5964,11 @@ async function completeMemberSessionWithIdToken(idToken) {
         renderAll();
       }
       await applyInitialRouteAfterAuth(initialRoute);
+    } catch (loadErr) {
+      console.warn("[member-auth] post-login data load warning:", loadErr?.message || loadErr);
+    } finally {
       $("securityGate").hidden = true;
     }
-  } catch (error) {
-    console.warn("[member-auth]", { stage: authStage, outcome: "failed", code: error?.code || "request-error", status: Number.isInteger(error?.status) ? error.status : undefined });
-    if (window.memberFirebaseAuth) await window.memberFirebaseAuth.signOut().catch(() => {});
-    throw error;
   }
 }
 
@@ -5991,8 +6017,8 @@ async function completeAdminCredentialLogin(email, password) {
       lastSessionCheckFailed = false;
       setSecurityGate("Your admin session expired. Sign in again to continue.", false, true);
     } else {
-      lastSessionCheckFailed = true;
-      setSecurityGate(error.message, false, true);
+      $("securityGate").hidden = true;
+      showToast(error.message || "Admin dashboard data is temporarily unavailable.", "error");
     }
   }
 }
