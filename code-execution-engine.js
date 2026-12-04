@@ -783,6 +783,42 @@ class Judge0ExecutionProvider {
     this.authToken = options.authToken || process.env.JUDGE0_AUTH_TOKEN || null;
     this.timeoutMs = options.timeoutMs || LIMITS.DEFAULT_TIMEOUT_MS;
     this._readinessCache = null;
+    this._resolvedLanguageMap = null;
+  }
+
+  _resolveLanguageMapFromList(langs) {
+    if (!Array.isArray(langs) || langs.length === 0) return null;
+    const resolved = {};
+    const availableIds = new Set();
+    for (const item of langs) {
+      const id = Number(item?.id);
+      if (!Number.isFinite(id)) continue;
+      availableIds.add(id);
+      const name = String(item?.name || "");
+      if (!resolved.python3 && /\bpython\s*(\(|3)/i.test(name)) {
+        resolved.python3 = id;
+        resolved.python = id;
+      } else if (!resolved.javascript && /javascript|node\.js/i.test(name)) {
+        resolved.javascript = id;
+      } else if (!resolved.java && /^java\b/i.test(name)) {
+        resolved.java = id;
+      } else if (!resolved.cpp && /^c\+\+(\s|\(|$)/i.test(name)) {
+        resolved.cpp = id;
+      } else if (!resolved.typescript && /^typescript\b/i.test(name)) {
+        resolved.typescript = id;
+      } else if (!resolved.go && /^go\b/i.test(name)) {
+        resolved.go = id;
+      } else if (!resolved.rust && /^rust\b/i.test(name)) {
+        resolved.rust = id;
+      }
+    }
+    // Fall back to static Judge0 CE IDs if the endpoint returned IDs without standard names
+    for (const [key, fallbackId] of Object.entries(JUDGE0_LANGUAGE_MAP)) {
+      if (!resolved[key] && availableIds.has(fallbackId)) {
+        resolved[key] = fallbackId;
+      }
+    }
+    return resolved;
   }
 
   _buildHeaders(apiHost) {
@@ -886,14 +922,10 @@ class Judge0ExecutionProvider {
       try {
         const langs = await res.json();
         if (Array.isArray(langs) && langs.length > 0) {
-          const availableIds = new Set(langs.map(l => Number(l?.id)).filter(Number.isFinite));
-          const required = [
-            ["python3", JUDGE0_LANGUAGE_MAP.python3],
-            ["javascript", JUDGE0_LANGUAGE_MAP.javascript],
-            ["java", JUDGE0_LANGUAGE_MAP.java],
-            ["cpp", JUDGE0_LANGUAGE_MAP.cpp]
-          ];
-          const missing = required.filter(([, id]) => !availableIds.has(id)).map(([name]) => name);
+          const resolvedMap = this._resolveLanguageMapFromList(langs);
+          if (resolvedMap) this._resolvedLanguageMap = resolvedMap;
+          const requiredNames = ["python3", "javascript", "java", "cpp"];
+          const missing = requiredNames.filter(name => !this._resolvedLanguageMap?.[name]);
           if (missing.length > 0) {
             return cacheAndReturn({
               configured: true,
@@ -933,7 +965,7 @@ class Judge0ExecutionProvider {
 
   async execute({ wrappedCode, language, stdinText = "", timeoutMs } = {}) {
     const lang = normalizeExecutionLanguage(language);
-    const languageId = JUDGE0_LANGUAGE_MAP[lang];
+    const languageId = this._resolvedLanguageMap?.[lang] || JUDGE0_LANGUAGE_MAP[lang];
 
     if (!languageId) {
       return {

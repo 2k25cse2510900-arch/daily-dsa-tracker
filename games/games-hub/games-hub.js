@@ -45,7 +45,7 @@
           <div class="dsa-battle-output" style="border-color:#ef4444;color:#fca5a5;" role="alert">
             <strong>Execution Sandbox Unavailable</strong>
             <div style="margin-top:4px;">${esc(hubState?.executionReason || "Remote code execution service is not configured for production.")}</div>
-            <small style="display:block;margin-top:4px;opacity:0.85;">Configure <code>JUDGE0_API_KEY</code> and <code>JUDGE0_API_URL</code> in Render Environment settings to enable live battles. No coins will be charged.</small>
+            <small style="display:block;margin-top:4px;opacity:0.85;">Verify your Judge0 environment settings (<code>JUDGE0_API_URL</code> + <code>JUDGE0_AUTH_TOKEN</code> for direct/OnlineCompiler Judge0, or <code>JUDGE0_API_KEY</code> for RapidAPI) and endpoint availability. No coins will be charged.</small>
           </div>
         ` : ""}
         <div>

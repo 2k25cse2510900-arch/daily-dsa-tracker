@@ -71,6 +71,7 @@ const { createCodingRaceArenaRouter } = require("./coding-race-arena-routes");
 const { createLearningCoachProgressRouter } = require("./learning-coach-progress-routes");
 const { createBattleService } = require("./games/battle/battle-service");
 const { createGamesRouter } = require("./games-routes");
+const { createExecutionProvider } = require("./code-execution-engine");
 const { groupDailySubmissions, fetchLeetCodeQuestionDetail } = require("./daily-activity-helper");
 
 const PAGES = ["overview", "daily", "concepts", "members", "arena", "report", "leaderboard", "visualizer", "library"];
@@ -348,15 +349,30 @@ const aiMentorNumber = (name, fallback, min, max) => { const value = Number(proc
 const aiCodeMentorService = () => createAiCodeMentorService({ db, provider: createUnifiedMentorProvider({ env: process.env }), dailyQuota: aiMentorNumber("AI_MENTOR_DAILY_QUOTA", 10, 1, 100), reviewRetentionDays: aiMentorNumber("AI_MENTOR_REVIEW_RETENTION_DAYS", 180, 1, 3650), sourceRetentionDays: aiMentorNumber("AI_MENTOR_SOURCE_RETENTION_DAYS", 30, 1, 365), maxSourceChars: Math.min(40_000, aiMentorNumber("AI_MENTOR_MAX_INPUT_TOKENS", 10_000, 1_000, 10_000) * 4), maxDescriptionChars: 8_000 });
 const algorithmVisualizerService = () => createAlgorithmVisualizerService({ db, provider: createUnifiedMentorProvider({ env: process.env }) });
 const communityLibraryService = () => createCommunityLibraryService({ db, provider: createUnifiedMentorProvider({ env: process.env }) });
+const sharedExecutionProvider = createExecutionProvider(process.env);
+(() => {
+  let sanitizedHost = null;
+  if (sharedExecutionProvider?.apiUrl) {
+    try { sanitizedHost = new URL(sharedExecutionProvider.apiUrl).host; } catch { sanitizedHost = "invalid-url"; }
+  }
+  console.log("[ExecutionProvider] initialized", {
+    providerClass: sharedExecutionProvider?.constructor?.name || "unknown",
+    hasJudge0ApiUrl: Boolean(process.env.JUDGE0_API_URL),
+    hasJudge0ApiKey: Boolean(process.env.JUDGE0_API_KEY),
+    hasJudge0AuthToken: Boolean(process.env.JUDGE0_AUTH_TOKEN),
+    endpointHost: sanitizedHost
+  });
+})();
+
 const codingRaceArenaService = () => createCodingRaceArenaService({
   db,
   provider: createUnifiedMentorProvider({ env: process.env }),
-  executionProvider: typeof createExecutionProvider === "function" ? createExecutionProvider(process.env) : null
+  executionProvider: sharedExecutionProvider
 });
 
 const dsaBattleService = () => createBattleService({
   db,
-  executionProvider: typeof createExecutionProvider === "function" ? createExecutionProvider(process.env) : null
+  executionProvider: sharedExecutionProvider
 });
 
 app.disable("x-powered-by");

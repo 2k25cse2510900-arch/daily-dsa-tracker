@@ -806,3 +806,87 @@ test("Judge0 end-to-end readiness verifies /languages + test submission probe, h
     global.fetch = prevFetch;
   }
 });
+
+test("server.js initializes sharedExecutionProvider once and supports OnlineCompiler X-Auth-Token, dynamic IDs (113/102/91/105), and async polling", async () => {
+  const serverSource = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.match(serverSource, /require\(["']\.\/code-execution-engine["']\)/);
+  assert.match(serverSource, /const sharedExecutionProvider = createExecutionProvider\(process\.env\)/);
+  assert.match(serverSource, /executionProvider:\s*sharedExecutionProvider/);
+
+  const { createExecutionProvider } = require("../code-execution-engine");
+  const prevFetch = global.fetch;
+  const seenRequests = [];
+  let pollCount = 0;
+  try {
+    global.fetch = async (url, opts = {}) => {
+      seenRequests.push({
+        url: String(url),
+        headers: opts.headers || {},
+        body: opts.body ? JSON.parse(opts.body) : null
+      });
+      if (String(url) === "https://api.onlinecompiler.io/api/judge0/languages") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            { id: 113, name: "Python (3.14)" },
+            { id: 105, name: "C++ (GCC 15)" },
+            { id: 91, name: "Java (OpenJDK 25)" },
+            { id: 102, name: "JavaScript (Node.js 24)" }
+          ]
+        };
+      }
+      if (String(url) === "https://api.onlinecompiler.io/api/judge0/submissions?base64_encoded=false&wait=true") {
+        const body = opts.body ? JSON.parse(opts.body) : {};
+        if (body.language_id === 113) {
+          return { ok: true, status: 201, json: async () => ({ token: "oc-tok-1", status: { id: 1 } }) };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: { id: 3 }, stdout: "ok\n", stderr: "", time: "0.01", memory: 1024, exit_code: 0 })
+        };
+      }
+      if (String(url) === "https://api.onlinecompiler.io/api/judge0/submissions/oc-tok-1?base64_encoded=false") {
+        pollCount += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: { id: 3 }, stdout: "ready\n", stderr: "", time: "0.01", memory: 1024, exit_code: 0 })
+        };
+      }
+      return { ok: false, status: 404, text: async () => "Not Found" };
+    };
+
+    const provider = createExecutionProvider({
+      NODE_ENV: "production",
+      JUDGE0_API_URL: "https://api.onlinecompiler.io/api/judge0",
+      JUDGE0_AUTH_TOKEN: "test-auth-token"
+    });
+    assert.equal(provider.constructor.name, "Judge0ExecutionProvider");
+
+    const readiness = await provider.checkReadiness({ force: true });
+    assert.equal(readiness.ready, true);
+    assert.equal(readiness.configured, true);
+    assert.equal(pollCount, 1);
+    assert.equal(JSON.stringify(readiness).includes("test-auth-token"), false);
+
+    assert.equal(seenRequests[0].url, "https://api.onlinecompiler.io/api/judge0/languages");
+    assert.equal(seenRequests[0].headers["X-Auth-Token"], "test-auth-token");
+    assert.equal(seenRequests[0].headers["X-RapidAPI-Key"], undefined);
+    assert.equal(seenRequests[1].url, "https://api.onlinecompiler.io/api/judge0/submissions?base64_encoded=false&wait=true");
+    assert.equal(seenRequests[1].body.language_id, 113);
+
+    // Verify dynamic language mapping for JavaScript (102), Java (91), and C++ (105)
+    const jsRes = await provider.execute({ wrappedCode: "console.log('ok')", language: "javascript" });
+    const javaRes = await provider.execute({ wrappedCode: "class Main{}", language: "java" });
+    const cppRes = await provider.execute({ wrappedCode: "int main(){return 0;}", language: "cpp" });
+    assert.equal(jsRes.status, "completed");
+    assert.equal(javaRes.status, "completed");
+    assert.equal(cppRes.status, "completed");
+    const submittedIds = seenRequests.filter(r => r.body).map(r => r.body.language_id);
+    assert.deepEqual(submittedIds, [113, 102, 91, 105]);
+  } finally {
+    global.fetch = prevFetch;
+  }
+});
