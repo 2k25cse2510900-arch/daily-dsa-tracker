@@ -29,6 +29,7 @@
 
     const isBattle = game.id === "dsa-battle";
     const feeText = (hubState?.entryFee || 0) === 0 ? "Free (0 Coins during Phase 1 dev)" : `${hubState.entryFee} Coins`;
+    const execAvailable = hubState?.executionAvailable !== false;
 
     body.innerHTML = `
       <span class="dsa-games-kicker">${isBattle ? "PLAYABLE NOW · PHASE 1" : "COMING SOON"}</span>
@@ -40,15 +41,22 @@
           <div><strong>Scoring (100 pts):</strong> Correctness 60 · Efficiency 20 · Runtime 10 · Speed 10</div>
           <div><strong>Entry Fee:</strong> ${esc(feeText)} (Your Balance: ${Number(hubState?.coins || 0).toLocaleString()} Coins)</div>
         </div>
+        ${!execAvailable ? `
+          <div class="dsa-battle-output" style="border-color:#ef4444;color:#fca5a5;" role="alert">
+            <strong>Execution Sandbox Unavailable</strong>
+            <div style="margin-top:4px;">${esc(hubState?.executionReason || "Remote code execution service is not configured for production.")}</div>
+            <small style="display:block;margin-top:4px;opacity:0.85;">Configure <code>JUDGE0_API_KEY</code> and <code>JUDGE0_API_URL</code> in Render Environment settings to enable live battles. No coins will be charged.</small>
+          </div>
+        ` : ""}
         <div>
           <span style="display:block;font-size:0.78rem;font-weight:700;margin-bottom:6px;">SELECT AI DIFFICULTY</span>
           <div class="dsa-games-diff-group" id="dsaBattleDiffPicker">
-            ${["Easy", "Medium", "Hard"].map(d => `<button type="button" class="dsa-games-diff-btn ${selectedDifficulty === d ? "is-selected" : ""}" data-diff="${d}">${d}</button>`).join("")}
+            ${["Easy", "Medium", "Hard"].map(d => `<button type="button" class="dsa-games-diff-btn ${selectedDifficulty === d ? "is-selected" : ""}" data-diff="${d}" ${!execAvailable ? "disabled" : ""}>${d}</button>`).join("")}
           </div>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
           <button type="button" class="btn btn-light" id="dsaGamesCancelIntroBtn">Cancel</button>
-          <button type="button" class="btn btn-primary" id="dsaGamesStartBattleBtn">Confirm Entry &amp; Start Battle</button>
+          <button type="button" class="btn btn-primary" id="dsaGamesStartBattleBtn" ${!execAvailable ? "disabled" : ""}>${execAvailable ? "Confirm Entry &amp; Start Battle" : "Sandbox Unavailable"}</button>
         </div>
       ` : `
         <div class="dsa-battle-output">

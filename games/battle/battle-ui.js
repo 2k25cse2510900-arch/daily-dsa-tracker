@@ -7,6 +7,11 @@
   let onExitCallback = null;
   let currentLang = "python3";
   let draftByRound = new Map();
+  let serverOffsetMs = 0;
+  let visibilityHandler = null;
+  let timeoutInFlight = false;
+
+  const AI_SOLVE_MS = { Easy: 145000, Medium: 95000, Hard: 52000 };
 
   function esc(str) {
     return String(str ?? "")
@@ -20,6 +25,30 @@
     if (timerInterval) {
       clearInterval(timerInterval);
       timerInterval = null;
+    }
+    if (visibilityHandler) {
+      document.removeEventListener("visibilitychange", visibilityHandler);
+      visibilityHandler = null;
+    }
+  }
+
+  // Presentation-only pacing indicator for the opponent panel; never affects scoring or evaluation.
+  function computeLocalAiProgress(difficulty, startedAt) {
+    const targetMs = AI_SOLVE_MS[difficulty] || 95000;
+    const elapsedMs = Math.max(0, (Date.now() + serverOffsetMs) - new Date(startedAt).getTime());
+    const pct = Math.min(100, Math.round((elapsedMs / targetMs) * 100));
+    const status = elapsedMs >= targetMs
+      ? "Solution Locked Until Reveal"
+      : elapsedMs > 12000
+        ? "Preparing Solution (Locked)"
+        : "Simulated Opponent Active";
+    return { pct, status, simulated: true };
+  }
+
+  function syncServerClock(match) {
+    if (match?.serverNow) {
+      const serverMs = new Date(match.serverNow).getTime();
+      if (Number.isFinite(serverMs)) serverOffsetMs = serverMs - Date.now();
     }
   }
 
@@ -52,8 +81,15 @@
     const isMatchCompleted = m.status === "completed";
 
     if (!draftByRound.has(roundIdx)) {
-      const starter = problem?.starterCode?.[currentLang] || problem?.starterCode?.python3 || "";
-      draftByRound.set(roundIdx, { lang: currentLang, code: starter });
+      if (round.pendingSubmission?.code) {
+        draftByRound.set(roundIdx, {
+          lang: round.pendingSubmission.language || currentLang,
+          code: round.pendingSubmission.code
+        });
+      } else {
+        const starter = problem?.starterCode?.[currentLang] || problem?.starterCode?.python3 || "";
+        draftByRound.set(roundIdx, { lang: currentLang, code: starter });
+      }
     }
     const draft = draftByRound.get(roundIdx);
     currentLang = draft.lang;
@@ -61,7 +97,7 @@
     const winnerBanner = isRevealed ? `
       <div class="dsa-battle-reveal-banner">
         <div>
-          <strong>${round.winner === "user" ? "Round Victory — You Won!" : round.winner === "ai" ? "AI Won This Round" : "Round Draw"}</strong>
+          <strong>${round.winner === "user" ? "Round Victory — You Won!" : round.winner === "ai" ? "AI Won This Round" : round.winner === "cancelled" ? "Round Cancelled — Sandbox Unavailable" : "Round Draw"}</strong>
           <p style="margin:4px 0 0;font-size:0.84rem;opacity:0.9;">${esc(round.efficiencyExplanation || "")}</p>
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
@@ -136,7 +172,7 @@
                 <div>
                   <span class="dsa-games-kicker">PLAYER B · AI OPPONENT</span>
                   <h3 style="margin:0;font-size:1.05rem;">${esc(m.playerB.name)}</h3>
-                  <small style="opacity:0.78;">${esc(round.aiProgress?.status || "Active")}</small>
+                  <small id="dsaBattleAiHeaderStatus" style="opacity:0.78;">${esc(round.aiProgress?.status || "Active")}</small>
                 </div>
               </div>
               <div class="dsa-battle-score-box">
@@ -153,9 +189,9 @@
                   AI solution is sealed on the server during the active round and will reveal when both sides finalize or the timer ends.
                 </p>
                 <div class="dsa-battle-progress-bar">
-                  <div class="dsa-battle-progress-fill" style="width:${round.aiProgress?.progressPercent || 15}%"></div>
+                  <div class="dsa-battle-progress-fill" id="dsaBattleAiProgressFill" style="width:${round.aiProgress?.progressPercent || 15}%"></div>
                 </div>
-                <small style="opacity:0.72;">${esc(round.aiProgress?.status || "Solving…")}</small>
+                <small id="dsaBattleAiProgressStatus" style="opacity:0.72;">${esc(round.aiProgress?.status || "Solving…")}</small>
               </div>
             ` : `
               <div class="dsa-battle-output">
@@ -207,7 +243,11 @@
             <div class="dsa-battle-output" id="dsaBattleOutput">
               ${isRevealed
                 ? `<strong>Your Score: ${round.userSubmission?.score?.totalPoints ?? 0}/100</strong> · Correctness: ${round.userSubmission?.score?.correctnessPoints ?? 0}/60 · Efficiency: ${round.userSubmission?.score?.efficiencyPoints ?? 0}/20 · Runtime: ${round.userSubmission?.score?.runtimePoints ?? 0}/10 · Speed: ${round.userSubmission?.score?.speedPoints ?? 0}/10`
-                : "Run sample tests to verify your code before submitting."}
+                : round.pendingSubmission
+                  ? (round.pendingSubmission.status === "pending_evaluation"
+                      ? `<strong>Submission accepted</strong> (${esc(round.pendingSubmission.submissionId)}). Evaluation is in progress…`
+                      : `<strong>Submission accepted</strong> (${esc(round.pendingSubmission.submissionId)}), but evaluation failed: ${esc(round.pendingSubmission.lastError || "Sandbox unavailable")}. Click <em>Submit Solution</em> to retry.`)
+                  : "Run sample tests to verify your code before submitting."}
             </div>
           </section>
         </div>
@@ -260,26 +300,45 @@
     container.querySelector("#dsaBattleRunBtn")?.addEventListener("click", async () => {
       const outEl = container.querySelector("#dsaBattleOutput");
       const btn = container.querySelector("#dsaBattleRunBtn");
+      if (btn.disabled) return;
+      const origLabel = btn.textContent;
       btn.disabled = true;
+      btn.textContent = "Running…";
       outEl.textContent = "Running sample test cases…";
       try {
         const res = await apiCall(`/api/games/battle/matches/${encodeURIComponent(m.id)}/run`, {
           method: "POST",
           body: JSON.stringify({ language: currentLang, sourceCode: editorInstance.getValue() })
         });
-        outEl.innerHTML = `<strong>Sample Results: ${res.passedCount}/${res.totalCount} passed</strong>` +
-          (res.results || []).map(r => `<div>Case ${r.index}: ${r.passed ? "✓ Passed" : `✕ ${esc(r.status)} (got "${esc(r.actualOutput)}", expected "${esc(r.expectedOutput)}")`}</div>`).join("");
+        const timeText = res.avgRuntimeMs ? ` · Avg ${res.avgRuntimeMs} ms` : "";
+        outEl.innerHTML = `<strong>Sample Results: ${res.passedCount}/${res.totalCount} passed${timeText}</strong>` +
+          (res.results || []).map(r => {
+            const detail = r.passed
+              ? "✓ Passed"
+              : r.compileOutput
+                ? `✕ Compile Error: ${esc(r.compileOutput)}`
+                : r.error
+                  ? `✕ ${esc(r.status)}: ${esc(r.error)}`
+                  : `✕ ${esc(r.status)} (got "${esc(r.actualOutput)}", expected "${esc(r.expectedOutput)}")`;
+            return `<div>Case ${r.index}: ${detail}</div>`;
+          }).join("");
       } catch (err) {
         outEl.textContent = err.message || "Could not run sample tests.";
       } finally {
         btn.disabled = false;
+        btn.textContent = origLabel;
       }
     });
 
     container.querySelector("#dsaBattleSubmitBtn")?.addEventListener("click", async () => {
       const btn = container.querySelector("#dsaBattleSubmitBtn");
+      const runBtn = container.querySelector("#dsaBattleRunBtn");
       const outEl = container.querySelector("#dsaBattleOutput");
+      if (btn.disabled) return;
+      const origLabel = btn.textContent;
       btn.disabled = true;
+      if (runBtn) runBtn.disabled = true;
+      btn.textContent = "Submitting…";
       outEl.textContent = "Evaluating against sample + hidden test cases…";
       try {
         const data = await apiCall(`/api/games/battle/matches/${encodeURIComponent(m.id)}/submit`, {
@@ -287,10 +346,13 @@
           body: JSON.stringify({ language: currentLang, sourceCode: editorInstance.getValue() })
         });
         activeMatch = data.match;
+        syncServerClock(activeMatch);
         renderMatchView(container);
       } catch (err) {
         outEl.textContent = err.message || "Submission failed.";
         btn.disabled = false;
+        if (runBtn) runBtn.disabled = false;
+        btn.textContent = origLabel;
       }
     });
 
@@ -304,26 +366,68 @@
       }
     });
 
-    // Server-authoritative countdown timer
+    // Server-authoritative countdown timer + AI progress milestones + background-tab sync
     const timerEl = container.querySelector("#dsaBattleTimer");
+    const aiHdrStatus = container.querySelector("#dsaBattleAiHeaderStatus");
+    const aiProgFill = container.querySelector("#dsaBattleAiProgressFill");
+    const aiProgStatus = container.querySelector("#dsaBattleAiProgressStatus");
+
+    const triggerTimeoutFinalize = async () => {
+      if (timeoutInFlight) return;
+      timeoutInFlight = true;
+      const outEl = container.querySelector("#dsaBattleOutput");
+      if (outEl) outEl.textContent = "Time expired — finalizing round and revealing results…";
+      try {
+        const data = await apiCall(`/api/games/battle/matches/${encodeURIComponent(m.id)}/timeout`, {
+          method: "POST",
+          body: JSON.stringify({ language: currentLang, sourceCode: editorInstance?.getValue() || "" })
+        });
+        activeMatch = data.match;
+        syncServerClock(activeMatch);
+        renderMatchView(container);
+      } catch (err) {
+        if (outEl) {
+          outEl.innerHTML = `<strong>Round Finalization Delayed:</strong> ${esc(err.message || "Could not finalize round.")} <button type="button" class="btn btn-light btn-sm" id="dsaBattleRetryTimeoutBtn" style="margin-left:8px;">Retry Finalization</button>`;
+          container.querySelector("#dsaBattleRetryTimeoutBtn")?.addEventListener("click", () => {
+            timeoutInFlight = false;
+            triggerTimeoutFinalize();
+          });
+        }
+      } finally {
+        timeoutInFlight = false;
+      }
+    };
+
     if (isRevealed || !round.endsAt) {
       if (timerEl) timerEl.textContent = isRevealed ? "REVEALED" : "00:00";
     } else {
       const tick = async () => {
-        const rem = new Date(round.endsAt).getTime() - Date.now();
+        const rem = new Date(round.endsAt).getTime() - (Date.now() + serverOffsetMs);
         if (timerEl) timerEl.textContent = formatTimer(rem);
+        const aiProg = computeLocalAiProgress(m.difficulty, round.startedAt || m.createdAt);
+        if (aiHdrStatus) aiHdrStatus.textContent = aiProg.status;
+        if (aiProgFill) aiProgFill.style.width = `${aiProg.pct}%`;
+        if (aiProgStatus) aiProgStatus.textContent = aiProg.status;
         if (rem <= 0) {
           stopBattleTimer();
+          await triggerTimeoutFinalize();
+        }
+      };
+      visibilityHandler = async () => {
+        if (!document.hidden && activeMatch?.id) {
           try {
-            const data = await apiCall(`/api/games/battle/matches/${encodeURIComponent(m.id)}/timeout`, {
-              method: "POST",
-              body: JSON.stringify({ language: currentLang, sourceCode: editorInstance?.getValue() || "" })
-            });
-            activeMatch = data.match;
-            renderMatchView(container);
+            const refreshed = await apiCall(`/api/games/battle/matches/${encodeURIComponent(activeMatch.id)}`);
+            if (refreshed?.match) {
+              activeMatch = refreshed.match;
+              syncServerClock(activeMatch);
+              if (activeMatch.rounds?.[activeMatch.currentRoundIndex || 0]?.status === "revealed") {
+                renderMatchView(container);
+              }
+            }
           } catch {}
         }
       };
+      document.addEventListener("visibilitychange", visibilityHandler);
       tick();
       timerInterval = setInterval(tick, 1000);
     }
@@ -331,6 +435,7 @@
 
   function mountBattle(container, match, { onExit } = {}) {
     activeMatch = match;
+    syncServerClock(match);
     draftByRound = new Map();
     currentLang = match?.language || "python3";
     onExitCallback = onExit || null;

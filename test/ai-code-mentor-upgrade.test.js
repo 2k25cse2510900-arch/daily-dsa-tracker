@@ -165,6 +165,7 @@ test("Real Sandboxed Execution: C++ passing & compilation error", async () => {
     provider,
     language: "cpp",
     problem: twoSum,
+    timeoutMs: 12000,
     sourceCode: `
 #include <vector>
 #include <unordered_map>
@@ -189,6 +190,7 @@ public:
     provider,
     language: "cpp",
     problem: twoSum,
+    timeoutMs: 12000,
     sourceCode: `int main() { undeclared_var = 5; return 0; }`
   });
   assert.equal(ceRes.status, "compilation_error");

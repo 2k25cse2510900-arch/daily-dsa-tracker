@@ -782,6 +782,153 @@ class Judge0ExecutionProvider {
     this.apiKey = options.apiKey || process.env.JUDGE0_API_KEY || null;
     this.authToken = options.authToken || process.env.JUDGE0_AUTH_TOKEN || null;
     this.timeoutMs = options.timeoutMs || LIMITS.DEFAULT_TIMEOUT_MS;
+    this._readinessCache = null;
+  }
+
+  _buildHeaders(apiHost) {
+    const headers = { "Content-Type": "application/json" };
+    if (this.apiKey) {
+      headers["X-RapidAPI-Key"] = this.apiKey;
+      headers["X-RapidAPI-Host"] = apiHost;
+    }
+    if (this.authToken) {
+      headers["X-Auth-Token"] = this.authToken;
+    }
+    return headers;
+  }
+
+  async checkReadiness({ timeoutMs = 3000, force = false } = {}) {
+    const nowMs = Date.now();
+    if (!force && this._readinessCache && nowMs < this._readinessCache.expiresAt) {
+      return this._readinessCache.value;
+    }
+
+    const cacheAndReturn = (value, ttlMs) => {
+      this._readinessCache = { value, expiresAt: Date.now() + ttlMs };
+      return value;
+    };
+
+    if (!this.apiUrl || (!this.apiKey && !this.authToken && this.apiUrl.includes("rapidapi.com"))) {
+      return cacheAndReturn({
+        configured: false,
+        ready: false,
+        provider: "judge0",
+        reason: "Judge0 execution provider is not configured. Provide JUDGE0_API_KEY in server environment."
+      }, 5000);
+    }
+
+    let apiHost = "";
+    try {
+      apiHost = new URL(this.apiUrl).host;
+    } catch {
+      return cacheAndReturn({
+        configured: false,
+        ready: false,
+        provider: "judge0",
+        reason: "Judge0 API URL configuration is invalid."
+      }, 5000);
+    }
+
+    const probeUrl = `${this.apiUrl.replace(/\/+$/, "")}/languages`;
+    let res;
+    try {
+      const fetchOptions = {
+        method: "GET",
+        headers: this._buildHeaders(apiHost)
+      };
+      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+        fetchOptions.signal = AbortSignal.timeout(Math.max(500, Number(timeoutMs) || 3000));
+      }
+      res = await fetch(probeUrl, fetchOptions);
+    } catch (err) {
+      const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
+      return cacheAndReturn({
+        configured: true,
+        ready: false,
+        provider: "judge0",
+        reason: isTimeout
+          ? "Judge0 execution service timed out during readiness check."
+          : "Judge0 execution service endpoint is unreachable."
+      }, 5000);
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      await res.text().catch(() => "");
+      return cacheAndReturn({
+        configured: true,
+        ready: false,
+        provider: "judge0",
+        reason: `Judge0 credentials were rejected (HTTP ${res.status}).`
+      }, 5000);
+    }
+
+    if (res.status === 429) {
+      await res.text().catch(() => "");
+      return cacheAndReturn({
+        configured: true,
+        ready: false,
+        provider: "judge0",
+        reason: "Judge0 API quota exceeded (HTTP 429)."
+      }, 5000);
+    }
+
+    if (!res.ok) {
+      await res.text().catch(() => "");
+      return cacheAndReturn({
+        configured: true,
+        ready: false,
+        provider: "judge0",
+        reason: `Judge0 readiness check failed (HTTP ${res.status}).`
+      }, 5000);
+    }
+
+    if (typeof res.json === "function") {
+      try {
+        const langs = await res.json();
+        if (Array.isArray(langs) && langs.length > 0) {
+          const availableIds = new Set(langs.map(l => Number(l?.id)).filter(Number.isFinite));
+          const required = [
+            ["python3", JUDGE0_LANGUAGE_MAP.python3],
+            ["javascript", JUDGE0_LANGUAGE_MAP.javascript],
+            ["java", JUDGE0_LANGUAGE_MAP.java],
+            ["cpp", JUDGE0_LANGUAGE_MAP.cpp]
+          ];
+          const missing = required.filter(([, id]) => !availableIds.has(id)).map(([name]) => name);
+          if (missing.length > 0) {
+            return cacheAndReturn({
+              configured: true,
+              ready: false,
+              provider: "judge0",
+              reason: `Judge0 endpoint is missing required language mappings: ${missing.join(", ")}.`
+            }, 5000);
+          }
+        }
+      } catch {
+        // Non-JSON or empty body on /languages is tolerated if submission probe succeeds below.
+      }
+    }
+
+    // End-to-end submission probe using a small server-owned harmless snippet (never user code).
+    const probe = await this.execute({
+      wrappedCode: 'print("ready")',
+      language: "python3",
+      timeoutMs: Math.max(1000, Math.min(Number(timeoutMs) || 4000, LIMITS.DEFAULT_TIMEOUT_MS))
+    });
+    if (probe?.status !== "completed" || String(probe.stdout || "").trim() !== "ready") {
+      return cacheAndReturn({
+        configured: true,
+        ready: false,
+        provider: "judge0",
+        reason: probe?.stderr || `Judge0 submission probe failed (${probe?.status || "unknown"}).`
+      }, 5000);
+    }
+
+    return cacheAndReturn({
+      configured: true,
+      ready: true,
+      provider: "judge0",
+      reason: null
+    }, 15000);
   }
 
   async execute({ wrappedCode, language, stdinText = "", timeoutMs } = {}) {
@@ -881,10 +1028,15 @@ class Judge0ExecutionProvider {
 
     if (!res.ok) {
       await res.text().catch(() => "");
+      const msg = res.status === 429
+        ? "Judge0 API quota exceeded (HTTP 429)."
+        : (res.status === 401 || res.status === 403)
+          ? `Judge0 credentials were rejected (HTTP ${res.status}).`
+          : `Judge0 execution service returned HTTP ${res.status}.`;
       return {
         status: "unavailable",
         stdout: "",
-        stderr: `Judge0 execution service returned HTTP ${res.status}.`,
+        stderr: msg,
         compileOutput: null,
         executionTimeMs: 0,
         memoryKb: null,
@@ -919,8 +1071,43 @@ class Judge0ExecutionProvider {
       };
     }
 
-    const rawStatusId = data.status?.id;
-    const statusId = Number.isFinite(Number(rawStatusId)) ? Number(rawStatusId) : null; // 3: Accepted, 6: Compilation Error, 5: TLE, etc.
+    // Async polling fallback when Judge0 returns queued (1) or processing (2) with a submission token.
+    let rawStatusId = data.status?.id;
+    let statusId = Number.isFinite(Number(rawStatusId)) ? Number(rawStatusId) : null;
+    if (data.token && (statusId === 1 || statusId === 2 || statusId === null)) {
+      const pollDeadline = Date.now() + httpTimeoutMs;
+      const pollUrl = `${this.apiUrl.replace(/\/+$/, "")}/submissions/${encodeURIComponent(data.token)}?base64_encoded=false`;
+      while ((statusId === 1 || statusId === 2 || statusId === null) && Date.now() < pollDeadline) {
+        await new Promise(r => setTimeout(r, 300));
+        try {
+          const pollOpts = { method: "GET", headers };
+          if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+            pollOpts.signal = AbortSignal.timeout(Math.max(500, pollDeadline - Date.now()));
+          }
+          const pollRes = await fetch(pollUrl, pollOpts);
+          if (!pollRes.ok) break;
+          const pollData = await pollRes.json();
+          if (pollData && typeof pollData === "object") {
+            data = pollData;
+            rawStatusId = data.status?.id;
+            statusId = Number.isFinite(Number(rawStatusId)) ? Number(rawStatusId) : null;
+          }
+        } catch {
+          break;
+        }
+      }
+      if (statusId === 1 || statusId === 2) {
+        return {
+          status: "time_limit_exceeded",
+          stdout: "",
+          stderr: "Remote execution timed out while Judge0 submission remained queued/processing.",
+          compileOutput: null,
+          executionTimeMs: effectiveTimeoutMs,
+          memoryKb: null,
+          exitCode: 1
+        };
+      }
+    }
     const stdout = typeof data.stdout === "string" ? data.stdout : "";
     const stderr = typeof data.stderr === "string" ? data.stderr : "";
     const compileOutput = typeof data.compile_output === "string" ? data.compile_output : null;
@@ -964,6 +1151,15 @@ class UnavailableExecutionProvider {
   constructor(reason = "Remote code execution service is not configured for production.") {
     this.name = "unavailable";
     this.reason = reason;
+  }
+
+  async checkReadiness() {
+    return {
+      configured: false,
+      ready: false,
+      provider: "unavailable",
+      reason: this.reason
+    };
   }
 
   async execute() {

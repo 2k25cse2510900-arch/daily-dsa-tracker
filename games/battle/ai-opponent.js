@@ -33,13 +33,18 @@ function getAiProgressSnapshot({ difficulty = "Medium", startedAt, now = new Dat
   const cfg = STRATEGY_CONFIG[diff];
   const elapsedMs = Math.max(0, new Date(now).getTime() - new Date(startedAt).getTime());
   const pct = Math.min(100, Math.round((elapsedMs / cfg.simulatedSolveMs) * 100));
-  const status = elapsedMs >= cfg.simulatedSolveMs ? "Submitted (Hidden)" : elapsedMs > 12000 ? "Coding & Testing…" : "Reading Problem…";
+  const status = elapsedMs >= cfg.simulatedSolveMs
+    ? "Solution Locked Until Reveal"
+    : elapsedMs > 12000
+      ? "Preparing Solution (Locked)"
+      : "Simulated Opponent Active";
   return {
     difficulty: diff,
     strategyLabel: cfg.label,
     progressPercent: pct,
     status,
-    submitted: elapsedMs >= cfg.simulatedSolveMs
+    submitted: elapsedMs >= cfg.simulatedSolveMs,
+    simulated: true
   };
 }
 

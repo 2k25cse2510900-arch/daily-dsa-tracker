@@ -89,39 +89,79 @@ async function refundBattleEntryFee(db, { memberId, matchId, fee, now = new Date
   const ledger = db.collection("characterVerseRewardLedger");
   const refundTxId = `dsa-battle:refund:${matchId}`;
 
-  const existing = await ledger.findOne({ _id: refundTxId });
-  if (existing) {
+  const ledgerDoc = {
+    _id: refundTxId,
+    transactionId: refundTxId,
+    memberId,
+    transactionType: "reward",
+    category: "dsa-battle-refund",
+    amount: safeFee,
+    status: "applied",
+    metadata: { matchId },
+    createdAt: now,
+    appliedAt: now
+  };
+
+  if (typeof db?.client?.startSession === "function") {
+    const session = db.client.startSession();
+    try {
+      let txResult = null;
+      await session.withTransaction(async () => {
+        const upsertRes = await ledger.updateOne(
+          { _id: refundTxId },
+          { $setOnInsert: ledgerDoc },
+          { upsert: true, session }
+        );
+        const inserted = upsertRes?.upsertedCount === 1 || Boolean(upsertRes?.upsertedId);
+        if (!inserted) {
+          const profile = await profiles.findOne({ _id: memberId }, { session });
+          txResult = { ok: true, refunded: safeFee, balance: Number(profile?.wallet?.coins || 0), idempotentReplay: true };
+          return;
+        }
+        const updated = await profiles.findOneAndUpdate(
+          { _id: memberId },
+          { $inc: { "wallet.coins": safeFee }, $set: { updatedAt: now } },
+          { returnDocument: "after", session }
+        );
+        const updatedDoc = updated?.value ?? updated;
+        txResult = { ok: true, refunded: safeFee, balance: Number(updatedDoc?.wallet?.coins || 0) };
+      });
+      return txResult;
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  const upsertRes = await ledger.updateOne(
+    { _id: refundTxId },
+    { $setOnInsert: { ...ledgerDoc, status: "pending", appliedAt: null } },
+    { upsert: true }
+  );
+
+  const inserted = upsertRes?.upsertedCount === 1 || Boolean(upsertRes?.upsertedId);
+  if (!inserted) {
     const profile = await ensureProfile(profiles, memberId, now);
     return { ok: true, refunded: safeFee, balance: Number(profile?.wallet?.coins || 0), idempotentReplay: true };
   }
 
-  const updated = await profiles.findOneAndUpdate(
-    { _id: memberId },
-    { $inc: { "wallet.coins": safeFee }, $set: { updatedAt: now } },
-    { returnDocument: "after" }
-  );
-  const updatedDoc = updated?.value ?? updated;
-
-  await ledger.updateOne(
-    { _id: refundTxId },
-    {
-      $setOnInsert: {
-        _id: refundTxId,
-        transactionId: refundTxId,
-        memberId,
-        transactionType: "reward",
-        category: "dsa-battle-refund",
-        amount: safeFee,
-        status: "applied",
-        metadata: { matchId },
-        createdAt: now,
-        appliedAt: now
-      }
-    },
-    { upsert: true }
-  );
-
-  return { ok: true, refunded: safeFee, balance: Number(updatedDoc?.wallet?.coins || 0) };
+  try {
+    const updated = await profiles.findOneAndUpdate(
+      { _id: memberId },
+      { $inc: { "wallet.coins": safeFee }, $set: { updatedAt: now } },
+      { returnDocument: "after" }
+    );
+    const updatedDoc = updated?.value ?? updated;
+    await ledger.updateOne(
+      { _id: refundTxId },
+      { $set: { status: "applied", appliedAt: now } }
+    );
+    return { ok: true, refunded: safeFee, balance: Number(updatedDoc?.wallet?.coins || 0) };
+  } catch (err) {
+    if (typeof ledger.deleteOne === "function") {
+      await ledger.deleteOne({ _id: refundTxId, status: "pending" }).catch(() => {});
+    }
+    throw err;
+  }
 }
 
 module.exports = {

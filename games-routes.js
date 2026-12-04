@@ -15,9 +15,12 @@ function createGamesRouter({ memberOnly, getDb, battleServiceFor }) {
         getMemberWalletBalance(db, req.member.id),
         loadPlayerCharacterAppearance(db, req.member.id)
       ]);
+      const execAvail = await battleServiceFor().getExecutionAvailability();
       res.json({
         coins: wallet.coins,
         entryFee: getBattleEntryFee(),
+        executionAvailable: execAvail.available,
+        executionReason: execAvail.reason,
         character,
         games: [
           {
