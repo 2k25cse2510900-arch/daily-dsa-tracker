@@ -19,7 +19,7 @@ test("one verified daily Done earns exactly 5 coins", () => {
 test("a complete required week earns daily rewards plus one perfect-week reward", () => {
   const value = report({ "1": { daily: { "member-1": allDays() } }, "2": { daily: { "member-1": ["blank", "blank", "blank", "blank", "blank", "blank"] } } });
   assert.equal(value.members[0].totals.dailySubmission, 30);
-  assert.equal(value.members[0].totals.perfectWeek, 10);
+  assert.equal(value.members[0].totals.perfectWeek, 20);
 });
 
 test("an incomplete week never receives a perfect-week reward and configured non-working slots are excluded", () => {
@@ -82,7 +82,7 @@ test("a full week with all 6 daily submissions and 2 concepts done earns exact 8
     currentDate: "2026-08-31"
   });
   assert.equal(value.members[0].totals.dailySubmission, 30);
-  assert.equal(value.members[0].totals.perfectWeek, 10);
+  assert.equal(value.members[0].totals.perfectWeek, 20);
   assert.equal(value.members[0].totals.exactScore, 10);
-  assert.equal(value.members[0].totals.coins, 50);
+  assert.equal(value.members[0].totals.coins, 60);
 });

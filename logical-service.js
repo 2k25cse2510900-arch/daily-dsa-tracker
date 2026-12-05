@@ -25,7 +25,7 @@ const {
 const DEFAULT_LOGICAL_SETTINGS = Object.freeze({
   _id: "logical_building_config",
   dailyRewardCap: 100,
-  rewardsByDifficulty: { Easy: 3, Medium: 5, Hard: 8 },
+  rewardsByDifficulty: { Easy: 10, Medium: 25, Hard: 50 },
   unlockCostsByDifficulty: { Easy: 5, Medium: 10, Hard: 15 }
 });
 
@@ -407,13 +407,17 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     if (!existing) {
       return structuredClone(DEFAULT_LOGICAL_SETTINGS);
     }
+    const storedRewards = existing.rewardsByDifficulty || {};
+    const isLegacyDefaults = storedRewards.Easy === 3 && storedRewards.Medium === 5 && storedRewards.Hard === 8;
     return {
       _id: DEFAULT_LOGICAL_SETTINGS._id,
       dailyRewardCap: Number.isInteger(existing.dailyRewardCap) ? existing.dailyRewardCap : DEFAULT_LOGICAL_SETTINGS.dailyRewardCap,
-      rewardsByDifficulty: {
-        ...DEFAULT_LOGICAL_SETTINGS.rewardsByDifficulty,
-        ...(existing.rewardsByDifficulty || {})
-      },
+      rewardsByDifficulty: isLegacyDefaults
+        ? { ...DEFAULT_LOGICAL_SETTINGS.rewardsByDifficulty }
+        : {
+            ...DEFAULT_LOGICAL_SETTINGS.rewardsByDifficulty,
+            ...storedRewards
+          },
       unlockCostsByDifficulty: {
         ...DEFAULT_LOGICAL_SETTINGS.unlockCostsByDifficulty,
         ...(existing.unlockCostsByDifficulty || {})
@@ -741,7 +745,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     return sanitizeAttempt(doc, unlockedSet, wallet?.coins ?? 0);
   }
 
-  async function recordAttemptProgress(db, { userId, snap, evaluation, coinsEarned, newScore, timestamp }) {
+  async function recordAttemptProgress(db, { userId, snap, evaluation, coinsEarned, newScore, timestamp, countsAsSolved = true }) {
     const progressCol = db.collection("dsaLogicalProgress");
     const existing = (await progressCol.findOne({ _id: userId })) || emptyProgressDoc(userId);
     const byCategory = existing.byCategory || emptyCategoryProgress();
@@ -768,7 +772,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
       totalAttempted += 1;
       catStats.attempted = (catStats.attempted || 0) + 1;
 
-      if (evaluation.isCorrect) {
+      if (evaluation.isCorrect && countsAsSolved) {
         totalCorrect += 1;
         catStats.correct = (catStats.correct || 0) + 1;
         currentStreak += 1;
@@ -782,7 +786,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
             catStats.byDifficulty[snap.difficulty] += 1;
           }
         }
-      } else {
+      } else if (!evaluation.isCorrect) {
         totalIncorrect += 1;
         catStats.incorrect = (catStats.incorrect || 0) + 1;
         currentStreak = 0;
@@ -875,8 +879,12 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     let alreadyRewarded = false;
     let capReached = false;
     let walletBalance = null;
+    const solutionAlreadyUnlocked = Boolean(
+      await db.collection("dsaLogicalUnlocks").findOne({ _id: `${userId}:${snap.questionId}` })
+    );
+    const countsAsSolved = evaluation.isCorrect === true && !solutionAlreadyUnlocked;
 
-    if (evaluation.isCorrect === true) {
+    if (countsAsSolved) {
       const rewardAmt = snap.rewardCoins ?? resolveQuestionEconomics(snap, settings).rewardCoins;
       const creditRes = await creditLogicalSolveReward(db, {
         memberId: userId,
@@ -902,10 +910,11 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
       submittedAnswer: evaluation.submittedAnswer,
       isCorrect: evaluation.isCorrect,
       reviewStatus: evaluation.reviewStatus,
-      pointsAwarded: evaluation.pointsAwarded,
+      pointsAwarded: countsAsSolved ? evaluation.pointsAwarded : 0,
       coinsEarned,
       alreadyRewarded,
       capReached,
+      solutionUnlockedBeforeSubmit: solutionAlreadyUnlocked,
       answeredAt: timestamp
     };
 
@@ -950,7 +959,8 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
       evaluation,
       coinsEarned,
       newScore: nextScore,
-      timestamp
+      timestamp,
+      countsAsSolved: !solutionAlreadyUnlocked
     });
 
     const qIds = (doc.questionSnapshots || []).map((s) => s.questionId);

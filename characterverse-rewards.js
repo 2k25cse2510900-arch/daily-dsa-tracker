@@ -3,7 +3,7 @@
 // Rewards are deliberately calculated from server-owned tracker documents only.
 // There is currently no contest/PDF collection in this application; do not add
 // contest rewards until a separately verified source is introduced.
-const REWARDS = Object.freeze({ daily: 5, perfectWeek: 10, exactScore: 10, contestPdf: 10, perfectContest: 10 });
+const REWARDS = Object.freeze({ daily: 5, perfectWeek: 20, exactScore: 10, contestPdf: 10, perfectContest: 10 });
 const WEEK_ONE_MONDAY = Date.UTC(2026, 6, 27);
 
 function dateForSlot(week, slot) {
@@ -128,13 +128,17 @@ async function applyReward({ profiles, ledger, event, batchId = null, now = new 
   return ledger.findOne({ _id: event.eventKey });
 }
 
-async function awardTrustedDaily({ db, memberId, week, slot, scheduledSlots, ensureProfile, now = new Date() }) {
-  if (!scheduledSlots(week).includes(slot)) return [];
+async function awardTrustedDaily({ db, memberId, week, slot, scheduledSlots, ensureProfile, groupId = null, now = new Date() }) {
+  const slots = typeof scheduledSlots === "function" ? scheduledSlots(week) : [];
+  if (!slots.includes(slot)) return [];
   await ensureProfile(db.collection("characterVerseProfiles"), memberId, now);
   const events = [dailyEvent(memberId, week, slot)];
-  const dashboard = await db.collection("dashboard").findOne({ _id: "shared" }, { projection: { weeks: 1 } });
+  const primaryDocId = groupId && groupId !== "legacy-dsa-group" ? groupId : "shared";
+  let dashboard = await db.collection("dashboard").findOne({ _id: primaryDocId }, { projection: { weeks: 1 } });
+  if (!dashboard && primaryDocId === "shared") {
+    dashboard = await db.collection("dashboard").findOne({ _id: "legacy-dsa-group" }, { projection: { weeks: 1 } });
+  }
   const statuses = dashboard?.weeks?.[String(week)]?.daily?.[memberId];
-  const slots = scheduledSlots(week);
   if (isCompletedWeek({ statuses, slots })) events.push(weekEvent(memberId, week));
   return Promise.all(events.map(event => applyReward({ profiles: db.collection("characterVerseProfiles"), ledger: db.collection("characterVerseRewardLedger"), event, now })));
 }

@@ -4,12 +4,17 @@ const { ensureProfile, publicProfile } = require("../../characterverse-profiles"
 
 /**
  * Server-side entry fee configuration for DSA Battle.
- * Defaults to 0 during Phase 1 development until a production coin price is approved.
+ * Defaults to 10 coins per match.
  * Override via environment variable DSA_BATTLE_ENTRY_FEE (non-negative integer).
  */
 function getBattleEntryFee() {
-  const raw = Number.parseInt(process.env.DSA_BATTLE_ENTRY_FEE || "0", 10);
-  return Number.isInteger(raw) && raw >= 0 ? raw : 0;
+  const raw = Number.parseInt(process.env.DSA_BATTLE_ENTRY_FEE ?? "10", 10);
+  return Number.isInteger(raw) && raw >= 0 ? raw : 10;
+}
+
+function getBattleWinReward() {
+  const raw = Number.parseInt(process.env.DSA_BATTLE_WIN_REWARD ?? "50", 10);
+  return Number.isInteger(raw) && raw >= 0 ? raw : 50;
 }
 
 function getQuizEntryFee() {
@@ -17,10 +22,31 @@ function getQuizEntryFee() {
   return Number.isInteger(raw) && raw >= 0 ? raw : 0;
 }
 
-function getFindBallRewardCoins() {
+const FIND_BALL_REWARDS_BY_DIFFICULTY = Object.freeze({
+  Easy: 5,
+  Medium: 15,
+  Hard: 30
+});
+
+function getFindBallRewardCoins(difficulty = null) {
+  if (difficulty && Object.prototype.hasOwnProperty.call(FIND_BALL_REWARDS_BY_DIFFICULTY, difficulty)) {
+    return FIND_BALL_REWARDS_BY_DIFFICULTY[difficulty];
+  }
   const raw = Number.parseInt(process.env.DSA_FIND_BALL_REWARD_COINS || "0", 10);
   return Number.isInteger(raw) && raw >= 0 ? raw : 0;
 }
+
+function getLearningCoachTopicRewardCoins(topicNumber) {
+  const num = Number(topicNumber);
+  if (!Number.isInteger(num) || num < 1 || num > 23) return 0;
+  return 15 + (num - 1) * 10;
+}
+
+const NUMBER_RUSH_MILESTONES = Object.freeze([
+  { threshold: 40, coins: 10 },
+  { threshold: 45, coins: 15 },
+  { threshold: 50, coins: 25 }
+]);
 
 async function getMemberWalletBalance(db, memberId) {
   const profile = await ensureProfile(db.collection("characterVerseProfiles"), memberId);
@@ -182,24 +208,43 @@ async function refundQuizEntryFee(db, { memberId, attemptId, fee = getQuizEntryF
   return refundBattleEntryFee(db, { memberId, matchId: `quiz:${attemptId}`, fee, now });
 }
 
-async function creditFindBallReward(db, { memberId, attemptId, coins = getFindBallRewardCoins(), now = new Date() }) {
-  const safeCoins = Math.max(0, Number(coins) || 0);
-  if (safeCoins === 0) return { ok: true, credited: 0 };
-
+/**
+ * Atomically and idempotently credits an account-level reward to the member's
+ * existing CharacterVerse wallet and ledger.
+ */
+async function creditAccountReward(db, {
+  memberId,
+  transactionId,
+  category,
+  coins,
+  reason = null,
+  metadata = {},
+  now = new Date()
+}) {
+  if (!memberId || typeof memberId !== "string") {
+    throw new Error("Valid memberId is required for reward credit.");
+  }
+  if (!transactionId || typeof transactionId !== "string") {
+    throw new Error("Valid transactionId is required for reward credit.");
+  }
+  const safeCoins = Math.max(0, Math.floor(Number(coins) || 0));
   const profiles = db.collection("characterVerseProfiles");
   const ledger = db.collection("characterVerseRewardLedger");
-  const rewardTxId = `dsa-find-ball:reward:${attemptId}`;
-  await ensureProfile(profiles, memberId, now);
+  const profile = await ensureProfile(profiles, memberId, now);
+  if (safeCoins === 0) {
+    return { ok: true, credited: 0, balance: Number(profile?.wallet?.coins || 0), transactionId: null };
+  }
 
   const ledgerDoc = {
-    _id: rewardTxId,
-    transactionId: rewardTxId,
+    _id: transactionId,
+    transactionId,
     memberId,
     transactionType: "reward",
-    category: "dsa-find-ball-reward",
+    category,
     amount: safeCoins,
+    reason: reason || category,
     status: "applied",
-    metadata: { attemptId },
+    metadata,
     createdAt: now,
     appliedAt: now
   };
@@ -209,11 +254,18 @@ async function creditFindBallReward(db, { memberId, attemptId, coins = getFindBa
     try {
       let txRes = null;
       await session.withTransaction(async () => {
-        const upsertRes = await ledger.updateOne({ _id: rewardTxId }, { $setOnInsert: ledgerDoc }, { upsert: true, session });
+        const upsertRes = await ledger.updateOne({ _id: transactionId }, { $setOnInsert: ledgerDoc }, { upsert: true, session });
         const inserted = upsertRes?.upsertedCount === 1 || Boolean(upsertRes?.upsertedId);
         if (!inserted) {
           const prof = await profiles.findOne({ _id: memberId }, { session });
-          txRes = { ok: true, credited: safeCoins, balance: Number(prof?.wallet?.coins || 0), idempotentReplay: true };
+          txRes = {
+            ok: true,
+            credited: 0,
+            alreadyRewarded: true,
+            idempotentReplay: true,
+            balance: Number(prof?.wallet?.coins || 0),
+            transactionId
+          };
           return;
         }
         const updated = await profiles.findOneAndUpdate(
@@ -222,7 +274,7 @@ async function creditFindBallReward(db, { memberId, attemptId, coins = getFindBa
           { returnDocument: "after", session }
         );
         const updatedDoc = updated?.value ?? updated;
-        txRes = { ok: true, credited: safeCoins, balance: Number(updatedDoc?.wallet?.coins || 0) };
+        txRes = { ok: true, credited: safeCoins, balance: Number(updatedDoc?.wallet?.coins || 0), transactionId };
       });
       return txRes;
     } finally {
@@ -231,23 +283,108 @@ async function creditFindBallReward(db, { memberId, attemptId, coins = getFindBa
   }
 
   const upsertRes = await ledger.updateOne(
-    { _id: rewardTxId },
+    { _id: transactionId },
     { $setOnInsert: { ...ledgerDoc, status: "pending", appliedAt: null } },
     { upsert: true }
   );
   const inserted = upsertRes?.upsertedCount === 1 || Boolean(upsertRes?.upsertedId);
   if (!inserted) {
     const prof = await ensureProfile(profiles, memberId, now);
-    return { ok: true, credited: safeCoins, balance: Number(prof?.wallet?.coins || 0), idempotentReplay: true };
+    return {
+      ok: true,
+      credited: 0,
+      alreadyRewarded: true,
+      idempotentReplay: true,
+      balance: Number(prof?.wallet?.coins || 0),
+      transactionId
+    };
   }
-  const updated = await profiles.findOneAndUpdate(
-    { _id: memberId },
-    { $inc: { "wallet.coins": safeCoins }, $set: { updatedAt: now } },
-    { returnDocument: "after" }
-  );
-  const updatedDoc = updated?.value ?? updated;
-  await ledger.updateOne({ _id: rewardTxId }, { $set: { status: "applied", appliedAt: now } });
-  return { ok: true, credited: safeCoins, balance: Number(updatedDoc?.wallet?.coins || 0) };
+  try {
+    const updated = await profiles.findOneAndUpdate(
+      { _id: memberId },
+      { $inc: { "wallet.coins": safeCoins }, $set: { updatedAt: now } },
+      { returnDocument: "after" }
+    );
+    const updatedDoc = updated?.value ?? updated;
+    await ledger.updateOne({ _id: transactionId }, { $set: { status: "applied", appliedAt: now } });
+    return { ok: true, credited: safeCoins, balance: Number(updatedDoc?.wallet?.coins || 0), transactionId };
+  } catch (err) {
+    if (typeof ledger.deleteOne === "function") {
+      await ledger.deleteOne({ _id: transactionId, status: "pending" }).catch(() => {});
+    }
+    throw err;
+  }
+}
+
+async function creditBattleWinReward(db, { memberId, matchId, coins = getBattleWinReward(), now = new Date() }) {
+  return creditAccountReward(db, {
+    memberId,
+    transactionId: `dsa-battle:win:${matchId}`,
+    category: "dsa-battle-win",
+    coins,
+    reason: `DSA Battle win reward (${matchId})`,
+    metadata: { matchId },
+    now
+  });
+}
+
+async function creditLearningCoachTopicReward(db, { memberId, topicId, topicNumber, now = new Date() }) {
+  const coins = getLearningCoachTopicRewardCoins(topicNumber);
+  if (coins <= 0) {
+    const prof = await ensureProfile(db.collection("characterVerseProfiles"), memberId, now);
+    return { ok: true, credited: 0, balance: Number(prof?.wallet?.coins || 0), transactionId: null };
+  }
+  return creditAccountReward(db, {
+    memberId,
+    transactionId: `dsa-learning-coach:topic:${memberId}:${topicId}`,
+    category: "dsa-learning-coach-topic",
+    coins,
+    reason: `Learning Coach Topic ${topicNumber} completed (${topicId})`,
+    metadata: { topicId, topicNumber },
+    now
+  });
+}
+
+async function creditNumberRushMilestones(db, { memberId, attemptId, score, now = new Date() }) {
+  const safeScore = Math.max(0, Math.floor(Number(score) || 0));
+  const awarded = [];
+  let totalCredited = 0;
+  let latestBalance = null;
+  for (const m of NUMBER_RUSH_MILESTONES) {
+    if (safeScore < m.threshold) continue;
+    const res = await creditAccountReward(db, {
+      memberId,
+      transactionId: `dsa-number-rush:milestone:${memberId}:${m.threshold}`,
+      category: "dsa-number-rush-milestone",
+      coins: m.coins,
+      reason: `Number Rush milestone ${m.threshold} reached`,
+      metadata: { attemptId, threshold: m.threshold, score: safeScore },
+      now
+    });
+    if (res.credited > 0) {
+      totalCredited += res.credited;
+      awarded.push({ threshold: m.threshold, coins: res.credited, transactionId: res.transactionId });
+    }
+    if (Number.isFinite(res.balance)) latestBalance = res.balance;
+  }
+  if (latestBalance === null) {
+    const w = await getMemberWalletBalance(db, memberId);
+    latestBalance = w.coins;
+  }
+  return { ok: true, credited: totalCredited, milestonesAwarded: awarded, balance: latestBalance };
+}
+
+async function creditFindBallReward(db, { memberId, attemptId, difficulty = null, coins = null, now = new Date() }) {
+  const resolvedCoins = coins !== null && coins !== undefined ? coins : getFindBallRewardCoins(difficulty);
+  return creditAccountReward(db, {
+    memberId,
+    transactionId: `dsa-find-ball:reward:${attemptId}`,
+    category: "dsa-find-ball-reward",
+    coins: resolvedCoins,
+    reason: `Find the Ball perfect attempt (${difficulty || "standard"})`,
+    metadata: { attemptId, difficulty },
+    now
+  });
 }
 
 async function creditLogicalSolveReward(db, { memberId, questionId, attemptId, coins = 0, dailyCap = 100, now = new Date() }) {
@@ -443,13 +580,21 @@ async function chargeLogicalSolutionUnlock(db, { memberId, questionId, cost = 0,
 
 module.exports = {
   getBattleEntryFee,
+  getBattleWinReward,
   getQuizEntryFee,
   getFindBallRewardCoins,
+  getLearningCoachTopicRewardCoins,
+  NUMBER_RUSH_MILESTONES,
+  FIND_BALL_REWARDS_BY_DIFFICULTY,
   getMemberWalletBalance,
+  creditAccountReward,
   chargeBattleEntryFee,
   refundBattleEntryFee,
+  creditBattleWinReward,
   chargeQuizEntryFee,
   refundQuizEntryFee,
+  creditLearningCoachTopicReward,
+  creditNumberRushMilestones,
   creditFindBallReward,
   creditLogicalSolveReward,
   chargeLogicalSolutionUnlock

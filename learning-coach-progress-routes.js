@@ -6,6 +6,12 @@ const { DSA_ARRAYS_SHEET } = require("./learning-coach-arrays-data");
 const { DSA_STRINGS_SHEET } = require("./learning-coach-strings-data");
 const { PRACTICE_SPECS_BY_ID } = require("./learning-coach-practice-specs");
 const { executeCodeSnippet } = require("./code-execution-engine");
+const { DSA_ROADMAP_SHEET } = require("./learning-coach-roadmap-data");
+const { creditLearningCoachTopicReward } = require("./games/shared/wallet-adapter");
+
+const TOPIC_ORDER_BY_ID = new Map(
+  (Array.isArray(DSA_ROADMAP_SHEET) ? DSA_ROADMAP_SHEET : []).map(t => [t.id, t.order])
+);
 
 const TOPIC_TRACKABLE_SETS = {
   "programming-fundamentals": new Set(DSA_FUNDAMENTALS_SHEET.trackableIds),
@@ -132,11 +138,24 @@ function createLearningCoachProgressRouter({ getDb, memberOnly }) {
       const arraysSummary = buildTopicSummary("arrays", byTopic.get("arrays") || []);
       const stringsSummary = buildTopicSummary("strings", byTopic.get("strings") || []);
       const summary = topicId === "programming-fundamentals" ? fundSummary : topicId === "strings" ? stringsSummary : arraysSummary;
+      let reward = null;
+      if (req.body.completed === true && summary.totalCount > 0 && summary.completedCount === summary.totalCount) {
+        const topicNumber = TOPIC_ORDER_BY_ID.get(topicId);
+        if (topicNumber) {
+          reward = await creditLearningCoachTopicReward(db, {
+            memberId: userId,
+            topicId,
+            topicNumber,
+            now
+          }).catch(() => null);
+        }
+      }
       const totalCompleted = fundSummary.completedCount + arraysSummary.completedCount + stringsSummary.completedCount;
       const totalItems = fundSummary.totalCount + arraysSummary.totalCount + stringsSummary.totalCount;
       return res.json({
         ok: true,
         ...summary,
+        ...(reward ? { reward } : {}),
         overall: {
           completedCount: totalCompleted,
           totalCount: totalItems,

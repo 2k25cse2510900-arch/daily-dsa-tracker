@@ -2082,10 +2082,13 @@ function currentActivityDate() {
   return effectiveActivityDate(Date.now() / 1000, "Asia/Kolkata");
 }
 
-async function setVerifiedDailyDone(memberId, week, slot) {
+async function setVerifiedDailyDone(memberId, week, slot, options) {
+  const { groupId = "legacy-dsa-group", group = null } = options || {};
+  const targetDocId = groupId && groupId !== "legacy-dsa-group" ? groupId : "shared";
+  const scheduleFn = group ? (w => scheduledSlotsForGroup(w, group)) : scheduledSlots;
   const field = `weeks.${week}.daily.${memberId}`;
   for (let retry = 0; retry < 3; retry++) {
-    const document = await db.collection("dashboard").findOne({ _id: "shared" });
+    const document = await db.collection("dashboard").findOne({ _id: targetDocId });
     if (!document) throw new Error("DASHBOARD_NOT_INITIALIZED");
     const saved = document.weeks?.[String(week)]?.daily?.[memberId];
     let current;
@@ -2093,15 +2096,15 @@ async function setVerifiedDailyDone(memberId, week, slot) {
     else if (saved === undefined) current = Array(6).fill(null);
     else throw new Error("INVALID_DAILY_TRACKER");
     if (current[slot] === "done") {
-      await awardTrustedDaily({ db, memberId, week, slot, scheduledSlots, ensureProfile: ensureCharacterVerseProfile });
+      await awardTrustedDaily({ db, memberId, week, slot, scheduledSlots: scheduleFn, groupId, ensureProfile: ensureCharacterVerseProfile });
       return false;
     }
     const updated = current.slice();
     updated[slot] = "done";
     const filter = saved === undefined ? { [field]: { $exists: false } } : { [field]: saved };
-    const result = await db.collection("dashboard").updateOne({ _id: "shared", ...filter }, { $set: { [field]: updated, updatedAt: new Date() } });
+    const result = await db.collection("dashboard").updateOne({ _id: targetDocId, ...filter }, { $set: { [field]: updated, updatedAt: new Date() } });
     if (result.modifiedCount === 1) {
-      await awardTrustedDaily({ db, memberId, week, slot, scheduledSlots, ensureProfile: ensureCharacterVerseProfile });
+      await awardTrustedDaily({ db, memberId, week, slot, scheduledSlots: scheduleFn, groupId, ensureProfile: ensureCharacterVerseProfile });
       return true;
     }
   }

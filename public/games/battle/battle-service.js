@@ -11,7 +11,7 @@ const { selectMatchProblems, getProblemById, sanitizeProblemForActiveRound } = r
 const { scoreBattleSubmission, explainEfficiencyComparison } = require("./scoring");
 const { normalizeDifficulty, getAiProgressSnapshot, getAiSubmissionForProblem } = require("./ai-opponent");
 const { loadPlayerCharacterAppearance, getAiOpponentAppearance } = require("../shared/character-adapter");
-const { getBattleEntryFee, chargeBattleEntryFee, refundBattleEntryFee } = require("../shared/wallet-adapter");
+const { getBattleEntryFee, getBattleWinReward, chargeBattleEntryFee, refundBattleEntryFee, creditBattleWinReward } = require("../shared/wallet-adapter");
 
 const DEFAULT_ROUND_DURATION_MS = 5 * 60 * 1000;
 const BATTLE_LANGUAGES = Object.freeze(["python3", "javascript", "java", "cpp"]);
@@ -564,7 +564,16 @@ function createBattleService({ db, executionProvider = null, evaluateRunner = nu
       }
 
       const updatedDoc = await matchesCol().findOne({ _id: freshDoc._id });
-      return sanitizeMatchForClient(updatedDoc, finalizeTs);
+      const sanitized = sanitizeMatchForClient(updatedDoc, finalizeTs);
+      if (isLastRound && evaluationStatus === "verified" && sanitized.matchWinner === "user") {
+        await creditBattleWinReward(db, {
+          memberId: updatedDoc.userId,
+          matchId: updatedDoc._id,
+          coins: getBattleWinReward(),
+          now: finalizeTs
+        }).catch(() => {});
+      }
+      return sanitized;
     })().finally(() => {
       roundFinalizeLocks.delete(lockKey);
     });

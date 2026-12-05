@@ -4,7 +4,7 @@ const crypto = require("node:crypto");
 const { generateNumberRushLayout } = require("./games/memory/number-rush/number-layout");
 const { calculateAccuracy, isBetterPersonalBest } = require("./games/memory/number-rush/number-scoring");
 const { CUP_DIFFICULTY_CONFIG, normalizeCupDifficulty, generateCupGameConfig } = require("./games/memory/find-the-ball/cup-engine");
-const { getFindBallRewardCoins, creditFindBallReward } = require("./games/shared/wallet-adapter");
+const { getFindBallRewardCoins, creditFindBallReward, creditNumberRushMilestones } = require("./games/shared/wallet-adapter");
 
 const DEFAULT_DURATION_SEC = 60;
 const TOTAL_NUMBERS = 50;
@@ -182,6 +182,26 @@ function createMemoryService({ db, now = () => new Date(), durationSec = DEFAULT
         }
       }
     );
+
+    if (writeRes?.matchedCount && (status === "completed" || status === "timed_out") && completedCount >= 40) {
+      const milestoneRes = await creditNumberRushMilestones(db, {
+        memberId: doc.userId,
+        attemptId: doc._id,
+        score: completedCount,
+        now: ts
+      }).catch(() => null);
+      if (milestoneRes) {
+        await attemptsCol().updateOne(
+          { _id: doc._id },
+          {
+            $set: {
+              rewardCoins: milestoneRes.credited || 0,
+              milestonesAwarded: milestoneRes.milestonesAwarded || []
+            }
+          }
+        ).catch(() => {});
+      }
+    }
 
     const updated = await attemptsCol().findOne({ _id: doc._id });
     return {
@@ -460,7 +480,7 @@ function createMemoryService({ db, now = () => new Date(), durationSec = DEFAULT
     const isPB = points > 0 && (!prevBest || points > prevBest.points || (points === prevBest.points && timeUsedMs < prevBest.timeUsedMs));
     const bestAfter = isPB ? summary : prevBest;
 
-    const configuredReward = getFindBallRewardCoins();
+    const configuredReward = getFindBallRewardCoins(doc.difficulty);
     const rewardCoins = status === "completed" && correctRows === totalRows && configuredReward > 0 ? configuredReward : 0;
 
     const writeRes = await cupAttemptsCol().updateOne(
@@ -483,7 +503,13 @@ function createMemoryService({ db, now = () => new Date(), durationSec = DEFAULT
     );
 
     if (writeRes?.matchedCount && rewardCoins > 0) {
-      await creditFindBallReward(db, { memberId: doc.userId, attemptId: doc._id, coins: rewardCoins, now: ts }).catch(() => {});
+      await creditFindBallReward(db, {
+        memberId: doc.userId,
+        attemptId: doc._id,
+        difficulty: doc.difficulty,
+        coins: rewardCoins,
+        now: ts
+      }).catch(() => {});
     }
 
     const updated = await cupAttemptsCol().findOne({ _id: doc._id });

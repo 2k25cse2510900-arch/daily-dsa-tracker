@@ -242,15 +242,15 @@ test("Find the Ball API: Easy/Medium/Hard gameplay, answer-key hiding, partial s
       assert.equal(hardFinal.body.attempt.status, "completed");
       assert.equal(hardFinal.body.attempt.correctRows, 3);
       assert.equal(hardFinal.body.attempt.points, 100);
-      assert.equal(hardFinal.body.attempt.rewardCoins, 20);
+      assert.equal(hardFinal.body.attempt.rewardCoins, 30);
 
       // Concurrent duplicate reward calls never credit coins twice
       await Promise.all([
-        creditFindBallReward(db, { memberId: "member-cup1", attemptId: hid, coins: 20 }),
-        creditFindBallReward(db, { memberId: "member-cup1", attemptId: hid, coins: 20 })
+        creditFindBallReward(db, { memberId: "member-cup1", attemptId: hid, difficulty: "Hard" }),
+        creditFindBallReward(db, { memberId: "member-cup1", attemptId: hid, difficulty: "Hard" })
       ]);
       const prof = await db.collection("characterVerseProfiles").findOne({ _id: "member-cup1" });
-      assert.equal(prof.wallet.coins, 70); // 50 + 20 once
+      assert.equal(prof.wallet.coins, 80); // 50 + 30 once
     } finally {
       server.closeAllConnections();
       await new Promise(r => server.close(r));
