@@ -54,10 +54,10 @@ function createGamesRouter({ memberOnly, getDb, battleServiceFor, isAdminSession
           {
             id: "memory-sharpening",
             title: "Memory Sharpening",
-            subtitle: "Phase 3A · Number Rush & Cup Tracking",
-            description: "Sharpen visual scanning and working memory. Play Number Rush (1–50) now; Cup Tracking coming soon.",
+            subtitle: "Phase 3 · Number Rush & Find the Ball",
+            description: "Sharpen visual scanning and working memory. Play both Number Rush (1–50) and Find the Ball (3D cup tracking) now.",
             status: "playable",
-            phaseLabel: "Playable · Phase 3A"
+            phaseLabel: "Playable · Phase 3"
           },
           {
             id: "logical-building",

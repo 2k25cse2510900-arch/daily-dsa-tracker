@@ -34,6 +34,12 @@
       assumptions: "",
       imageUrl: "",
       imageAlt: "",
+      mediaType: "none",
+      videoUrl: "",
+      videoPosterUrl: "",
+      videoDurationSec: "",
+      videoTranscript: "",
+      allowReplay: true,
       optionsText: "Option A\nOption B\nOption C\nOption D",
       correctIndex: 0,
       correctAnswer: "",
@@ -60,6 +66,12 @@
       assumptions: q.assumptions || "",
       imageUrl: q.imageUrl || "",
       imageAlt: q.imageAlt || "",
+      mediaType: q.mediaType || (q.videoUrl ? "video" : q.imageUrl ? "image" : "none"),
+      videoUrl: q.videoUrl || "",
+      videoPosterUrl: q.videoPosterUrl || "",
+      videoDurationSec: q.videoDurationSec != null ? String(q.videoDurationSec) : "",
+      videoTranscript: q.videoTranscript || "",
+      allowReplay: q.allowReplay !== false,
       optionsText: Array.isArray(q.options) ? q.options.join("\n") : "",
       correctIndex: Number(q.correctIndex) || 0,
       correctAnswer: q.correctAnswer || "",
@@ -102,6 +114,12 @@
       assumptions: f.assumptions.trim(),
       imageUrl: f.imageUrl.trim(),
       imageAlt: f.imageAlt.trim(),
+      mediaType: f.mediaType || (f.videoUrl.trim() ? "video" : f.imageUrl.trim() ? "image" : "none"),
+      videoUrl: f.videoUrl.trim(),
+      videoPosterUrl: f.videoPosterUrl.trim(),
+      videoDurationSec: f.videoDurationSec === "" ? null : Number(f.videoDurationSec),
+      videoTranscript: f.videoTranscript.trim(),
+      allowReplay: Boolean(f.allowReplay),
       options,
       correctIndex: Number(f.correctIndex) || 0,
       correctAnswer: f.correctAnswer.trim(),
@@ -361,6 +379,32 @@
             <div class="dsa-logical-field">
               <label>Image Alt Text</label>
               <input type="text" class="dsa-logical-input" data-field="imageAlt" value="${esc(f.imageAlt)}" />
+            </div>
+            <div class="dsa-logical-form-grid">
+              <div class="dsa-logical-field">
+                <label>Media Type</label>
+                <select class="dsa-logical-select" data-field="mediaType">
+                  <option value="none" ${f.mediaType === "none" ? "selected" : ""}>Text Only</option>
+                  <option value="image" ${f.mediaType === "image" ? "selected" : ""}>Image Puzzle</option>
+                  <option value="video" ${f.mediaType === "video" ? "selected" : ""}>Video Puzzle</option>
+                </select>
+              </div>
+              <div class="dsa-logical-field">
+                <label>Video URL (/learning-videos/*.mp4, HTTPS MP4/WebM, YouTube, Vimeo)</label>
+                <input type="text" class="dsa-logical-input" data-field="videoUrl" value="${esc(f.videoUrl)}" placeholder="/learning-videos/binary-search.mp4" />
+              </div>
+              <div class="dsa-logical-field">
+                <label>Video Poster URL (optional)</label>
+                <input type="text" class="dsa-logical-input" data-field="videoPosterUrl" value="${esc(f.videoPosterUrl)}" placeholder="/games/logical/assets/vl-01.svg" />
+              </div>
+              <div class="dsa-logical-field">
+                <label>Video Duration (seconds, optional)</label>
+                <input type="number" min="1" max="1800" class="dsa-logical-input" data-field="videoDurationSec" value="${esc(f.videoDurationSec)}" placeholder="e.g. 45" />
+              </div>
+            </div>
+            <div class="dsa-logical-field">
+              <label>Video Transcript / Captions (optional)</label>
+              <textarea class="dsa-logical-textarea" rows="2" data-field="videoTranscript">${esc(f.videoTranscript)}</textarea>
             </div>
             ${f.answerType === "mcq" ? `
               <div class="dsa-logical-form-grid">

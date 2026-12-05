@@ -12,6 +12,46 @@
       .replace(/"/g, "&quot;");
   }
 
+  function gamePreviewSvg(gameId) {
+    if (gameId === "dsa-battle") {
+      return `<svg viewBox="0 0 240 80" aria-hidden="true">
+        <rect x="14" y="14" width="76" height="52" rx="10" fill="rgba(255,122,36,0.16)" stroke="#ff7a24" stroke-width="1.8"/>
+        <text x="52" y="45" text-anchor="middle" font-size="13" font-weight="800" fill="#ffd978">AI BOT</text>
+        <text x="120" y="46" text-anchor="middle" font-size="14" font-weight="900" fill="#ff7a24">VS</text>
+        <rect x="150" y="14" width="76" height="52" rx="10" fill="rgba(255,194,71,0.16)" stroke="#ffc247" stroke-width="1.8"/>
+        <text x="188" y="45" text-anchor="middle" font-size="13" font-weight="800" fill="#ffd978">YOU</text>
+      </svg>`;
+    }
+    if (gameId === "dsa-quiz") {
+      return `<svg viewBox="0 0 240 80" aria-hidden="true">
+        <rect x="20" y="14" width="92" height="22" rx="7" fill="rgba(255,194,71,0.2)" stroke="#ffc247" stroke-width="1.5"/>
+        <rect x="128" y="14" width="92" height="22" rx="7" fill="rgba(255,122,36,0.24)" stroke="#ff7a24" stroke-width="1.8"/>
+        <rect x="20" y="44" width="92" height="22" rx="7" fill="rgba(255,194,71,0.12)" stroke="#746354" stroke-width="1.5"/>
+        <rect x="128" y="44" width="92" height="22" rx="7" fill="rgba(255,194,71,0.12)" stroke="#746354" stroke-width="1.5"/>
+        <text x="174" y="29" text-anchor="middle" font-size="11" font-weight="800" fill="#ffd978">O(log n) ✓</text>
+      </svg>`;
+    }
+    if (gameId === "memory-sharpening") {
+      return `<svg viewBox="0 0 240 80" aria-hidden="true">
+        <circle cx="56" cy="40" r="24" fill="rgba(255,194,71,0.15)" stroke="#ffc247" stroke-width="1.8"/>
+        <text x="56" y="45" text-anchor="middle" font-size="12" font-weight="800" fill="#ffd978">1→50</text>
+        <path d="M126 56 L134 22 L158 22 L166 56 Z" fill="#ff7a24" opacity="0.88"/>
+        <path d="M174 56 L182 22 L206 22 L214 56 Z" fill="#ffc247" opacity="0.88"/>
+        <circle cx="194" cy="56" r="7" fill="#ffd978"/>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 240 80" aria-hidden="true">
+      <rect x="18" y="14" width="44" height="52" rx="8" fill="rgba(255,194,71,0.16)" stroke="#ffc247" stroke-width="1.6"/>
+      <circle cx="40" cy="40" r="10" fill="#ff7a24"/>
+      <rect x="74" y="14" width="44" height="52" rx="8" fill="rgba(255,122,36,0.16)" stroke="#ff7a24" stroke-width="1.6"/>
+      <text x="96" y="45" text-anchor="middle" font-size="15" font-weight="800" fill="#ffd978">2..?</text>
+      <rect x="130" y="14" width="44" height="52" rx="8" fill="rgba(255,194,71,0.16)" stroke="#ffc247" stroke-width="1.6"/>
+      <polygon points="152,26 164,50 140,50" fill="#ffd978"/>
+      <rect x="186" y="14" width="38" height="52" rx="8" fill="rgba(255,122,36,0.28)" stroke="#ff7a24" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <text x="205" y="46" text-anchor="middle" font-size="16" font-weight="900" fill="#ffd978">▶</text>
+    </svg>`;
+  }
+
   async function apiCall(url, options = {}) {
     if (typeof window.apiRequest === "function") {
       return window.apiRequest(url, options);
@@ -146,6 +186,7 @@
         <section class="dsa-games-grid" aria-label="Available Games">
           ${games.map(g => `
             <article class="dsa-games-card ${g.status === "coming_soon" ? "is-coming-soon" : ""}" data-game-id="${esc(g.id)}" tabindex="0" role="button">
+              <div class="dsa-games-card-preview">${gamePreviewSvg(g.id)}</div>
               <div class="dsa-games-card-top">
                 <span class="dsa-games-badge ${g.status === "playable" ? "is-live" : "is-soon"}">
                   ${esc(g.phaseLabel || (g.status === "playable" ? "Playable · Phase 1" : "Coming Soon"))}

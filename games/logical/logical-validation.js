@@ -62,6 +62,74 @@ function isValidImageRef(url) {
   return /^\/(games\/logical\/assets|uploads\/logical-puzzles)\/[a-z0-9._-]+\.(png|jpe?g|webp|svg)$/i.test(s);
 }
 
+const LOGICAL_MEDIA_TYPES = Object.freeze(["none", "image", "video"]);
+const LOGICAL_VIDEO_SOURCES = Object.freeze(["local", "mp4", "webm", "youtube", "vimeo"]);
+
+function normalizeVideoReference(url, declaredSource = null) {
+  if (!url) return { ok: false, error: "Video URL is required for video puzzles." };
+  const s = String(url).trim();
+  if (!s || /<iframe|javascript:|data:/i.test(s)) {
+    return { ok: false, error: "Unsafe or invalid video URL. Arbitrary HTML/iframe and script URLs are not allowed." };
+  }
+
+  // Approved local DSAverse video assets
+  if (/^\/(dsavideos|learning-videos|games\/logical\/assets)\/[a-z0-9._-]+\.(mp4|webm)$/i.test(s)) {
+    return { ok: true, normalizedUrl: s, sourceType: "local" };
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(s);
+  } catch {
+    return { ok: false, error: "Invalid video URL format." };
+  }
+  if (parsed.protocol !== "https:") {
+    return { ok: false, error: "External video URLs must use HTTPS." };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  // YouTube privacy-enhanced embed normalization
+  if (host === "youtu.be" || host === "www.youtube.com" || host === "youtube.com" || host === "www.youtube-nocookie.com" || host === "youtube-nocookie.com") {
+    let vid = "";
+    if (host === "youtu.be") {
+      vid = parsed.pathname.replace(/^\//, "").split("/")[0];
+    } else if (parsed.pathname.startsWith("/embed/")) {
+      vid = parsed.pathname.slice(7).split("/")[0];
+    } else {
+      vid = parsed.searchParams.get("v") || "";
+    }
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(vid)) {
+      return { ok: false, error: "Invalid YouTube video ID." };
+    }
+    return {
+      ok: true,
+      normalizedUrl: `https://www.youtube-nocookie.com/embed/${vid}`,
+      sourceType: "youtube"
+    };
+  }
+
+  // Vimeo embed normalization
+  if (host === "vimeo.com" || host === "www.vimeo.com" || host === "player.vimeo.com") {
+    const match = parsed.pathname.match(/\/(?:video\/)?(\d{5,15})/);
+    if (!match) return { ok: false, error: "Invalid Vimeo video ID." };
+    return {
+      ok: true,
+      normalizedUrl: `https://player.vimeo.com/video/${match[1]}`,
+      sourceType: "vimeo"
+    };
+  }
+
+  // Direct HTTPS MP4 / WebM
+  if (/\.mp4(\?.*)?$/i.test(parsed.pathname + parsed.search)) {
+    return { ok: true, normalizedUrl: parsed.toString(), sourceType: declaredSource === "webm" ? "webm" : "mp4" };
+  }
+  if (/\.webm(\?.*)?$/i.test(parsed.pathname + parsed.search)) {
+    return { ok: true, normalizedUrl: parsed.toString(), sourceType: "webm" };
+  }
+
+  return { ok: false, error: "Unsupported video provider. Allowed: local /dsavideos/, direct HTTPS MP4/WebM, YouTube, or Vimeo." };
+}
+
 function validateLogicalQuestionInput(raw = {}, { requirePublishable = false } = {}) {
   const errors = [];
   const title = String(raw.title || "").trim();
@@ -109,8 +177,45 @@ function validateLogicalQuestionInput(raw = {}, { requirePublishable = false } =
   if (imageUrl && requirePublishable && (!imageAlt || imageAlt.length < 5)) {
     errors.push("Accessible image alternative text (imageAlt) is required for image puzzles.");
   }
-  if (category === "visual_logic" && requirePublishable && !imageUrl) {
-    errors.push("Visual Logic puzzles require a valid puzzle image before publishing.");
+
+  const rawVideoUrl = raw.videoUrl ? String(raw.videoUrl).trim() : "";
+  const mediaType = normalizeEnum(
+    raw.mediaType,
+    LOGICAL_MEDIA_TYPES,
+    rawVideoUrl ? "video" : imageUrl ? "image" : "none"
+  );
+  let videoUrl = null;
+  let videoSourceType = null;
+  if (mediaType === "video" || rawVideoUrl) {
+    const vidCheck = normalizeVideoReference(rawVideoUrl, raw.videoSourceType);
+    if (!vidCheck.ok) {
+      errors.push(vidCheck.error);
+    } else {
+      videoUrl = vidCheck.normalizedUrl;
+      videoSourceType = vidCheck.sourceType;
+    }
+  }
+  const videoPosterUrl = raw.videoPosterUrl ? String(raw.videoPosterUrl).trim() : null;
+  if (videoPosterUrl && !isValidImageRef(videoPosterUrl) && !/^https:\/\/.+\.(png|jpe?g|webp|svg)(\?.*)?$/i.test(videoPosterUrl)) {
+    errors.push("Invalid video poster image URL.");
+  }
+  const videoDurationRaw = raw.videoDurationSec !== undefined && raw.videoDurationSec !== null && raw.videoDurationSec !== ""
+    ? Number(raw.videoDurationSec)
+    : null;
+  if (videoDurationRaw !== null && (!Number.isInteger(videoDurationRaw) || videoDurationRaw < 1 || videoDurationRaw > 1800)) {
+    errors.push("Video duration must be between 1 and 1800 seconds.");
+  }
+  const videoTranscript = raw.videoTranscript ? String(raw.videoTranscript).trim().slice(0, 2000) : "";
+  const allowReplay = raw.allowReplay !== undefined ? Boolean(raw.allowReplay) : true;
+  const maxReplaysRaw = raw.maxReplays !== undefined && raw.maxReplays !== null && raw.maxReplays !== ""
+    ? Number(raw.maxReplays)
+    : null;
+  if (maxReplaysRaw !== null && (!Number.isInteger(maxReplaysRaw) || maxReplaysRaw < 1 || maxReplaysRaw > 20)) {
+    errors.push("Max replays must be an integer between 1 and 20.");
+  }
+
+  if (category === "visual_logic" && requirePublishable && !imageUrl && !videoUrl) {
+    errors.push("Visual Logic puzzles require a valid puzzle image or video before publishing.");
   }
 
   if (answerType === "mcq") {
@@ -168,8 +273,16 @@ function validateLogicalQuestionInput(raw = {}, { requirePublishable = false } =
     difficulty: difficulty || "Medium",
     answerType,
     statement,
+    mediaType,
     imageUrl,
     imageAlt,
+    videoUrl,
+    videoSourceType,
+    videoPosterUrl,
+    videoDurationSec: videoDurationRaw,
+    videoTranscript,
+    allowReplay,
+    maxReplays: maxReplaysRaw,
     assumptions,
     options,
     correctIndex: answerType === "mcq" ? correctIndex : null,
@@ -316,9 +429,12 @@ module.exports = {
   LOGICAL_DIFFICULTIES,
   LOGICAL_ANSWER_TYPES,
   LOGICAL_STATUSES,
+  LOGICAL_MEDIA_TYPES,
+  LOGICAL_VIDEO_SOURCES,
   normalizeEnum,
   normalizeLogicalFingerprint,
   isValidImageRef,
+  normalizeVideoReference,
   validateLogicalQuestionInput,
   parseLogicalImportPayload,
   toCsvLogicalQuestions

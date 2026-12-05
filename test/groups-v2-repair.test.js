@@ -250,7 +250,8 @@ test("Groups V2: 3 isolated accounts (A: legacy 8-member Exam Break, B: solo no 
     memberOnly: (_r, _s, n) => n(),
     serviceFor: () => dwService,
     manualSyncLimit: (_r, _s, n) => n(),
-    getDb: () => db
+    getDb: () => db,
+    now: fixedNow
   }));
 
   const server = await listen(app);

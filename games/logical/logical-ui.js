@@ -110,6 +110,49 @@
     return `<span class="dsa-logical-pill ${cls}">${esc(diff)}</span>`;
   }
 
+  function formatTypeLabel(q) {
+    if (q.mediaType === "video" || q.videoUrl) return "Video Puzzle";
+    if (q.mediaType === "image" || q.imageUrl) return "Image Puzzle";
+    if (q.answerType === "numeric") return "Numeric Answer";
+    if (q.answerType === "open_ended") return "Written Reasoning";
+    if (q.answerType === "ordered_steps") return "Interactive Puzzle";
+    return "MCQ";
+  }
+
+  function renderPuzzleMedia(q) {
+    if (q.videoUrl) {
+      const isEmbed = q.videoSourceType === "youtube" || q.videoSourceType === "vimeo";
+      const durText = q.videoDurationSec ? `${q.videoDurationSec}s` : "";
+      const playerHtml = isEmbed
+        ? `<iframe src="${esc(q.videoUrl)}" title="${esc(q.title)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+        : `<video controls playsinline preload="metadata" ${q.videoPosterUrl ? `poster="${esc(q.videoPosterUrl)}"` : ""} ${q.allowReplay === false ? 'data-no-replay="1"' : ""}>
+             <source src="${esc(q.videoUrl)}" type="${q.videoSourceType === "webm" ? "video/webm" : "video/mp4"}" />
+             Your browser does not support HTML5 video playback.
+           </video>`;
+      return `
+        <div class="dsa-logical-video-stage">${playerHtml}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:0.8rem;color:#746354;">
+          <span>🎬 Video Puzzle${durText ? ` · ${esc(durText)}` : ""}</span>
+          ${q.allowReplay === false ? `<span>· Single-play mode</span>` : q.maxReplays ? `<span>· Max ${q.maxReplays} replays</span>` : ""}
+        </div>
+        ${q.videoTranscript ? `
+          <details class="dsa-logical-assumptions" style="cursor:pointer;">
+            <summary style="font-weight:700;">Video Transcript / Captions</summary>
+            <p style="margin:6px 0 0;">${esc(q.videoTranscript)}</p>
+          </details>
+        ` : ""}
+      `;
+    }
+    if (q.imageUrl) {
+      return `
+        <div class="dsa-logical-image-stage">
+          <img src="${esc(q.imageUrl)}" alt="${esc(q.imageAlt || q.title)}" loading="lazy" />
+        </div>
+      `;
+    }
+    return "";
+  }
+
   function mountLogicalHub(container, opts = {}) {
     if (!container) return;
     const isAdmin = Boolean(opts.isAdmin);
@@ -403,10 +446,11 @@
         )}
         ${prog ? `
           <div class="dsa-logical-stats-row">
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Attempted</div><div class="dsa-logical-stat-val">${prog.totalAttempted}</div></div>
             <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Unique Solved</div><div class="dsa-logical-stat-val">${prog.uniqueSolvedCount}</div></div>
             <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Accuracy</div><div class="dsa-logical-stat-val">${prog.overallAccuracy}%</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Current Streak</div><div class="dsa-logical-stat-val">🔥 ${prog.currentStreak}</div></div>
             <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Coins Earned</div><div class="dsa-logical-stat-val">+${prog.coinsEarned}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Solutions Unlocked</div><div class="dsa-logical-stat-val">🔓 ${prog.solutionsUnlockedCount}</div></div>
           </div>
         ` : ""}
         ${state.error ? `
@@ -559,7 +603,7 @@
           meta.description,
           `
             <button type="button" class="dsa-logical-btn" data-action="back-hub">← All Categories</button>
-            <button type="button" class="dsa-logical-btn dsa-logical-btn-gold" data-action="start-practice" ${state.busy || puzzles.length === 0 ? "disabled" : ""}>Quick Practice (1)</button>
+            <button type="button" class="dsa-logical-btn dsa-logical-btn-gold" data-action="start-practice" ${state.busy || puzzles.length === 0 ? "disabled" : ""}>Quick Practice (1 Random Puzzle)</button>
             <button type="button" class="dsa-logical-btn dsa-logical-btn-primary" data-action="start-challenge" ${state.busy || puzzles.length === 0 ? "disabled" : ""}>Start Challenge (Up to 10)</button>
           `
         )}
@@ -574,10 +618,21 @@
         ${puzzles.length === 0
           ? `<div class="dsa-logical-solver-card"><p class="dsa-logical-subtitle">${state.busy ? "Loading puzzles…" : "No published puzzles match the current filter."}</p></div>`
           : `<div class="dsa-logical-puzzle-list">
-              ${puzzles.map((p) => `
+              ${puzzles.map((p) => {
+                const thumbSrc = p.videoPosterUrl || p.imageUrl || "";
+                const isVideo = Boolean(p.videoUrl || p.mediaType === "video");
+                const typeLabel = formatTypeLabel(p);
+                return `
                 <article class="dsa-logical-puzzle-item">
+                  ${(thumbSrc || isVideo) ? `
+                    <div class="dsa-logical-puzzle-thumb">
+                      ${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="${esc(p.imageAlt || p.title)}" loading="lazy" />` : `<span style="font-size:1.5rem;">🎬</span>`}
+                      ${isVideo ? `<span class="dsa-logical-thumb-play">▶ Video${p.videoDurationSec ? ` · ${p.videoDurationSec}s` : ""}</span>` : ""}
+                    </div>
+                  ` : ""}
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                     ${difficultyBadge(p.difficulty)}
+                    <span class="dsa-logical-pill">${esc(typeLabel)}</span>
                     <span class="dsa-logical-pill">+${p.rewardCoins} Coins</span>
                     ${p.solvedByMe ? `<span class="dsa-logical-pill dsa-logical-pill-easy">✓ Solved</span>` : ""}
                     ${p.solutionUnlocked ? `<span class="dsa-logical-pill">🔓 Unlocked</span>` : ""}
@@ -588,7 +643,8 @@
                     Solve Puzzle
                   </button>
                 </article>
-              `).join("")}
+              `;
+              }).join("")}
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
               <span class="dsa-logical-subtitle">Page ${page} of ${totalPages} (${state.puzzlesData?.total || puzzles.length} puzzles)</span>
@@ -751,14 +807,10 @@
         <div class="dsa-logical-solver-card">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             ${difficultyBadge(q.difficulty)}
-            <span class="dsa-logical-pill">${esc(q.answerType.replace("_", " "))}</span>
+            <span class="dsa-logical-pill">${esc(formatTypeLabel(q))}</span>
             <span class="dsa-logical-pill">+${q.rewardCoins ?? 5} Coins Reward</span>
           </div>
-          ${q.imageUrl ? `
-            <div class="dsa-logical-image-stage">
-              <img src="${esc(q.imageUrl)}" alt="${esc(q.imageAlt || q.title)}" loading="lazy" />
-            </div>
-          ` : ""}
+          ${renderPuzzleMedia(q)}
           <p class="dsa-logical-statement">${esc(q.statement)}</p>
           ${q.assumptions ? `<div class="dsa-logical-assumptions"><strong>Assumptions:</strong> ${esc(q.assumptions)}</div>` : ""}
           ${inputHtml}

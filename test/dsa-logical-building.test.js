@@ -284,17 +284,17 @@ function request(server, method, urlPath, body = null, headers = {}) {
   });
 }
 
-test("Starter bank has 60 valid published questions (15 per category) and 15 SVG assets", () => {
-  assert.equal(INITIAL_LOGICAL_QUESTIONS.length, 60);
+test("Starter bank has 64 valid published questions (16 per category, incl. 4 video puzzles) and 15 SVG assets", () => {
+  assert.equal(INITIAL_LOGICAL_QUESTIONS.length, 64);
   for (const cat of LOGICAL_CATEGORIES) {
     const count = INITIAL_LOGICAL_QUESTIONS.filter((q) => q.category === cat).length;
-    assert.equal(count, 15, `Expected 15 questions in ${cat}, got ${count}`);
+    assert.equal(count, 16, `Expected 16 questions in ${cat}, got ${count}`);
   }
 
   for (const q of INITIAL_LOGICAL_QUESTIONS) {
     const res = validateLogicalQuestionInput({ ...q, status: "published" }, { requirePublishable: true });
     assert.equal(res.ok, true, `Seed ${q.seedKey} failed validation: ${res.errors.join("; ")}`);
-    if (q.category === "visual_logic") {
+    if (q.imageUrl) {
       const rel = q.imageUrl.replace(/^\//, "");
       const fullPath = path.join(__dirname, "..", rel);
       assert.equal(fs.existsSync(fullPath), true, `Missing visual asset: ${fullPath}`);
@@ -348,16 +348,16 @@ test("Logical Building API: auth, hub, answer-key protection, scoring, open-ende
     const memberAdmin = await request(server, "GET", "/api/games/logical/admin/questions", null, { "x-user": "alice" });
     assert.equal(memberAdmin.status, 403);
 
-    // Hub returns 4 categories with 15 published puzzles each
+    // Hub returns 4 categories with 16 published puzzles each (64 total)
     const hub = await request(server, "GET", "/api/games/logical/hub", null, { "x-user": "alice" });
     assert.equal(hub.status, 200);
-    assert.equal(hub.body.totalPublished, 60);
+    assert.equal(hub.body.totalPublished, 64);
     assert.equal(hub.body.categories.length, 4);
 
     // Public puzzle list never leaks answer keys
     const list = await request(server, "GET", "/api/games/logical/puzzles?category=visual_logic", null, { "x-user": "alice" });
     assert.equal(list.status, 200);
-    assert.equal(list.body.total, 15);
+    assert.equal(list.body.total, 16);
     const first = list.body.puzzles[0];
     assert.equal(first.correctIndex, undefined);
     assert.equal(first.correctAnswer, undefined);
@@ -538,7 +538,7 @@ test("Seed is idempotent, preserves admin edits, UI renders all 4 categories, an
   try {
     // Seed twice -> idempotent
     const firstSeed = await ensureInitialLogicalBank(db, Date.now());
-    assert.equal(firstSeed.inserted, 60);
+    assert.equal(firstSeed.inserted, 64);
     await db.collection("dsaLogicalQuestions").updateOne(
       { seedKey: "vl-01" },
       { $set: { title: "Admin Edited Visual Title" } }
@@ -612,7 +612,7 @@ test("V2 Progress, Coin Rewards, Solution Unlocking, Admin Settings, Security, a
     const page1 = await request(server, "GET", "/api/games/logical/puzzles?category=mathematical_logic&page=1&limit=5", null, { "x-user": "alice" });
     assert.equal(page1.status, 200);
     assert.equal(page1.body.puzzles.length, 5);
-    assert.equal(page1.body.totalPages, 3);
+    assert.equal(page1.body.totalPages, 4);
 
     // Admin creates a Medium puzzle with custom 6 reward & 10 unlock cost
     const created = await request(server, "POST", "/api/games/logical/admin/questions", {
@@ -733,6 +733,16 @@ test("V2 Progress, Coin Rewards, Solution Unlocking, Admin Settings, Security, a
     }, { "x-user": "admin-1", "x-role": "admin" });
     assert.equal(adminSet.status, 200);
     assert.equal(adminSet.body.settings.dailyRewardCap, 50);
+
+    // 9. Video puzzle URL validation (YouTube privacy-enhanced, reject iframe/javascript)
+    const { normalizeVideoReference } = require("../games/logical/logical-validation");
+    const yt = normalizeVideoReference("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    assert.equal(yt.ok, true);
+    assert.equal(yt.sourceType, "youtube");
+    assert.equal(yt.normalizedUrl, "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    assert.equal(normalizeVideoReference("<iframe src='x'></iframe>").ok, false);
+    assert.equal(normalizeVideoReference("javascript:alert(1)").ok, false);
+    assert.equal(normalizeVideoReference("http://insecure.example.com/a.mp4").ok, false);
   } finally {
     await new Promise((r) => server.close(r));
     fs.rmSync(tmpDir, { recursive: true, force: true });

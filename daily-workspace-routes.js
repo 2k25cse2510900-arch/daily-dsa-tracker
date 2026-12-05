@@ -4,7 +4,7 @@ const express = require("express");
 const { validActivityDate } = require("./daily-workspace");
 const { getActiveBreakForModule, normalizeTimeZone, DEFAULT_TIMEZONE } = require("./group-schedule");
 
-function createDailyWorkspaceRouter({ memberOnly, serviceFor, manualSyncLimit, getDb = null, audit = () => {} }) {
+function createDailyWorkspaceRouter({ memberOnly, serviceFor, manualSyncLimit, getDb = null, audit = () => {}, now = () => new Date() }) {
   const router = express.Router();
   router.use(["/leetcode", "/daily-workspace"], memberOnly);
   const sendError = (res, error) => res.status(error?.status || 503).json({ error: error?.message || "Daily workspace is temporarily unavailable.", ...(error?.code ? { code: error.code } : {}) });
@@ -25,7 +25,7 @@ function createDailyWorkspaceRouter({ memberOnly, serviceFor, manualSyncLimit, g
     const group = await db.collection("groups").findOne({ _id: membership.groupId });
     if (!group) return { activeBreak: null, groupTimezone: DEFAULT_TIMEZONE, groupId: null };
     const groupTimezone = normalizeTimeZone(group.timezone, DEFAULT_TIMEZONE);
-    const activeBreak = getActiveBreakForModule(group, "daily", new Date(), dateIso);
+    const activeBreak = getActiveBreakForModule(group, "daily", now(), dateIso);
     return { activeBreak, groupTimezone, groupId: group._id };
   }
 
