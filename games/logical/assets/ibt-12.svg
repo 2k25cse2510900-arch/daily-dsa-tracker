@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320" font-family="system-ui,-apple-system,sans-serif">
+<rect width="640" height="320" rx="16" fill="#FFFDF8" stroke="#E8DCCE" stroke-width="2"/>
+
+    <text x="320" y="34" text-anchor="middle" font-size="18" font-weight="800" fill="#36291D">Three Mislabeled Fruit Jars (All Labels Wrong)</text>
+    <rect x="65" y="90" width="145" height="165" rx="14" fill="#FCE9E5" stroke="#E57373" stroke-width="2.5"/>
+    <text x="137" y="128" text-anchor="middle" font-size="15" font-weight="800" fill="#9C2B22">Label: "Apples"</text>
+    <text x="137" y="175" text-anchor="middle" font-size="12" fill="#746354">Cannot be Apples</text>
+    <rect x="247" y="90" width="145" height="165" rx="14" fill="#FFF4DF" stroke="#E87932" stroke-width="2.5"/>
+    <text x="320" y="128" text-anchor="middle" font-size="15" font-weight="800" fill="#C85F1E">Label: "Oranges"</text>
+    <text x="320" y="175" text-anchor="middle" font-size="12" fill="#746354">Cannot be Oranges</text>
+    <rect x="430" y="90" width="145" height="165" rx="14" fill="#FFC247" stroke="#36291D" stroke-width="3"/>
+    <text x="502" y="128" text-anchor="middle" font-size="15" font-weight="900" fill="#36291D">Label: "Mixed"</text>
+    <text x="502" y="175" text-anchor="middle" font-size="13" font-weight="800" fill="#36291D">Pick 1 Here!</text>
+  
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320" font-family="system-ui,-apple-system,sans-serif">
+<rect width="640" height="320" rx="16" fill="#FFFDF8" stroke="#E8DCCE" stroke-width="2"/>
+
+    <text x="320" y="34" text-anchor="middle" font-size="18" font-weight="800" fill="#36291D">100-Floor Building · Decreasing Drop Intervals</text>
+    <rect x="70" y="55" width="120" height="235" rx="8" fill="#FFF4DF" stroke="#E87932" stroke-width="2.5"/>
+    <line x1="70" y1="245" x2="190" y2="245" stroke="#E87932" stroke-dasharray="4 3"/>
+    <text x="130" y="238" text-anchor="middle" font-size="12" font-weight="700" fill="#36291D">Floor 14 (+14)</text>
+    <line x1="70" y1="205" x2="190" y2="205" stroke="#E87932" stroke-dasharray="4 3"/>
+    <text x="130" y="198" text-anchor="middle" font-size="12" font-weight="700" fill="#36291D">Floor 27 (+13)</text>
+    <line x1="70" y1="165" x2="190" y2="165" stroke="#E87932" stroke-dasharray="4 3"/>
+    <text x="130" y="158" text-anchor="middle" font-size="12" font-weight="700" fill="#36291D">Floor 39 (+12)</text>
+    <line x1="70" y1="95" x2="190" y2="95" stroke="#E87932" stroke-dasharray="4 3"/>
+    <text x="130" y="88" text-anchor="middle" font-size="12" font-weight="700" fill="#36291D">Floor 99 / 100</text>
+    <ellipse cx="260" cy="140" rx="22" ry="28" fill="#FFC247" stroke="#36291D" stroke-width="2.5"/>
+    <text x="260" y="145" text-anchor="middle" font-size="12" font-weight="800" fill="#36291D">Egg 1</text>
+    <ellipse cx="320" cy="140" rx="22" ry="28" fill="#FFF4DF" stroke="#E87932" stroke-width="2.5"/>
+    <text x="320" y="145" text-anchor="middle" font-size="12" font-weight="800" fill="#36291D">Egg 2</text>
+    <rect x="375" y="95" width="225" height="145" rx="12" fill="#FFF8EC" stroke="#E8DCCE" stroke-width="2"/>
+    <text x="488" y="126" text-anchor="middle" font-size="14" font-weight="800" fill="#E87932">Worst-Case Budget</text>
+    <text x="488" y="156" text-anchor="middle" font-size="13" fill="#36291D">x + (x-1) + ... + 1 ≥ 100</text>
+    <text x="488" y="184" text-anchor="middle" font-size="13" font-weight="700" fill="#36291D">14 × 15 / 2 = 105 ≥ 100</text>
+    <text x="488" y="216" text-anchor="middle" font-size="12" fill="#746354">Each Egg 1 jump shrinks by 1</text>
+  
+</svg>

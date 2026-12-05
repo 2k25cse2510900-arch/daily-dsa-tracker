@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320" font-family="system-ui,-apple-system,sans-serif">
+<rect width="640" height="320" rx="16" fill="#FFFDF8" stroke="#E8DCCE" stroke-width="2"/>
+
+    <text x="320" y="34" text-anchor="middle" font-size="18" font-weight="800" fill="#36291D">Circular Table Seating (5 Friends)</text>
+    <circle cx="320" cy="175" r="82" fill="#FFF4DF" stroke="#E87932" stroke-width="3"/>
+    <text x="320" y="180" text-anchor="middle" font-size="13" font-weight="700" fill="#746354">Clockwise →</text>
+    <circle cx="320" cy="78" r="22" fill="#E87932"/><text x="320" y="84" text-anchor="middle" font-size="15" font-weight="900" fill="#FFF">A</text>
+    <circle cx="412" cy="145" r="22" fill="#FFC247" stroke="#36291D" stroke-width="2"/><text x="412" y="151" text-anchor="middle" font-size="15" font-weight="900" fill="#36291D">B</text>
+    <circle cx="377" cy="253" r="22" fill="#FFF" stroke="#E87932" stroke-width="2"/><text x="377" y="259" text-anchor="middle" font-size="15" font-weight="900" fill="#36291D">C</text>
+    <circle cx="263" cy="253" r="22" fill="#FFF" stroke="#E87932" stroke-width="2"/><text x="263" y="259" text-anchor="middle" font-size="15" font-weight="900" fill="#36291D">D</text>
+    <circle cx="228" cy="145" r="22" fill="#FFF8EC" stroke="#E87932" stroke-width="2.5" stroke-dasharray="4 3"/><text x="228" y="151" text-anchor="middle" font-size="15" font-weight="900" fill="#E87932">?</text>
+  
+</svg>

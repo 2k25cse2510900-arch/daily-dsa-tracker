@@ -112,11 +112,31 @@
 
   function formatTypeLabel(q) {
     if (q.mediaType === "video" || q.videoUrl) return "Video Puzzle";
+    if (q.mediaType === "animated_svg") return "Animated Diagram";
     if (q.mediaType === "image" || q.imageUrl) return "Image Puzzle";
     if (q.answerType === "numeric") return "Numeric Answer";
     if (q.answerType === "open_ended") return "Written Reasoning";
     if (q.answerType === "ordered_steps") return "Interactive Puzzle";
     return "MCQ";
+  }
+
+  function completionRingHtml(percent, mastered) {
+    const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+    const r = 40;
+    const c = 2 * Math.PI * r;
+    const offset = c * (1 - pct / 100);
+    return `
+      <div class="dsa-logical-ring-wrap" aria-label="Completion ${pct}%">
+        <svg class="dsa-logical-ring-svg" viewBox="0 0 96 96">
+          <circle cx="48" cy="48" r="${r}" fill="none" stroke="#F1E4D1" stroke-width="9"/>
+          <circle cx="48" cy="48" r="${r}" fill="none" stroke="${mastered ? "#FFC247" : "#E87932"}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"/>
+        </svg>
+        <div class="dsa-logical-ring-center">
+          <span>${pct}%</span>
+          <small>Done</small>
+        </div>
+      </div>
+    `;
   }
 
   function renderPuzzleMedia(q) {
@@ -445,12 +465,20 @@
           `${progressBtn}${adminBtn}${backBtn}`
         )}
         ${prog ? `
-          <div class="dsa-logical-stats-row">
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Attempted</div><div class="dsa-logical-stat-val">${prog.totalAttempted}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Unique Solved</div><div class="dsa-logical-stat-val">${prog.uniqueSolvedCount}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Accuracy</div><div class="dsa-logical-stat-val">${prog.overallAccuracy}%</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Coins Earned</div><div class="dsa-logical-stat-val">+${prog.coinsEarned}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Solutions Unlocked</div><div class="dsa-logical-stat-val">🔓 ${prog.solutionsUnlockedCount}</div></div>
+          <div class="dsa-logical-progress-hero">
+            ${completionRingHtml(prog.completionPercent, prog.mastered)}
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong>Completion: ${prog.uniqueSolvedCount}/${prog.totalPublished || totalPublished} Unique Puzzles</strong>
+                ${prog.mastered ? `<span class="dsa-logical-mastered-badge">★ 100% MASTERED</span>` : ""}
+              </div>
+              <div class="dsa-logical-stats-row">
+                <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Attempted</div><div class="dsa-logical-stat-val">${prog.totalAttempted}</div></div>
+                <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Unique Solved</div><div class="dsa-logical-stat-val">${prog.uniqueSolvedCount}</div></div>
+                <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Accuracy</div><div class="dsa-logical-stat-val">${prog.overallAccuracy}%</div></div>
+                <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Coins Earned</div><div class="dsa-logical-stat-val">+${prog.coinsEarned}</div></div>
+              </div>
+            </div>
           </div>
         ` : ""}
         ${state.error ? `
@@ -502,18 +530,20 @@
         )}
         ${state.error ? `<div class="dsa-logical-error-banner">${esc(state.error)}</div>` : ""}
         ${!p ? `<div class="dsa-logical-solver-card"><p class="dsa-logical-subtitle">Loading your progress metrics…</p></div>` : `
-          <div class="dsa-logical-progress-grid">
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Attempted</div><div class="dsa-logical-stat-val">${p.totalAttempted}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Correct</div><div class="dsa-logical-stat-val">${p.totalCorrect}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Incorrect</div><div class="dsa-logical-stat-val">${p.totalIncorrect}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Unanswered</div><div class="dsa-logical-stat-val">${p.totalUnanswered}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Overall Accuracy</div><div class="dsa-logical-stat-val">${p.overallAccuracy}%</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Current Streak</div><div class="dsa-logical-stat-val">🔥 ${p.currentStreak}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Longest Streak</div><div class="dsa-logical-stat-val">🏆 ${p.longestStreak}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Unique Solved</div><div class="dsa-logical-stat-val">${p.uniqueSolvedCount}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Coins Earned</div><div class="dsa-logical-stat-val">+${p.coinsEarned}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Coins Spent</div><div class="dsa-logical-stat-val">-${p.coinsSpent}</div></div>
-            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Solutions Unlocked</div><div class="dsa-logical-stat-val">🔓 ${p.solutionsUnlockedCount}</div></div>
+          <div class="dsa-logical-progress-hero">
+            ${completionRingHtml(p.completionPercent, p.mastered)}
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong>Overall Completion: ${p.uniqueSolvedCount}/${p.totalPublished || 0} Unique Puzzles</strong>
+                ${p.mastered ? `<span class="dsa-logical-mastered-badge">★ 100% MASTERED</span>` : ""}
+              </div>
+              <div class="dsa-logical-stats-row">
+                <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Attempted</div><div class="dsa-logical-stat-val">${p.totalAttempted}</div></div>
+                <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Unique Solved</div><div class="dsa-logical-stat-val">${p.uniqueSolvedCount}</div></div>
+                <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Accuracy</div><div class="dsa-logical-stat-val">${p.overallAccuracy}%</div></div>
+                <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Coins Earned</div><div class="dsa-logical-stat-val">+${p.coinsEarned}</div></div>
+              </div>
+            </div>
           </div>
 
           <div class="dsa-logical-cat-progress-grid">
@@ -678,7 +708,7 @@
                 const subIdx = feedback.submittedAnswer?.selectedIndex;
                 if (feedback.isCorrect && subIdx === idx) cls = "is-correct";
                 else if (!feedback.isCorrect && subIdx === idx) cls = "is-wrong";
-                else if (feedback.solutionUnlocked && opt === feedback.correctAnswerDisplay) cls = "is-correct";
+                else if ((feedback.solutionRevealed || feedback.solutionUnlocked) && opt === feedback.correctAnswerDisplay) cls = "is-correct";
               } else if (state.draftMcqIndex === idx) {
                 cls = "is-selected";
               }
@@ -739,7 +769,7 @@
         feedbackHtml = `
           <div class="dsa-logical-feedback ${boxCls}">
             <strong>${esc(badgeLabel)}</strong>
-            ${feedback.solutionUnlocked ? `
+            ${(feedback.solutionRevealed || feedback.solutionUnlocked || feedback.isCorrect === true) ? `
               <div><strong>Correct Answer:</strong> ${esc(feedback.correctAnswerDisplay || "")}</div>
               ${feedback.explanation ? `<p style="margin:0;">${esc(feedback.explanation)}</p>` : ""}
               ${(feedback.solutionSteps || []).length > 0 ? `

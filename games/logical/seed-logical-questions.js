@@ -341,13 +341,13 @@ const RAW_LOGICAL_QUESTIONS = [
     subtype: "seating_arrangement",
     difficulty: "Easy",
     title: "Circular Table Seating",
-    statement: "Five friends (A, B, C, D, E) sit around a circular table facing inward. A sits next to B and E. C sits opposite? Wait: with 5 seats there is no exact opposite; instead, C is two seats clockwise from A, and D is immediately clockwise from C. Who sits immediately counter-clockwise from A?",
-    assumptions: "All 5 seats are equally spaced around the circle.",
+    statement: "Five friends (A, B, C, D, E) sit around a circular table facing inward. A sits immediately next to B and E. Moving clockwise from A, C sits two seats away and D sits three seats away. Who sits immediately counter-clockwise from A?",
+    assumptions: "All 5 seats are equally spaced around the circle and all friends face the center.",
     answerType: "mcq",
     options: ["B", "C", "D", "E"],
     correctIndex: 3,
-    explanation: "Going clockwise from A: seat+1 = B, seat+2 = C, seat+3 = D, seat+4 = E (which is immediately counter-clockwise from A).",
-    solutionSteps: ["Place A at 0.", "C is at +2, D is at +3.", "Since A is next to B and E, B is at +1 and E is at +4 (-1)."]
+    explanation: "Going clockwise from A: seat +1 is B, seat +2 is C, seat +3 is D, and seat +4 is E (which is immediately counter-clockwise from A).",
+    solutionSteps: ["Place A at seat 0.", "Clockwise: C is at +2 and D is at +3.", "Since A sits next to B and E, B must occupy +1 and E must occupy +4 (-1, immediately counter-clockwise from A)."]
   },
   {
     seedKey: "ibt-09",
@@ -426,8 +426,8 @@ const RAW_LOGICAL_QUESTIONS = [
     subtype: "pirate_coins",
     difficulty: "Hard",
     title: "5 Pirates and 100 Gold Coins",
-    statement: "5 rational pirates (P5 senior to P1 junior) split 100 gold coins. The senior pirate proposes a split; all living pirates vote (including proposer). If >= 50% approve, it passes; otherwise proposer is thrown overboard and next senior proposes. Pirates prefer surviving, then maximizing gold, then throwing others overboard. How many coins does P5 keep?",
-    assumptions: "All pirates are perfectly rational and know backward induction.",
+    statement: "5 rational pirates (P5 senior to P1 junior) split 100 gold coins. The most senior living pirate proposes a split; all living pirates vote (including the proposer). If at least 50% approve, the proposal passes; otherwise the proposer is thrown overboard and the next senior proposes. Pirates prioritize: (1) surviving, (2) maximizing gold, and (3) throwing others overboard on ties (voting against any offer equal to what they get if the proposal fails). How many coins does P5 keep?",
+    assumptions: "All pirates are perfectly rational, >= 50% approval passes, and ties in coin payoff result in a vote against.",
     answerType: "numeric",
     correctAnswer: "98",
     explanation: "By backward induction: P2 keeps 100 (needs 50% = 1 vote). P3 offers P1 1 coin (100->P3=99, P2=0, P1=1). P4 offers P2 1 coin (99, 0, 1, 0). P5 offers P3 1 coin and P1 1 coin -> keeps 98 coins!",
@@ -852,18 +852,14 @@ const RAW_LOGICAL_QUESTIONS = [
   {
     seedKey: "ibt-vid-01",
     category: "interview_brain_teasers",
-    subtype: "video_lifo_reasoning",
+    subtype: "animated_lifo_reasoning",
     difficulty: "Medium",
-    title: "Video Teaser: Plate Stack Reversal",
-    statement: "Watch the stack demonstration clip. If items A, B, C, D are pushed onto a single stack in order, and you may pop at most 1 item between pushes, which output sequence is IMPOSSIBLE?",
-    assumptions: "Only standard push and pop operations on a single LIFO stack are allowed; items enter strictly in A, B, C, D order.",
-    mediaType: "video",
-    videoSourceType: "local",
-    videoUrl: "/learning-videos/stack-explained.mp4",
-    videoPosterUrl: "/games/logical/assets/vl-04.svg",
-    videoDurationSec: 60,
-    videoTranscript: "Animation demonstrates Last-In-First-Out (LIFO) push and pop transitions on a vertical stack.",
-    allowReplay: true,
+    title: "Plate Stack Reversal",
+    statement: "Observe the LIFO stack animation. If items A, B, C, D are pushed onto a single stack in order, and you may pop at most 1 or more items between pushes, which output sequence is IMPOSSIBLE?",
+    assumptions: "Only standard push and pop operations on a single Last-In-First-Out (LIFO) stack are allowed; items enter strictly in A, B, C, D order.",
+    mediaType: "animated_svg",
+    imageUrl: "/games/logical/assets/ibt-16.svg",
+    imageAlt: "Animated LIFO stack showing items A, B, C, D pushed in order",
     answerType: "mcq",
     options: ["B, A, D, C", "C, B, A, D", "D, A, B, C", "A, B, C, D"],
     correctIndex: 2,
@@ -911,7 +907,8 @@ const RAW_LOGICAL_QUESTIONS = [
   }
 ];
 
-// Clean up any self-check wording in ds-10, ds-11, ds-15 statements and fix ds-11 correctIndex=2!
+// Clean up any self-check wording and attach original SVG / animated SVG diagrams for all 16 Interview Brain Teasers
+const IBT_ANIMATED_KEYS = new Set(["ibt-02", "ibt-03", "ibt-15", "ibt-vid-01"]);
 const INITIAL_LOGICAL_QUESTIONS = RAW_LOGICAL_QUESTIONS.map(q => {
   let item = { ...q };
   if (item.seedKey === "ds-10") {
@@ -921,6 +918,14 @@ const INITIAL_LOGICAL_QUESTIONS = RAW_LOGICAL_QUESTIONS.map(q => {
     item.correctIndex = 2; // Blue
   } else if (item.seedKey === "ds-15") {
     item.statement = "Three suspects X, Y, Z are questioned; exactly one is guilty. Innocent suspects always tell the truth and the guilty suspect always lies. X says: 'Y is guilty.' Y says: 'Z is guilty.' Z says: 'Y is lying.' Who is guilty?";
+  }
+  if (item.category === "interview_brain_teasers" && !item.imageUrl) {
+    const numMatch = item.seedKey.match(/^ibt-(\d+)$/);
+    if (numMatch) {
+      item.imageUrl = `/games/logical/assets/ibt-${numMatch[1]}.svg`;
+      item.imageAlt = `${item.title} visual diagram`;
+      item.mediaType = IBT_ANIMATED_KEYS.has(item.seedKey) ? "animated_svg" : "image";
+    }
   }
   return {
     ...item,
@@ -957,11 +962,11 @@ async function ensureInitialLogicalBank(db, now = () => new Date()) {
   const col = db.collection("dsaLogicalQuestions");
   const ts = typeof now === "function" ? now() : now;
 
-  const existingDocs = await col.find({}).project({ seedKey: 1 }).toArray();
-  const existingKeys = new Set(existingDocs.map((d) => d.seedKey).filter(Boolean));
+  const existingDocs = await col.find({}).project({ seedKey: 1, updatedBy: 1, fingerprint: 1, mediaType: 1, imageUrl: 1, version: 1 }).toArray();
+  const existingByKey = new Map(existingDocs.filter((d) => d.seedKey).map((d) => [d.seedKey, d]));
 
   const missingDocs = INITIAL_LOGICAL_QUESTIONS
-    .filter((item) => !existingKeys.has(item.seedKey))
+    .filter((item) => !existingByKey.has(item.seedKey))
     .map((item) => ({
       _id: `lq-${item.seedKey}`,
       id: `lq-${item.seedKey}`,
@@ -979,6 +984,25 @@ async function ensureInitialLogicalBank(db, now = () => new Date()) {
       if (err?.code !== 11000 && !Array.isArray(err?.writeErrors)) {
         throw err;
       }
+    }
+  }
+
+  // Safely update unedited system:seed records when seed content/media is corrected (never overwrite admin edits)
+  for (const item of INITIAL_LOGICAL_QUESTIONS) {
+    const cur = existingByKey.get(item.seedKey);
+    if (!cur || cur.updatedBy !== "system:seed") continue;
+    if (cur.fingerprint !== item.fingerprint || (cur.imageUrl || "") !== (item.imageUrl || "") || (cur.mediaType || "") !== (item.mediaType || "")) {
+      await col.updateOne(
+        { seedKey: item.seedKey, updatedBy: "system:seed" },
+        {
+          $set: {
+            ...item,
+            version: (cur.version || 1) + 1,
+            updatedAt: ts,
+            updatedBy: "system:seed"
+          }
+        }
+      );
     }
   }
 

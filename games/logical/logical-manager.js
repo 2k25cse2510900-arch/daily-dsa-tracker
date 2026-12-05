@@ -386,6 +386,7 @@
                 <select class="dsa-logical-select" data-field="mediaType">
                   <option value="none" ${f.mediaType === "none" ? "selected" : ""}>Text Only</option>
                   <option value="image" ${f.mediaType === "image" ? "selected" : ""}>Image Puzzle</option>
+                  <option value="animated_svg" ${f.mediaType === "animated_svg" ? "selected" : ""}>Animated Diagram (SVG)</option>
                   <option value="video" ${f.mediaType === "video" ? "selected" : ""}>Video Puzzle</option>
                 </select>
               </div>

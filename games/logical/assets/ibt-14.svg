@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320" font-family="system-ui,-apple-system,sans-serif">
+<rect width="640" height="320" rx="16" fill="#FFFDF8" stroke="#E8DCCE" stroke-width="2"/>
+
+    <text x="320" y="34" text-anchor="middle" font-size="18" font-weight="800" fill="#36291D">5 Pirates &amp; 100 Gold Coins (Backward Induction)</text>
+    <rect x="65" y="70" width="510" height="205" rx="12" fill="#FFF8EC" stroke="#E8DCCE" stroke-width="2"/>
+    <text x="115" y="102" font-size="13" font-weight="800" fill="#E87932">Round</text>
+    <text x="235" y="102" font-size="13" font-weight="800" fill="#E87932">P5</text>
+    <text x="310" y="102" font-size="13" font-weight="800" fill="#E87932">P4</text>
+    <text x="385" y="102" font-size="13" font-weight="800" fill="#E87932">P3</text>
+    <text x="460" y="102" font-size="13" font-weight="800" fill="#E87932">P2</text>
+    <text x="535" y="102" font-size="13" font-weight="800" fill="#E87932">P1</text>
+    <text x="115" y="142" font-size="13" font-weight="700" fill="#36291D">P2 left</text><text x="460" y="142" font-size="13" fill="#36291D">100</text><text x="535" y="142" font-size="13" fill="#36291D">0</text>
+    <text x="115" y="178" font-size="13" font-weight="700" fill="#36291D">P3 left</text><text x="385" y="178" font-size="13" fill="#36291D">99</text><text x="460" y="178" font-size="13" fill="#36291D">0</text><text x="535" y="178" font-size="13" fill="#36291D">1</text>
+    <text x="115" y="214" font-size="13" font-weight="700" fill="#36291D">P4 left</text><text x="310" y="214" font-size="13" fill="#36291D">99</text><text x="385" y="214" font-size="13" fill="#36291D">0</text><text x="460" y="214" font-size="13" fill="#36291D">1</text><text x="535" y="214" font-size="13" fill="#36291D">0</text>
+    <text x="115" y="250" font-size="13" font-weight="900" fill="#E87932">P5 (≥50%)</text><text x="235" y="250" font-size="14" font-weight="900" fill="#256029">98</text><text x="310" y="250" font-size="13" fill="#36291D">0</text><text x="385" y="250" font-size="13" font-weight="700" fill="#256029">1</text><text x="460" y="250" font-size="13" fill="#36291D">0</text><text x="535" y="250" font-size="13" font-weight="700" fill="#256029">1</text>
+  
+</svg>

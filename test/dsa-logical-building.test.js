@@ -299,6 +299,10 @@ test("Starter bank has 64 valid published questions (16 per category, incl. 4 vi
       const fullPath = path.join(__dirname, "..", rel);
       assert.equal(fs.existsSync(fullPath), true, `Missing visual asset: ${fullPath}`);
     }
+    if (q.seedKey === "ibt-vid-01") {
+      assert.equal(q.mediaType, "animated_svg");
+      assert.equal(q.imageUrl, "/games/logical/assets/ibt-16.svg");
+    }
   }
 });
 
@@ -665,6 +669,9 @@ test("V2 Progress, Coin Rewards, Solution Unlocking, Admin Settings, Security, a
     }, { "x-user": "alice" });
     assert.equal(subRight.status, 200);
     assert.equal(subRight.body.attempt.questions[0].feedback.isCorrect, true);
+    assert.equal(subRight.body.attempt.questions[0].feedback.solutionRevealed, true);
+    assert.equal(subRight.body.attempt.questions[0].feedback.correctAnswerDisplay, "56");
+    assert.match(subRight.body.attempt.questions[0].feedback.explanation, /56/);
     assert.equal(subRight.body.attempt.questions[0].feedback.coinsEarned, 6);
     assert.equal(subRight.body.attempt.walletBalance, 26);
 
@@ -717,6 +724,8 @@ test("V2 Progress, Coin Rewards, Solution Unlocking, Admin Settings, Security, a
     assert.equal(prog.body.totalCorrect, 2);
     assert.equal(prog.body.totalIncorrect, 1);
     assert.equal(prog.body.uniqueSolvedCount, 1);
+    assert.ok(prog.body.completionPercent > 0);
+    assert.equal(prog.body.mastered, false);
     assert.equal(prog.body.overallAccuracy, 66.7);
     assert.equal(prog.body.coinsEarned, 6);
     assert.equal(prog.body.coinsSpent, 10);

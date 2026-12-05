@@ -62,7 +62,7 @@ function isValidImageRef(url) {
   return /^\/(games\/logical\/assets|uploads\/logical-puzzles)\/[a-z0-9._-]+\.(png|jpe?g|webp|svg)$/i.test(s);
 }
 
-const LOGICAL_MEDIA_TYPES = Object.freeze(["none", "image", "video"]);
+const LOGICAL_MEDIA_TYPES = Object.freeze(["none", "image", "animated_svg", "video"]);
 const LOGICAL_VIDEO_SOURCES = Object.freeze(["local", "mp4", "webm", "youtube", "vimeo"]);
 
 function normalizeVideoReference(url, declaredSource = null) {

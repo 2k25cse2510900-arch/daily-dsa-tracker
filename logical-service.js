@@ -246,8 +246,10 @@ function sanitizeAttempt(doc, unlockedSet = new Set(), walletBalance = null) {
         solutionUnlocked: isUnlocked,
         unlockCostCoins: snap.unlockCostCoins ?? 10
       };
-      // STRICT SECURITY: Never leak solution/correct answer/explanation before unlock (except open-ended rubric self-review)
-      if (isUnlocked) {
+      // STRICT SECURITY: Never leak solution before unlock on wrong answers; reveal immediately on correct answers or permanent unlock
+      const canReveal = isUnlocked || answered.isCorrect === true;
+      feedback.solutionRevealed = canReveal;
+      if (canReveal) {
         feedback.correctAnswerDisplay = formatCorrectAnswerDisplay(snap.solution, snap.answerType, snap.options);
         feedback.explanation = snap.solution?.explanation || "";
         feedback.solutionSteps = Array.isArray(snap.solution?.solutionSteps) ? snap.solution.solutionSteps.slice() : [];
@@ -509,6 +511,11 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
         currentStreak: prog.currentStreak || 0,
         longestStreak: prog.longestStreak || 0,
         uniqueSolvedCount: prog.uniqueSolvedCount || 0,
+        totalPublished: publicMeta.totalPublished,
+        completionPercent: publicMeta.totalPublished > 0
+          ? Math.min(100, Math.round(((prog.uniqueSolvedCount || 0) / publicMeta.totalPublished) * 1000) / 10)
+          : 0,
+        mastered: publicMeta.totalPublished > 0 && (prog.uniqueSolvedCount || 0) >= publicMeta.totalPublished,
         coinsEarned: prog.coinsEarned || 0,
         coinsSpent: prog.coinsSpent || 0,
         solutionsUnlockedCount: prog.solutionsUnlockedCount || 0
@@ -569,6 +576,11 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
       currentStreak: prog.currentStreak || 0,
       longestStreak: prog.longestStreak || 0,
       uniqueSolvedCount: prog.uniqueSolvedCount || 0,
+      totalPublished: publicMeta.totalPublished,
+      completionPercent: publicMeta.totalPublished > 0
+        ? Math.min(100, Math.round(((prog.uniqueSolvedCount || 0) / publicMeta.totalPublished) * 1000) / 10)
+        : 0,
+      mastered: publicMeta.totalPublished > 0 && (prog.uniqueSolvedCount || 0) >= publicMeta.totalPublished,
       coinsEarned: prog.coinsEarned || 0,
       coinsSpent: prog.coinsSpent || 0,
       solutionsUnlockedCount: prog.solutionsUnlockedCount || 0,
