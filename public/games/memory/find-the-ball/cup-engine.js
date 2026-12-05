@@ -13,7 +13,7 @@ const CUP_DIFFICULTY_CONFIG = Object.freeze({
     maxSwaps: 5,
     previewMs: 2000,
     overallTargetSec: 20,
-    swapDurationMs: 520
+    swapDurationMs: 780
   },
   Medium: {
     difficulty: "Medium",
@@ -25,7 +25,7 @@ const CUP_DIFFICULTY_CONFIG = Object.freeze({
     maxSwaps: 9,
     previewMs: 1500,
     overallTargetSec: 18,
-    swapDurationMs: 410
+    swapDurationMs: 650
   },
   Hard: {
     difficulty: "Hard",
@@ -37,7 +37,7 @@ const CUP_DIFFICULTY_CONFIG = Object.freeze({
     maxSwaps: 15,
     previewMs: 1000,
     overallTargetSec: 15,
-    swapDurationMs: 320
+    swapDurationMs: 540
   }
 });
 
@@ -85,7 +85,7 @@ function generateRowSwaps(swapCount, baseDurationMs) {
       slotA,
       slotB,
       arcDir,
-      durationMs: Math.max(240, baseDurationMs + jitter)
+      durationMs: Math.max(420, baseDurationMs + jitter)
     });
   }
   return swaps;

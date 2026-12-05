@@ -412,15 +412,11 @@
       return;
     }
 
-    // Run full animated sequence: begin -> revealing -> covering -> shuffling -> selection
+    // Run full animated sequence: revealing -> covering -> sequential shuffling -> begin (selection timer)
     (async () => {
       try {
-        if (activeAttempt.status === "ready") {
-          const begun = await apiCall(`/api/games/memory/find-the-ball/attempts/${encodeURIComponent(m.id)}/begin`, { method: "POST" });
-          activeAttempt = begun.attempt;
-          syncServerClock(activeAttempt);
-        }
-        startTimerLoop();
+        const isPlayableState = () => activeAttempt && (activeAttempt.status === "ready" || activeAttempt.status === "selection");
+        if (!isPlayableState()) return;
 
         uiPhase = "revealing";
         const badge = container.querySelector("#cupPhaseBadge");
@@ -442,7 +438,7 @@
         }
 
         await new Promise(r => setTimeout(r, activeAttempt.config?.previewMs || 1500));
-        if (!activeAttempt || activeAttempt.status !== "selection") return;
+        if (!isPlayableState()) return;
 
         uiPhase = "covering";
         if (badge) badge.textContent = "Covering…";
@@ -450,11 +446,12 @@
         await new Promise(r => setTimeout(r, 340));
         container.querySelectorAll(".dsa-cup-ball").forEach(b => b.classList.remove("is-visible"));
 
-        if (!activeAttempt || activeAttempt.status !== "selection") return;
+        if (!isPlayableState()) return;
         uiPhase = "shuffling";
         if (badge) badge.textContent = "Watch carefully — shuffling!";
 
-        // Independent per-row continuous curved arc animation
+        // Build per-row state and a single sequential swap queue across the entire board
+        const SWAP_PAUSE_MS = 160;
         const rowAnimStates = (activeAttempt.rows || []).map(r => {
           const track = container.querySelector(`[data-cup-row="${r.rowId}"]`);
           const width = track?.clientWidth || 320;
@@ -466,39 +463,63 @@
             width,
             slotMap,
             elements,
-            swaps: r.swaps || [],
-            swapIdx: 0,
-            swapStartTs: performance.now()
+            swaps: r.swaps || []
           };
         });
 
+        const swapQueue = [];
+        const maxSteps = Math.max(0, ...rowAnimStates.map(rs => rs.swaps.length));
+        for (let stepIdx = 0; stepIdx < maxSteps; stepIdx++) {
+          for (const rs of rowAnimStates) {
+            if (stepIdx < rs.swaps.length) {
+              swapQueue.push({ rs, sw: rs.swaps[stepIdx] });
+            }
+          }
+        }
+
         await new Promise(resolve => {
+          if (swapQueue.length === 0) {
+            resolve();
+            return;
+          }
+          let queueIdx = 0;
+          let stepStartTs = performance.now();
+          let activePair = null;
+          let settledCurrent = false;
+
           const frame = (nowTs) => {
-            if (!activeAttempt || activeAttempt.status !== "selection") {
+            if (!isPlayableState()) {
               rafId = null;
               resolve();
               return;
             }
-            let anyRemaining = false;
-            for (const rs of rowAnimStates) {
-              if (rs.swapIdx >= rs.swaps.length) continue;
-              anyRemaining = true;
-              const sw = rs.swaps[rs.swapIdx];
-              const elapsed = nowTs - rs.swapStartTs;
-              const rawT = Math.min(1, elapsed / sw.durationMs);
-              const t = easeInOutCubic(rawT);
+            if (queueIdx >= swapQueue.length) {
+              rafId = null;
+              resolve();
+              return;
+            }
 
-              // Find which cupId is currently at slotA and slotB
+            const { rs, sw } = swapQueue[queueIdx];
+            if (!activePair) {
               let cupA = null;
               let cupB = null;
               for (const [cid, s] of rs.slotMap.entries()) {
                 if (s === sw.slotA) cupA = cid;
                 else if (s === sw.slotB) cupB = cid;
               }
-              const xA = (slotXPercent(sw.slotA) / 100) * rs.width;
-              const xB = (slotXPercent(sw.slotB) / 100) * rs.width;
-              const arcPx = 22;
+              activePair = { cupA, cupB };
+              settledCurrent = false;
+            }
 
+            const elapsed = nowTs - stepStartTs;
+            const rawT = Math.min(1, elapsed / sw.durationMs);
+            const t = easeInOutCubic(rawT);
+            const xA = (slotXPercent(sw.slotA) / 100) * rs.width;
+            const xB = (slotXPercent(sw.slotB) / 100) * rs.width;
+            const arcPx = 22;
+            const { cupA, cupB } = activePair;
+
+            if (!settledCurrent && rawT < 1) {
               if (cupA && rs.elements.has(cupA)) {
                 const elA = rs.elements.get(cupA);
                 const x = xA + (xB - xA) * t;
@@ -515,33 +536,39 @@
                 elB.style.zIndex = sw.arcDir > 0 ? "10" : "20";
                 elB.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
               }
-
-              if (rawT >= 1) {
-                // Settle slots cleanly
-                if (cupA) {
-                  rs.slotMap.set(cupA, sw.slotB);
-                  const elA = rs.elements.get(cupA);
-                  if (elA) {
-                    elA.dataset.slot = String(sw.slotB);
-                    elA.style.zIndex = "12";
-                    elA.style.transform = `translate3d(${xB.toFixed(1)}px, 0, 0)`;
-                  }
+            } else if (!settledCurrent) {
+              // Settle slots cleanly before starting the inter-swap pause
+              if (cupA) {
+                rs.slotMap.set(cupA, sw.slotB);
+                const elA = rs.elements.get(cupA);
+                if (elA) {
+                  elA.dataset.slot = String(sw.slotB);
+                  elA.style.zIndex = "12";
+                  elA.style.transform = `translate3d(${xB.toFixed(1)}px, 0, 0)`;
                 }
-                if (cupB) {
-                  rs.slotMap.set(cupB, sw.slotA);
-                  const elB = rs.elements.get(cupB);
-                  if (elB) {
-                    elB.dataset.slot = String(sw.slotA);
-                    elB.style.zIndex = "12";
-                    elB.style.transform = `translate3d(${xA.toFixed(1)}px, 0, 0)`;
-                  }
-                }
-                rs.swapIdx += 1;
-                rs.swapStartTs = nowTs;
               }
+              if (cupB) {
+                rs.slotMap.set(cupB, sw.slotA);
+                const elB = rs.elements.get(cupB);
+                if (elB) {
+                  elB.dataset.slot = String(sw.slotA);
+                  elB.style.zIndex = "12";
+                  elB.style.transform = `translate3d(${xA.toFixed(1)}px, 0, 0)`;
+                }
+              }
+              settledCurrent = true;
             }
 
-            if (anyRemaining) rafId = requestAnimationFrame(frame);
+            const isLastSwap = queueIdx === swapQueue.length - 1;
+            const stepTotalMs = sw.durationMs + (isLastSwap ? 0 : SWAP_PAUSE_MS);
+            if (elapsed >= stepTotalMs) {
+              queueIdx += 1;
+              stepStartTs = nowTs;
+              activePair = null;
+              settledCurrent = false;
+            }
+
+            if (queueIdx < swapQueue.length) rafId = requestAnimationFrame(frame);
             else {
               rafId = null;
               resolve();
@@ -549,6 +576,14 @@
           };
           rafId = requestAnimationFrame(frame);
         });
+
+        if (!isPlayableState()) return;
+        if (activeAttempt.status === "ready") {
+          const begun = await apiCall(`/api/games/memory/find-the-ball/attempts/${encodeURIComponent(m.id)}/begin`, { method: "POST" });
+          activeAttempt = begun.attempt;
+          syncServerClock(activeAttempt);
+        }
+        startTimerLoop();
 
         if (!activeAttempt || activeAttempt.status !== "selection") return;
         uiPhase = "selection";

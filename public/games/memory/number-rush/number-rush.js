@@ -73,6 +73,12 @@
     const reducedMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reducedMotion) return;
 
+    const ringLayers = [
+      { el: wheelEl.querySelector('[data-nr-ring="1"]'), dir: 1 },  // Inner: clockwise
+      { el: wheelEl.querySelector('[data-nr-ring="2"]'), dir: -1 }, // Middle: anticlockwise
+      { el: wheelEl.querySelector('[data-nr-ring="3"]'), dir: 1 }   // Outer: clockwise
+    ].filter(item => item.el);
+
     lastFrameTs = performance.now();
     const step = (nowTs) => {
       if (!activeAttempt || activeAttempt.status !== "playing") {
@@ -84,8 +90,11 @@
       const progress = (activeAttempt.completedCount || 0) / 50;
       const degPerSec = 10 + progress * 18; // Comfortable 10 deg/s -> 28 deg/s near 50
       currentAngleDeg = (currentAngleDeg + degPerSec * dtSec) % 360;
-      wheelEl.style.setProperty("--nr-angle", `${currentAngleDeg.toFixed(2)}deg`);
-      wheelEl.style.setProperty("--nr-neg-angle", `${(-currentAngleDeg).toFixed(2)}deg`);
+      for (const layer of ringLayers) {
+        const angle = layer.dir * currentAngleDeg;
+        layer.el.style.setProperty("--nr-angle", `${angle.toFixed(2)}deg`);
+        layer.el.style.setProperty("--nr-neg-angle", `${(-angle).toFixed(2)}deg`);
+      }
       rafId = requestAnimationFrame(step);
     };
     rafId = requestAnimationFrame(step);
@@ -188,14 +197,19 @@
             <div class="dsa-number-rush-ring-guide" style="width:42%;height:42%;"></div>
             <div class="dsa-number-rush-ring-guide" style="width:67%;height:67%;"></div>
             <div class="dsa-number-rush-ring-guide" style="width:91%;height:91%;"></div>
-            ${(m.layout || []).map(node => `
-              <button
-                type="button"
-                class="dsa-number-rush-node ${node.value < (m.currentTarget || 1) ? "is-done" : ""}"
-                data-nr-val="${node.value}"
-                style="left:${node.xPct}%;top:${node.yPct}%;"
-                ${node.value < (m.currentTarget || 1) || m.status !== "playing" ? "disabled" : ""}
-              >${esc(node.label)}</button>
+            ${[1, 2, 3].map(ringNum => `
+              <div class="dsa-number-rush-ring-layer" data-nr-ring="${ringNum}">
+                ${(m.layout || []).filter(node => (node.ring || 1) === ringNum).map(node => `
+                  <button
+                    type="button"
+                    class="dsa-number-rush-node ${node.value < (m.currentTarget || 1) ? "is-done" : ""}"
+                    data-nr-val="${node.value}"
+                    data-nr-ring="${ringNum}"
+                    style="left:${node.xPct}%;top:${node.yPct}%;"
+                    ${node.value < (m.currentTarget || 1) || m.status !== "playing" ? "disabled" : ""}
+                  >${esc(node.label)}</button>
+                `).join("")}
+              </div>
             `).join("")}
           </div>
 
@@ -250,38 +264,71 @@
 
     startRotation(wheelEl);
 
-    wheelEl?.addEventListener("click", async e => {
-      const nodeBtn = e.target.closest("[data-nr-val]");
-      if (!nodeBtn || nodeBtn.disabled || selectInFlight || timeoutInFlight || activeAttempt?.status !== "playing") return;
-      const val = Number(nodeBtn.dataset.nrVal);
-      selectInFlight = true;
-      try {
-        const res = await apiCall(`/api/games/memory/number-rush/attempts/${encodeURIComponent(m.id)}/select`, {
-          method: "POST",
-          body: JSON.stringify({ value: val })
-        });
-        activeAttempt = res.attempt;
-        syncServerClock(activeAttempt);
+    const pendingValues = new Set();
+    let selectQueue = Promise.resolve();
+    let lastPointerVal = null;
+    let lastPointerAt = 0;
 
-        if (res.outcome === "correct") {
-          nodeBtn.classList.add("is-flash-ok", "is-done");
-          nodeBtn.disabled = true;
-          if (targetEl) targetEl.textContent = `FIND: ${String(activeAttempt.currentTarget).padStart(2, "0")}`;
-          if (progEl) progEl.textContent = `${activeAttempt.completedCount}/50`;
-        } else if (res.outcome === "incorrect") {
-          nodeBtn.classList.remove("is-flash-err");
-          void nodeBtn.offsetWidth;
-          nodeBtn.classList.add("is-flash-err");
-          if (mistakeEl) mistakeEl.textContent = `Mistakes: ${activeAttempt.mistakeCount}`;
-          setTimeout(() => nodeBtn.classList.remove("is-flash-err"), 240);
-        } else if (res.outcome === "completed" || res.outcome === "timed_out") {
-          renderResults(container);
+    function handleNodeSelect(nodeBtn) {
+      if (!nodeBtn || nodeBtn.disabled || nodeBtn.classList.contains("is-done") || timeoutInFlight || activeAttempt?.status !== "playing") return;
+      const val = Number(nodeBtn.dataset.nrVal);
+      if (!Number.isFinite(val) || pendingValues.has(val)) return;
+      pendingValues.add(val);
+      selectInFlight = true;
+
+      selectQueue = selectQueue.then(async () => {
+        if (timeoutInFlight || activeAttempt?.status !== "playing" || nodeBtn.disabled || nodeBtn.classList.contains("is-done")) {
+          return;
         }
-      } catch (err) {
-        if (typeof window.showToast === "function") window.showToast(err.message || "Selection failed.", "error");
-      } finally {
-        selectInFlight = false;
+        try {
+          const res = await apiCall(`/api/games/memory/number-rush/attempts/${encodeURIComponent(m.id)}/select`, {
+            method: "POST",
+            body: JSON.stringify({ value: val })
+          });
+          activeAttempt = res.attempt;
+          syncServerClock(activeAttempt);
+
+          if (res.outcome === "correct") {
+            nodeBtn.classList.add("is-flash-ok", "is-done");
+            nodeBtn.disabled = true;
+            if (targetEl) targetEl.textContent = `FIND: ${String(activeAttempt.currentTarget).padStart(2, "0")}`;
+            if (progEl) progEl.textContent = `${activeAttempt.completedCount}/50`;
+          } else if (res.outcome === "incorrect") {
+            nodeBtn.classList.remove("is-flash-err");
+            void nodeBtn.offsetWidth;
+            nodeBtn.classList.add("is-flash-err");
+            if (mistakeEl) mistakeEl.textContent = `Mistakes: ${activeAttempt.mistakeCount}`;
+            setTimeout(() => nodeBtn.classList.remove("is-flash-err"), 240);
+          } else if (res.outcome === "completed" || res.outcome === "timed_out") {
+            renderResults(container);
+          }
+        } catch (err) {
+          if (typeof window.showToast === "function") window.showToast(err.message || "Selection failed.", "error");
+        } finally {
+          pendingValues.delete(val);
+          selectInFlight = pendingValues.size > 0;
+        }
+      });
+    }
+
+    wheelEl?.addEventListener("pointerdown", e => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const nodeBtn = e.target.closest("[data-nr-val]");
+      if (!nodeBtn || nodeBtn.disabled || nodeBtn.classList.contains("is-done")) return;
+      e.preventDefault();
+      lastPointerVal = Number(nodeBtn.dataset.nrVal);
+      lastPointerAt = performance.now();
+      handleNodeSelect(nodeBtn);
+    });
+
+    wheelEl?.addEventListener("click", e => {
+      const nodeBtn = e.target.closest("[data-nr-val]");
+      if (!nodeBtn) return;
+      const val = Number(nodeBtn.dataset.nrVal);
+      if (lastPointerVal === val && performance.now() - lastPointerAt < 500) {
+        return; // Already handled immediately on pointerdown
       }
+      handleNodeSelect(nodeBtn);
     });
 
     async function triggerTimeout() {
