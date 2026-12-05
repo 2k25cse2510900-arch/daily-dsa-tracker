@@ -1,6 +1,8 @@
 /* Memory Sharpening & Number Rush — Bright Day Mode (Strictly scoped to .dsa-memory-* and .dsa-number-rush-*) */
 
-.dsa-memory-root {
+.dsa-memory-root,
+.dsa-number-rush-shell,
+.dsa-cup-shell {
   --mem-bg: #FFF8EC;
   --mem-card: #FFFFFF;
   --mem-text: #36291D;
@@ -8,7 +10,9 @@
   --mem-accent: #E87932;
   --mem-gold: #FFC247;
   --mem-border: #E8DCCE;
+}
 
+.dsa-memory-root {
   background: var(--mem-bg);
   color: var(--mem-text);
   border: 1px solid var(--mem-border);
@@ -163,9 +167,26 @@
 }
 
 .dsa-memory-btn.is-primary {
-  background: linear-gradient(135deg, var(--mem-accent), #F59E0B);
+  background: linear-gradient(135deg, var(--mem-accent, #E87932), #F59E0B);
   color: #FFFFFF;
   border-color: transparent;
+}
+
+.dsa-cup-intro-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.dsa-cup-start-btn {
+  flex: 1;
+  min-width: 220px;
+  padding: 12px 20px;
+  font-size: 0.92rem;
+  letter-spacing: 0.03em;
 }
 
 /* Number Rush Arena */

@@ -107,7 +107,9 @@
   function openIntro(container, cbs = {}) {
     stop();
     callbacks = cbs;
+    let startInFlight = false;
     const info = DIFF_INFO[selectedDifficulty] || DIFF_INFO.Easy;
+    const startLabel = `START ${selectedDifficulty.toUpperCase()} CHALLENGE`;
 
     container.innerHTML = `
       <div class="dsa-cup-shell">
@@ -138,25 +140,35 @@
             <div class="dsa-number-rush-result-box"><small>Target Timer</small><strong>${info.target}</strong></div>
           </div>
 
-          <div style="display:flex;justify-content:flex-end;gap:10px;">
-            <button type="button" class="dsa-memory-btn is-primary" id="cupStartBtn">Start ${selectedDifficulty} Challenge</button>
+          <div id="cupIntroError" class="dsa-memory-error" hidden role="alert"></div>
+
+          <div class="dsa-cup-intro-actions">
+            <button type="button" class="dsa-memory-btn" id="cupIntroCancelBtn">Cancel</button>
+            <button type="button" class="dsa-memory-btn is-primary dsa-cup-start-btn" id="cupStartBtn">${startLabel}</button>
           </div>
         </div>
       </div>
     `;
 
-    container.querySelector("#cupIntroBackBtn")?.addEventListener("click", () => {
+    const goBack = () => {
       if (typeof callbacks.onReturnMemory === "function") callbacks.onReturnMemory();
-    });
+    };
+    container.querySelector("#cupIntroBackBtn")?.addEventListener("click", goBack);
+    container.querySelector("#cupIntroCancelBtn")?.addEventListener("click", goBack);
 
     container.querySelectorAll("[data-cup-diff]").forEach(btn => {
       btn.addEventListener("click", () => {
+        if (startInFlight) return;
         selectedDifficulty = btn.dataset.cupDiff;
         openIntro(container, callbacks);
       });
     });
 
+    const errEl = container.querySelector("#cupIntroError");
     container.querySelector("#cupStartBtn")?.addEventListener("click", async e => {
+      if (startInFlight) return;
+      startInFlight = true;
+      if (errEl) errEl.hidden = true;
       const btn = e.currentTarget;
       btn.disabled = true;
       btn.textContent = "Setting Table…";
@@ -168,9 +180,14 @@
         });
         mount(container, res.attempt, callbacks);
       } catch (err) {
+        if (errEl) {
+          errEl.hidden = false;
+          errEl.textContent = err.message || "Could not start Find the Ball.";
+        }
         if (typeof window.showToast === "function") window.showToast(err.message || "Could not start Find the Ball.", "error");
         btn.disabled = false;
-        btn.textContent = `Start ${selectedDifficulty} Challenge`;
+        btn.textContent = startLabel;
+        startInFlight = false;
       }
     });
   }

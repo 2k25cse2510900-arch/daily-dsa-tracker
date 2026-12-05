@@ -137,6 +137,11 @@ test("Find the Ball UI assets, 3D cup styling, animation cleanup, and index.html
   assert.match(cupJs, /requestAnimationFrame/);
   assert.match(cupJs, /cancelAnimationFrame/);
   assert.match(cupJs, /easeInOutCubic/);
+  assert.match(cupJs, /START \$\{selectedDifficulty\.toUpperCase\(\)\} CHALLENGE/);
+  assert.match(cupJs, /cupIntroCancelBtn/);
+  assert.match(cupJs, /cupIntroError/);
+  assert.match(cupJs, /startInFlight/);
+  assert.match(memCss, /\.dsa-cup-shell\s*\{[\s\S]*--mem-accent/);
 
   const hubJs = fs.readFileSync(path.join(__dirname, "..", "games", "memory", "memory-hub.js"), "utf8");
   assert.match(hubJs, /PLAY NUMBER RUSH/);
