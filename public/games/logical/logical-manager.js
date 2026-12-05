@@ -41,7 +41,9 @@
       correctOrderText: "",
       rubric: "",
       explanation: "",
-      solutionStepsText: ""
+      solutionStepsText: "",
+      rewardCoins: "",
+      unlockCostCoins: ""
     };
   }
 
@@ -65,7 +67,9 @@
       correctOrderText: Array.isArray(q.correctOrder) ? q.correctOrder.join("\n") : "",
       rubric: q.rubric || "",
       explanation: q.explanation || "",
-      solutionStepsText: Array.isArray(q.solutionSteps) ? q.solutionSteps.join("\n") : ""
+      solutionStepsText: Array.isArray(q.solutionSteps) ? q.solutionSteps.join("\n") : "",
+      rewardCoins: q.rewardCoins != null ? String(q.rewardCoins) : "",
+      unlockCostCoins: q.unlockCostCoins != null ? String(q.unlockCostCoins) : ""
     };
   }
 
@@ -105,7 +109,9 @@
       correctOrder,
       rubric: f.rubric.trim(),
       explanation: f.explanation.trim(),
-      solutionSteps
+      solutionSteps,
+      rewardCoins: f.rewardCoins === "" ? null : Number(f.rewardCoins),
+      unlockCostCoins: f.unlockCostCoins === "" ? null : Number(f.unlockCostCoins)
     };
   }
 
@@ -325,6 +331,14 @@
                 <label>Title</label>
                 <input type="text" class="dsa-logical-input" data-field="title" value="${esc(f.title)}" />
               </div>
+              <div class="dsa-logical-field">
+                <label>Reward Coins (blank = difficulty default)</label>
+                <input type="number" min="0" max="500" class="dsa-logical-input" data-field="rewardCoins" value="${esc(f.rewardCoins)}" placeholder="Default (3/5/8)" />
+              </div>
+              <div class="dsa-logical-field">
+                <label>Solution Unlock Cost (blank = default)</label>
+                <input type="number" min="0" max="500" class="dsa-logical-input" data-field="unlockCostCoins" value="${esc(f.unlockCostCoins)}" placeholder="Default (5/10/15)" />
+              </div>
             </div>
             <div class="dsa-logical-field">
               <label>Puzzle Statement</label>
@@ -398,6 +412,73 @@
       `;
     }
 
+    function renderSettingsModal() {
+      const cfg = state.stats?.settings || {
+        dailyRewardCap: 100,
+        rewardsByDifficulty: { Easy: 3, Medium: 5, Hard: 8 },
+        unlockCostsByDifficulty: { Easy: 5, Medium: 10, Hard: 15 }
+      };
+      return `
+        <div class="dsa-logical-modal-backdrop">
+          <div class="dsa-logical-modal">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h3 style="margin:0;">Logical Building Coin &amp; Unlock Defaults</h3>
+              <button type="button" class="dsa-logical-btn dsa-logical-btn-sm" data-action="close-modal">Close</button>
+            </div>
+            ${state.error ? `<div class="dsa-logical-error-banner">${esc(state.error)}</div>` : ""}
+            <div class="dsa-logical-form-grid">
+              <div class="dsa-logical-field"><label>Easy Reward (Coins)</label><input type="number" min="0" max="500" class="dsa-logical-input" id="cfgRewEasy" value="${esc(cfg.rewardsByDifficulty?.Easy ?? 3)}" /></div>
+              <div class="dsa-logical-field"><label>Easy Unlock Cost (Coins)</label><input type="number" min="0" max="500" class="dsa-logical-input" id="cfgCostEasy" value="${esc(cfg.unlockCostsByDifficulty?.Easy ?? 5)}" /></div>
+              <div class="dsa-logical-field"><label>Medium Reward (Coins)</label><input type="number" min="0" max="500" class="dsa-logical-input" id="cfgRewMed" value="${esc(cfg.rewardsByDifficulty?.Medium ?? 5)}" /></div>
+              <div class="dsa-logical-field"><label>Medium Unlock Cost (Coins)</label><input type="number" min="0" max="500" class="dsa-logical-input" id="cfgCostMed" value="${esc(cfg.unlockCostsByDifficulty?.Medium ?? 10)}" /></div>
+              <div class="dsa-logical-field"><label>Hard Reward (Coins)</label><input type="number" min="0" max="500" class="dsa-logical-input" id="cfgRewHard" value="${esc(cfg.rewardsByDifficulty?.Hard ?? 8)}" /></div>
+              <div class="dsa-logical-field"><label>Hard Unlock Cost (Coins)</label><input type="number" min="0" max="500" class="dsa-logical-input" id="cfgCostHard" value="${esc(cfg.unlockCostsByDifficulty?.Hard ?? 15)}" /></div>
+            </div>
+            <div class="dsa-logical-field">
+              <label>Daily Reward Cap per Member (Coins, 0 = unlimited)</label>
+              <input type="number" min="0" max="10000" class="dsa-logical-input" id="cfgDailyCap" value="${esc(cfg.dailyRewardCap ?? 100)}" />
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:10px;">
+              <button type="button" class="dsa-logical-btn" data-action="close-modal">Cancel</button>
+              <button type="button" class="dsa-logical-btn dsa-logical-btn-primary" data-action="save-settings" ${state.busy ? "disabled" : ""}>Save Settings</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function saveSettings() {
+      const root = container.querySelector(".dsa-logical-root");
+      if (!root) return;
+      state.busy = true;
+      state.error = "";
+      try {
+        await apiCall("/api/games/logical/admin/settings", {
+          method: "PUT",
+          body: JSON.stringify({
+            dailyRewardCap: Number(root.querySelector("#cfgDailyCap")?.value ?? 100),
+            rewardsByDifficulty: {
+              Easy: Number(root.querySelector("#cfgRewEasy")?.value ?? 3),
+              Medium: Number(root.querySelector("#cfgRewMed")?.value ?? 5),
+              Hard: Number(root.querySelector("#cfgRewHard")?.value ?? 8)
+            },
+            unlockCostsByDifficulty: {
+              Easy: Number(root.querySelector("#cfgCostEasy")?.value ?? 5),
+              Medium: Number(root.querySelector("#cfgCostMed")?.value ?? 10),
+              Hard: Number(root.querySelector("#cfgCostHard")?.value ?? 15)
+            }
+          })
+        });
+        state.notice = "Coin reward and unlock settings updated.";
+        state.modal = null;
+        await refresh();
+      } catch (err) {
+        state.error = err.message || "Could not save settings.";
+        state.busy = false;
+        render();
+      }
+    }
+
     function renderImportModal() {
       return `
         <div class="dsa-logical-modal-backdrop">
@@ -441,6 +522,7 @@
             </div>
             <div class="dsa-logical-actions">
               <button type="button" class="dsa-logical-btn dsa-logical-btn-primary" data-action="new-question">+ Add Puzzle</button>
+              <button type="button" class="dsa-logical-btn dsa-logical-btn-gold" data-action="open-settings">⚙ Coin Defaults</button>
               <button type="button" class="dsa-logical-btn" data-action="open-import">Import JSON/CSV</button>
               <a class="dsa-logical-btn" href="/api/games/logical/admin/export?format=json" download="dsa-logical-questions.json" style="text-decoration:none;">Export JSON</a>
               <a class="dsa-logical-btn" href="/api/games/logical/admin/export?format=csv" download="dsa-logical-questions.csv" style="text-decoration:none;">Export CSV</a>
@@ -536,7 +618,7 @@
             </div>
           </div>
 
-          ${state.modal === "edit" ? renderEditModal() : state.modal === "import" ? renderImportModal() : ""}
+          ${state.modal === "edit" ? renderEditModal() : state.modal === "import" ? renderImportModal() : state.modal === "settings" ? renderSettingsModal() : ""}
         </section>
       `;
 
@@ -621,6 +703,12 @@
         if (action === "archive-question") {
           return archiveQuestion(btn.getAttribute("data-id"));
         }
+        if (action === "open-settings") {
+          state.modal = "settings";
+          state.error = "";
+          return render();
+        }
+        if (action === "save-settings") return saveSettings();
         if (action === "open-import") {
           state.modal = "import";
           state.error = "";

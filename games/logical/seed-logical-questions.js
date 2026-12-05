@@ -855,14 +855,19 @@ const INITIAL_LOGICAL_QUESTIONS = RAW_LOGICAL_QUESTIONS.map(q => {
 async function ensureLogicalIndexes(db) {
   const qCol = db.collection("dsaLogicalQuestions");
   const aCol = db.collection("dsaLogicalAttempts");
+  const uCol = db.collection("dsaLogicalUnlocks");
   if (typeof qCol.createIndex === "function") {
     await qCol.createIndex({ status: 1, category: 1, difficulty: 1 }).catch(() => {});
     await qCol.createIndex({ seedKey: 1 }, { unique: true, sparse: true }).catch(() => {});
     await qCol.createIndex({ fingerprint: 1 }).catch(() => {});
   }
   if (typeof aCol.createIndex === "function") {
+    await aCol.createIndex({ attemptId: 1 }, { unique: true }).catch(() => {});
     await aCol.createIndex({ userId: 1, status: 1 }).catch(() => {});
     await aCol.createIndex({ userId: 1, createdAt: -1 }).catch(() => {});
+  }
+  if (typeof uCol.createIndex === "function") {
+    await uCol.createIndex({ memberId: 1, questionId: 1 }, { unique: true }).catch(() => {});
   }
 }
 

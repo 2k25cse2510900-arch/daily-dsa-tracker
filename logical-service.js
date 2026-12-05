@@ -16,6 +16,20 @@ const {
 const {
   ensureInitialLogicalBank
 } = require("./games/logical/seed-logical-questions");
+const {
+  getMemberWalletBalance,
+  creditLogicalSolveReward,
+  chargeLogicalSolutionUnlock
+} = require("./games/shared/wallet-adapter");
+
+const DEFAULT_LOGICAL_SETTINGS = Object.freeze({
+  _id: "logical_building_config",
+  dailyRewardCap: 100,
+  rewardsByDifficulty: { Easy: 3, Medium: 5, Hard: 8 },
+  unlockCostsByDifficulty: { Easy: 5, Medium: 10, Hard: 15 }
+});
+
+const PUBLIC_META_CACHE_TTL_MS = 30 * 1000;
 
 function httpError(status, message, extra = {}) {
   const err = new Error(message);
@@ -43,6 +57,19 @@ function difficultyPoints(difficulty) {
   return 100;
 }
 
+function resolveQuestionEconomics(questionDoc, settings = DEFAULT_LOGICAL_SETTINGS) {
+  const diff = questionDoc?.difficulty || "Medium";
+  const defaultReward = settings?.rewardsByDifficulty?.[diff] ?? DEFAULT_LOGICAL_SETTINGS.rewardsByDifficulty[diff] ?? 5;
+  const defaultCost = settings?.unlockCostsByDifficulty?.[diff] ?? DEFAULT_LOGICAL_SETTINGS.unlockCostsByDifficulty[diff] ?? 10;
+  const rewardCoins = Number.isInteger(questionDoc?.rewardCoins) && questionDoc.rewardCoins >= 0
+    ? questionDoc.rewardCoins
+    : defaultReward;
+  const unlockCostCoins = Number.isInteger(questionDoc?.unlockCostCoins) && questionDoc.unlockCostCoins >= 0
+    ? questionDoc.unlockCostCoins
+    : defaultCost;
+  return { rewardCoins, unlockCostCoins };
+}
+
 function formatCorrectAnswerDisplay(sol, answerType, options) {
   if (!sol) return "";
   if (answerType === "mcq") {
@@ -58,9 +85,48 @@ function formatCorrectAnswerDisplay(sol, answerType, options) {
   return sol.correctAnswer || "";
 }
 
-function sanitizePublicQuestion(doc) {
+function emptyCategoryProgress() {
+  const byCategory = {};
+  for (const cat of LOGICAL_CATEGORIES) {
+    byCategory[cat] = {
+      attempted: 0,
+      correct: 0,
+      incorrect: 0,
+      accuracy: 0,
+      uniqueSolved: 0,
+      uniqueSolvedIds: [],
+      byDifficulty: { Easy: 0, Medium: 0, Hard: 0 },
+      bestScore: 0
+    };
+  }
+  return byCategory;
+}
+
+function emptyProgressDoc(memberId) {
   return {
-    id: doc.id,
+    _id: memberId,
+    memberId,
+    totalAttempted: 0,
+    totalCorrect: 0,
+    totalIncorrect: 0,
+    overallAccuracy: 0,
+    currentStreak: 0,
+    longestStreak: 0,
+    uniqueSolvedIds: [],
+    uniqueSolvedCount: 0,
+    coinsEarned: 0,
+    coinsSpent: 0,
+    solutionsUnlockedCount: 0,
+    byCategory: emptyCategoryProgress(),
+    recentHistory: [],
+    updatedAt: null
+  };
+}
+
+function sanitizePublicQuestion(doc, settings) {
+  const econ = resolveQuestionEconomics(doc, settings);
+  return {
+    id: doc.id || doc._id,
     version: doc.version || 1,
     category: doc.category,
     subtype: doc.subtype || "",
@@ -74,16 +140,19 @@ function sanitizePublicQuestion(doc) {
     options: Array.isArray(doc.options) ? doc.options.slice() : [],
     stepPool: doc.answerType === "ordered_steps" && Array.isArray(doc.correctOrder)
       ? shuffleArray(doc.correctOrder)
-      : []
+      : [],
+    rewardCoins: econ.rewardCoins,
+    unlockCostCoins: econ.unlockCostCoins
   };
 }
 
-function buildQuestionSnapshot(doc) {
+function buildQuestionSnapshot(doc, settings) {
+  const econ = resolveQuestionEconomics(doc, settings);
   const stepPool = doc.answerType === "ordered_steps" && Array.isArray(doc.correctOrder)
     ? shuffleArray(doc.correctOrder)
     : [];
   return {
-    questionId: doc.id,
+    questionId: doc.id || doc._id,
     version: doc.version || 1,
     category: doc.category,
     subtype: doc.subtype || "",
@@ -96,6 +165,8 @@ function buildQuestionSnapshot(doc) {
     answerType: doc.answerType,
     options: Array.isArray(doc.options) ? doc.options.slice() : [],
     stepPool,
+    rewardCoins: econ.rewardCoins,
+    unlockCostCoins: econ.unlockCostCoins,
     solution: {
       correctIndex: doc.correctIndex ?? null,
       correctAnswer: doc.correctAnswer ?? null,
@@ -108,16 +179,16 @@ function buildQuestionSnapshot(doc) {
   };
 }
 
-function sanitizeAttempt(doc) {
+function sanitizeAttempt(doc, unlockedSet = new Set(), walletBalance = null) {
   if (!doc) return null;
   const answersByIdx = new Map();
   for (const ans of doc.answers || []) {
     answersByIdx.set(ans.questionIndex, ans);
   }
-  const isCompleted = doc.status === "completed";
 
   const questions = (doc.questionSnapshots || []).map((snap, idx) => {
     const answered = answersByIdx.get(idx) || null;
+    const isUnlocked = unlockedSet.has(snap.questionId);
     const base = {
       questionIndex: idx,
       questionId: snap.questionId,
@@ -133,19 +204,34 @@ function sanitizeAttempt(doc) {
       answerType: snap.answerType,
       options: Array.isArray(snap.options) ? snap.options.slice() : [],
       stepPool: Array.isArray(snap.stepPool) ? snap.stepPool.slice() : [],
-      answered: Boolean(answered)
+      rewardCoins: snap.rewardCoins ?? 5,
+      unlockCostCoins: snap.unlockCostCoins ?? 10,
+      answered: Boolean(answered),
+      solutionUnlocked: isUnlocked
     };
-    if (answered || isCompleted) {
-      base.feedback = {
-        submittedAnswer: answered ? answered.submittedAnswer : null,
-        isCorrect: answered ? answered.isCorrect : null,
-        reviewStatus: answered ? answered.reviewStatus : "unanswered",
-        pointsAwarded: answered ? answered.pointsAwarded : 0,
-        correctAnswerDisplay: formatCorrectAnswerDisplay(snap.solution, snap.answerType, snap.options),
-        explanation: snap.solution?.explanation || "",
-        solutionSteps: Array.isArray(snap.solution?.solutionSteps) ? snap.solution.solutionSteps.slice() : [],
-        rubric: snap.solution?.rubric || ""
+
+    if (answered) {
+      const feedback = {
+        submittedAnswer: answered.submittedAnswer,
+        isCorrect: answered.isCorrect,
+        reviewStatus: answered.reviewStatus,
+        pointsAwarded: answered.pointsAwarded || 0,
+        coinsEarned: answered.coinsEarned || 0,
+        alreadyRewarded: Boolean(answered.alreadyRewarded),
+        capReached: Boolean(answered.capReached),
+        solutionUnlocked: isUnlocked,
+        unlockCostCoins: snap.unlockCostCoins ?? 10
       };
+      // STRICT SECURITY: Never leak solution/correct answer/explanation before unlock (except open-ended rubric self-review)
+      if (isUnlocked) {
+        feedback.correctAnswerDisplay = formatCorrectAnswerDisplay(snap.solution, snap.answerType, snap.options);
+        feedback.explanation = snap.solution?.explanation || "";
+        feedback.solutionSteps = Array.isArray(snap.solution?.solutionSteps) ? snap.solution.solutionSteps.slice() : [];
+        feedback.rubric = snap.solution?.rubric || "";
+      } else if (snap.answerType === "open_ended") {
+        feedback.rubric = snap.solution?.rubric || "";
+      }
+      base.feedback = feedback;
     }
     return base;
   });
@@ -165,6 +251,8 @@ function sanitizeAttempt(doc) {
     correctCount: doc.correctCount || 0,
     evaluatedCount: doc.evaluatedCount || 0,
     accuracy: doc.accuracy || 0,
+    coinsEarnedTotal: doc.coinsEarnedTotal || 0,
+    walletBalance,
     startedAt: doc.startedAt,
     completedAt: doc.completedAt || null,
     questions
@@ -247,7 +335,7 @@ function evaluateSubmission(snap, rawAnswer) {
     };
   }
 
-  // open_ended: NEVER auto-mark arbitrary text as correct; return rubric review.
+  // open_ended: NEVER auto-mark arbitrary text as correct and NEVER auto-award coins.
   const text = String(
     rawAnswer && typeof rawAnswer === "object" ? rawAnswer.text ?? "" : rawAnswer ?? ""
   ).trim();
@@ -265,6 +353,11 @@ function evaluateSubmission(snap, rawAnswer) {
 
 function createLogicalService({ getDb, now = () => Date.now() } = {}) {
   const readyDbs = new WeakMap();
+  const publicMetaCache = new WeakMap(); // db -> { expiresAt, data }
+
+  function invalidatePublicCache(db) {
+    if (db) publicMetaCache.delete(db);
+  }
 
   async function requireReadyDb() {
     const db = typeof getDb === "function" ? getDb() : null;
@@ -283,57 +376,189 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     return db;
   }
 
-  async function getHubSummary({ userId } = {}) {
-    const db = await requireReadyDb();
-    const published = await db.collection("dsaLogicalQuestions")
-      .find({ status: "published" })
-      .project({ id: 1, category: 1, difficulty: 1 })
-      .toArray();
+  async function getSettingsDoc(db) {
+    const existing = await db.collection("dsaLogicalSettings").findOne({ _id: DEFAULT_LOGICAL_SETTINGS._id });
+    if (!existing) {
+      return structuredClone(DEFAULT_LOGICAL_SETTINGS);
+    }
+    return {
+      _id: DEFAULT_LOGICAL_SETTINGS._id,
+      dailyRewardCap: Number.isInteger(existing.dailyRewardCap) ? existing.dailyRewardCap : DEFAULT_LOGICAL_SETTINGS.dailyRewardCap,
+      rewardsByDifficulty: {
+        ...DEFAULT_LOGICAL_SETTINGS.rewardsByDifficulty,
+        ...(existing.rewardsByDifficulty || {})
+      },
+      unlockCostsByDifficulty: {
+        ...DEFAULT_LOGICAL_SETTINGS.unlockCostsByDifficulty,
+        ...(existing.unlockCostsByDifficulty || {})
+      },
+      updatedAt: existing.updatedAt || null,
+      updatedBy: existing.updatedBy || null
+    };
+  }
 
-    const solvedByCat = new Map();
-    const attemptsByCat = new Map();
-    if (userId) {
-      const userAttempts = await db.collection("dsaLogicalAttempts")
-        .find({ userId })
-        .project({ category: 1, answers: 1, status: 1 })
-        .toArray();
-      for (const att of userAttempts) {
-        attemptsByCat.set(att.category, (attemptsByCat.get(att.category) || 0) + 1);
-        if (!solvedByCat.has(att.category)) solvedByCat.set(att.category, new Set());
-        const set = solvedByCat.get(att.category);
-        for (const ans of att.answers || []) {
-          if (ans.isCorrect === true && ans.questionId) {
-            set.add(ans.questionId);
-          }
-        }
-      }
+  async function getCachedPublicMeta(db) {
+    const cached = publicMetaCache.get(db);
+    const ts = now();
+    if (cached && cached.expiresAt > ts) {
+      return cached.data;
     }
 
-    const categories = LOGICAL_CATEGORIES.map((catId) => {
+    const [published, settings] = await Promise.all([
+      db.collection("dsaLogicalQuestions")
+        .find({ status: "published" })
+        .project({ id: 1, _id: 1, category: 1, difficulty: 1 })
+        .toArray(),
+      getSettingsDoc(db)
+    ]);
+
+    const categoryMeta = LOGICAL_CATEGORIES.map((catId) => {
       const meta = LOGICAL_CATEGORY_META[catId] || { id: catId, code: catId, title: catId, description: "" };
       const matching = published.filter((q) => q.category === meta.id);
       const byDifficulty = { Easy: 0, Medium: 0, Hard: 0 };
       for (const q of matching) {
-        if (byDifficulty[q.difficulty] != null) {
-          byDifficulty[q.difficulty] += 1;
-        }
+        if (byDifficulty[q.difficulty] != null) byDifficulty[q.difficulty] += 1;
       }
       return {
         ...meta,
         totalPublished: matching.length,
-        byDifficulty,
-        userSolved: solvedByCat.get(meta.id)?.size || 0,
-        userAttempts: attemptsByCat.get(meta.id) || 0
+        byDifficulty
+      };
+    });
+
+    const data = {
+      categoryMeta,
+      totalPublished: published.length,
+      settings
+    };
+    publicMetaCache.set(db, { expiresAt: ts + PUBLIC_META_CACHE_TTL_MS, data });
+    return data;
+  }
+
+  async function getMemberUnlockedSet(db, memberId, questionIds = null) {
+    if (!memberId) return new Set();
+    const filter = { memberId };
+    if (Array.isArray(questionIds) && questionIds.length > 0) {
+      filter.questionId = { $in: questionIds };
+    }
+    const rows = await db.collection("dsaLogicalUnlocks")
+      .find(filter)
+      .project({ questionId: 1 })
+      .toArray();
+    return new Set(rows.map((r) => r.questionId));
+  }
+
+  async function getHubSummary({ userId } = {}) {
+    const db = await requireReadyDb();
+    const [publicMeta, progressDoc, wallet] = await Promise.all([
+      getCachedPublicMeta(db),
+      userId ? db.collection("dsaLogicalProgress").findOne({ _id: userId }) : Promise.resolve(null),
+      userId ? getMemberWalletBalance(db, userId) : Promise.resolve({ coins: 0 })
+    ]);
+
+    const prog = progressDoc || emptyProgressDoc(userId || "");
+    const categories = publicMeta.categoryMeta.map((cat) => {
+      const catProg = prog.byCategory?.[cat.id] || {};
+      return {
+        ...cat,
+        userSolved: catProg.uniqueSolved || 0,
+        userAttempts: catProg.attempted || 0,
+        userAccuracy: catProg.accuracy || 0,
+        userDifficultySolved: catProg.byDifficulty || { Easy: 0, Medium: 0, Hard: 0 }
       };
     });
 
     return {
       categories,
-      totalPublished: published.length
+      totalPublished: publicMeta.totalPublished,
+      walletBalance: wallet?.coins ?? 0,
+      settings: {
+        dailyRewardCap: publicMeta.settings.dailyRewardCap,
+        rewardsByDifficulty: publicMeta.settings.rewardsByDifficulty,
+        unlockCostsByDifficulty: publicMeta.settings.unlockCostsByDifficulty
+      },
+      progressSummary: {
+        totalAttempted: prog.totalAttempted || 0,
+        totalCorrect: prog.totalCorrect || 0,
+        totalIncorrect: prog.totalIncorrect || 0,
+        overallAccuracy: prog.overallAccuracy || 0,
+        currentStreak: prog.currentStreak || 0,
+        longestStreak: prog.longestStreak || 0,
+        uniqueSolvedCount: prog.uniqueSolvedCount || 0,
+        coinsEarned: prog.coinsEarned || 0,
+        coinsSpent: prog.coinsSpent || 0,
+        solutionsUnlockedCount: prog.solutionsUnlockedCount || 0
+      }
     };
   }
 
-  async function listPublishedPuzzles({ category, difficulty, search, page = 1, limit = 24 } = {}) {
+  async function getProgressDashboard({ userId, page = 1, limit = 15 } = {}) {
+    const db = await requireReadyDb();
+    const [publicMeta, progressDoc, wallet, activeAttempts] = await Promise.all([
+      getCachedPublicMeta(db),
+      db.collection("dsaLogicalProgress").findOne({ _id: userId }),
+      getMemberWalletBalance(db, userId),
+      db.collection("dsaLogicalAttempts")
+        .find({ userId, status: "in_progress" })
+        .project({ totalQuestions: 1, answers: 1 })
+        .toArray()
+    ]);
+
+    const prog = progressDoc || emptyProgressDoc(userId);
+    const totalUnanswered = activeAttempts.reduce(
+      (sum, a) => sum + Math.max(0, (a.totalQuestions || 0) - (a.answers?.length || 0)),
+      0
+    );
+
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(50, Math.max(1, Number(limit) || 15));
+    const fullHistory = Array.isArray(prog.recentHistory) ? prog.recentHistory : [];
+    const totalHistory = fullHistory.length;
+    const historySlice = fullHistory.slice((safePage - 1) * safeLimit, safePage * safeLimit);
+
+    const categories = publicMeta.categoryMeta.map((cat) => {
+      const c = prog.byCategory?.[cat.id] || {};
+      return {
+        id: cat.id,
+        code: cat.code,
+        title: cat.title,
+        totalPublished: cat.totalPublished,
+        availableByDifficulty: cat.byDifficulty,
+        attempted: c.attempted || 0,
+        correct: c.correct || 0,
+        incorrect: c.incorrect || 0,
+        accuracy: c.accuracy || 0,
+        uniqueSolved: c.uniqueSolved || 0,
+        completedByDifficulty: c.byDifficulty || { Easy: 0, Medium: 0, Hard: 0 },
+        bestScore: c.bestScore || 0
+      };
+    });
+
+    return {
+      memberId: userId,
+      walletBalance: wallet?.coins ?? 0,
+      totalAttempted: prog.totalAttempted || 0,
+      totalCorrect: prog.totalCorrect || 0,
+      totalIncorrect: prog.totalIncorrect || 0,
+      totalUnanswered,
+      overallAccuracy: prog.overallAccuracy || 0,
+      currentStreak: prog.currentStreak || 0,
+      longestStreak: prog.longestStreak || 0,
+      uniqueSolvedCount: prog.uniqueSolvedCount || 0,
+      coinsEarned: prog.coinsEarned || 0,
+      coinsSpent: prog.coinsSpent || 0,
+      solutionsUnlockedCount: prog.solutionsUnlockedCount || 0,
+      categories,
+      history: {
+        items: historySlice,
+        total: totalHistory,
+        page: safePage,
+        totalPages: Math.max(1, Math.ceil(totalHistory / safeLimit))
+      }
+    };
+  }
+
+  async function listPublishedPuzzles({ category, difficulty, search, page = 1, limit = 24, userId = null } = {}) {
     const db = await requireReadyDb();
     const query = { status: "published" };
 
@@ -355,15 +580,29 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.min(50, Math.max(1, Number(limit) || 24));
     const col = db.collection("dsaLogicalQuestions");
-    const total = await col.countDocuments(query);
-    const rows = await col.find(query)
-      .sort({ seedKey: 1, createdAt: 1 })
-      .skip((safePage - 1) * safeLimit)
-      .limit(safeLimit)
-      .toArray();
+
+    const [total, rows, settings, progressDoc] = await Promise.all([
+      col.countDocuments(query),
+      col.find(query)
+        .sort({ seedKey: 1, createdAt: 1 })
+        .skip((safePage - 1) * safeLimit)
+        .limit(safeLimit)
+        .toArray(),
+      getSettingsDoc(db),
+      userId ? db.collection("dsaLogicalProgress").findOne({ _id: userId }) : Promise.resolve(null)
+    ]);
+
+    const solvedSet = new Set(progressDoc?.uniqueSolvedIds || []);
+    const qIds = rows.map((r) => r.id || r._id);
+    const unlockedSet = userId ? await getMemberUnlockedSet(db, userId, qIds) : new Set();
 
     return {
-      puzzles: rows.map(sanitizePublicQuestion),
+      puzzles: rows.map((doc) => {
+        const p = sanitizePublicQuestion(doc, settings);
+        p.solvedByMe = solvedSet.has(p.id);
+        p.solutionUnlocked = unlockedSet.has(p.id);
+        return p;
+      }),
       total,
       page: safePage,
       totalPages: Math.max(1, Math.ceil(total / safeLimit))
@@ -391,6 +630,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     const safeMode = mode === "challenge" ? "challenge" : "practice";
 
     const col = db.collection("dsaLogicalQuestions");
+    const settings = await getSettingsDoc(db);
     let selectedDocs = [];
 
     if (questionId) {
@@ -416,7 +656,13 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
       selectedDocs = shuffled.slice(0, takeCount);
     }
 
-    const snapshots = selectedDocs.map(buildQuestionSnapshot);
+    const snapshots = selectedDocs.map((d) => buildQuestionSnapshot(d, settings));
+    const qIds = snapshots.map((s) => s.questionId);
+    const [unlockedSet, wallet] = await Promise.all([
+      getMemberUnlockedSet(db, userId, qIds),
+      getMemberWalletBalance(db, userId)
+    ]);
+
     const timestamp = now();
     const doc = {
       attemptId: `lg-${crypto.randomUUID()}`,
@@ -434,13 +680,14 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
       correctCount: 0,
       evaluatedCount: 0,
       accuracy: 0,
+      coinsEarnedTotal: 0,
       startedAt: timestamp,
       completedAt: null,
       updatedAt: timestamp
     };
 
     await db.collection("dsaLogicalAttempts").insertOne(doc);
-    return sanitizeAttempt(doc);
+    return sanitizeAttempt(doc, unlockedSet, wallet?.coins ?? 0);
   }
 
   async function getAttempt({ attemptId, userId }) {
@@ -450,7 +697,114 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     if (doc.userId !== userId) {
       throw httpError(403, "You do not have permission to view this puzzle attempt.");
     }
-    return sanitizeAttempt(doc);
+    const qIds = (doc.questionSnapshots || []).map((s) => s.questionId);
+    const [unlockedSet, wallet] = await Promise.all([
+      getMemberUnlockedSet(db, userId, qIds),
+      getMemberWalletBalance(db, userId)
+    ]);
+    return sanitizeAttempt(doc, unlockedSet, wallet?.coins ?? 0);
+  }
+
+  async function recordAttemptProgress(db, { userId, snap, evaluation, coinsEarned, newScore, timestamp }) {
+    const progressCol = db.collection("dsaLogicalProgress");
+    const existing = (await progressCol.findOne({ _id: userId })) || emptyProgressDoc(userId);
+    const byCategory = existing.byCategory || emptyCategoryProgress();
+    const catStats = byCategory[snap.category] || {
+      attempted: 0,
+      correct: 0,
+      incorrect: 0,
+      accuracy: 0,
+      uniqueSolved: 0,
+      uniqueSolvedIds: [],
+      byDifficulty: { Easy: 0, Medium: 0, Hard: 0 },
+      bestScore: 0
+    };
+
+    const uniqueGlobal = new Set(existing.uniqueSolvedIds || []);
+    const uniqueCat = new Set(catStats.uniqueSolvedIds || []);
+    let totalAttempted = existing.totalAttempted || 0;
+    let totalCorrect = existing.totalCorrect || 0;
+    let totalIncorrect = existing.totalIncorrect || 0;
+    let currentStreak = existing.currentStreak || 0;
+    let longestStreak = existing.longestStreak || 0;
+
+    if (evaluation.isObjective) {
+      totalAttempted += 1;
+      catStats.attempted = (catStats.attempted || 0) + 1;
+
+      if (evaluation.isCorrect) {
+        totalCorrect += 1;
+        catStats.correct = (catStats.correct || 0) + 1;
+        currentStreak += 1;
+        if (currentStreak > longestStreak) longestStreak = currentStreak;
+
+        uniqueGlobal.add(snap.questionId);
+        if (!uniqueCat.has(snap.questionId)) {
+          uniqueCat.add(snap.questionId);
+          catStats.byDifficulty = catStats.byDifficulty || { Easy: 0, Medium: 0, Hard: 0 };
+          if (catStats.byDifficulty[snap.difficulty] != null) {
+            catStats.byDifficulty[snap.difficulty] += 1;
+          }
+        }
+      } else {
+        totalIncorrect += 1;
+        catStats.incorrect = (catStats.incorrect || 0) + 1;
+        currentStreak = 0;
+      }
+
+      catStats.uniqueSolvedIds = Array.from(uniqueCat);
+      catStats.uniqueSolved = catStats.uniqueSolvedIds.length;
+      catStats.accuracy = catStats.attempted > 0
+        ? Math.round((catStats.correct / catStats.attempted) * 1000) / 10
+        : 0;
+      catStats.bestScore = Math.max(catStats.bestScore || 0, newScore || 0);
+    }
+
+    byCategory[snap.category] = catStats;
+
+    const historyEntry = {
+      type: "attempt",
+      questionId: snap.questionId,
+      title: snap.title,
+      category: snap.category,
+      difficulty: snap.difficulty,
+      status: evaluation.reviewStatus,
+      coinsEarned: coinsEarned || 0,
+      coinsSpent: 0,
+      timestamp
+    };
+
+    const recentHistory = [historyEntry, ...(existing.recentHistory || [])].slice(0, 50);
+    const overallAccuracy = totalAttempted > 0
+      ? Math.round((totalCorrect / totalAttempted) * 1000) / 10
+      : 0;
+
+    const updatedProgress = {
+      _id: userId,
+      memberId: userId,
+      totalAttempted,
+      totalCorrect,
+      totalIncorrect,
+      overallAccuracy,
+      currentStreak,
+      longestStreak,
+      uniqueSolvedIds: Array.from(uniqueGlobal),
+      uniqueSolvedCount: uniqueGlobal.size,
+      coinsEarned: (existing.coinsEarned || 0) + (coinsEarned || 0),
+      coinsSpent: existing.coinsSpent || 0,
+      solutionsUnlockedCount: existing.solutionsUnlockedCount || 0,
+      byCategory,
+      recentHistory,
+      updatedAt: timestamp
+    };
+
+    await progressCol.updateOne(
+      { _id: userId },
+      { $set: updatedProgress },
+      { upsert: true }
+    );
+
+    return updatedProgress;
   }
 
   async function submitAnswer({ attemptId, userId, questionIndex, answer }) {
@@ -478,7 +832,32 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
 
     const snap = doc.questionSnapshots[idx];
     const evaluation = evaluateSubmission(snap, answer);
+    const settings = await getSettingsDoc(db);
     const timestamp = now();
+
+    let coinsEarned = 0;
+    let alreadyRewarded = false;
+    let capReached = false;
+    let walletBalance = null;
+
+    if (evaluation.isCorrect === true) {
+      const rewardAmt = snap.rewardCoins ?? resolveQuestionEconomics(snap, settings).rewardCoins;
+      const creditRes = await creditLogicalSolveReward(db, {
+        memberId: userId,
+        questionId: snap.questionId,
+        attemptId: doc.attemptId,
+        coins: rewardAmt,
+        dailyCap: settings.dailyRewardCap,
+        now: new Date(timestamp)
+      });
+      coinsEarned = creditRes.credited || 0;
+      alreadyRewarded = Boolean(creditRes.alreadyRewarded);
+      capReached = Boolean(creditRes.capReached);
+      walletBalance = creditRes.balance;
+    } else {
+      const w = await getMemberWalletBalance(db, userId);
+      walletBalance = w?.coins ?? 0;
+    }
 
     const answerEntry = {
       questionIndex: idx,
@@ -488,11 +867,15 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
       isCorrect: evaluation.isCorrect,
       reviewStatus: evaluation.reviewStatus,
       pointsAwarded: evaluation.pointsAwarded,
+      coinsEarned,
+      alreadyRewarded,
+      capReached,
       answeredAt: timestamp
     };
 
     const nextAnswers = [...(doc.answers || []), answerEntry];
     const nextScore = nextAnswers.reduce((sum, a) => sum + (a.pointsAwarded || 0), 0);
+    const nextCoinsTotal = nextAnswers.reduce((sum, a) => sum + (a.coinsEarned || 0), 0);
     const objectiveAnswers = nextAnswers.filter((a) => a.isCorrect !== null);
     const nextCorrect = objectiveAnswers.filter((a) => a.isCorrect === true).length;
     const nextEvaluated = objectiveAnswers.length;
@@ -513,6 +896,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
           correctCount: nextCorrect,
           evaluatedCount: nextEvaluated,
           accuracy: nextAccuracy,
+          coinsEarnedTotal: nextCoinsTotal,
           status: isNowComplete ? "completed" : "in_progress",
           completedAt: isNowComplete ? timestamp : null,
           updatedAt: timestamp
@@ -524,8 +908,132 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
       throw httpError(409, "This puzzle has already been submitted.");
     }
 
-    const updated = await attemptsCol.findOne({ attemptId: doc.attemptId });
-    return sanitizeAttempt(updated);
+    await recordAttemptProgress(db, {
+      userId,
+      snap,
+      evaluation,
+      coinsEarned,
+      newScore: nextScore,
+      timestamp
+    });
+
+    const qIds = (doc.questionSnapshots || []).map((s) => s.questionId);
+    const [updated, unlockedSet] = await Promise.all([
+      attemptsCol.findOne({ attemptId: doc.attemptId }),
+      getMemberUnlockedSet(db, userId, qIds)
+    ]);
+
+    return sanitizeAttempt(updated, unlockedSet, walletBalance);
+  }
+
+  async function unlockSolution({ memberId, questionId, attemptId = null }) {
+    const db = await requireReadyDb();
+    const unlocksCol = db.collection("dsaLogicalUnlocks");
+    const unlockDocId = `${memberId}:${questionId}`;
+
+    let snapOrDoc = null;
+    if (attemptId) {
+      const att = await db.collection("dsaLogicalAttempts").findOne({ attemptId: String(attemptId) });
+      if (!att) throw httpError(404, "Puzzle attempt not found.");
+      if (att.userId !== memberId) throw httpError(403, "You do not have permission to unlock for this attempt.");
+      snapOrDoc = (att.questionSnapshots || []).find((s) => s.questionId === questionId) || null;
+    }
+    if (!snapOrDoc) {
+      const qDoc = await db.collection("dsaLogicalQuestions").findOne({ id: String(questionId) });
+      if (!qDoc) throw httpError(404, "Puzzle not found.");
+      const settings = await getSettingsDoc(db);
+      snapOrDoc = buildQuestionSnapshot(qDoc, settings);
+    }
+
+    const solPayload = {
+      correctAnswerDisplay: formatCorrectAnswerDisplay(snapOrDoc.solution, snapOrDoc.answerType, snapOrDoc.options),
+      explanation: snapOrDoc.solution?.explanation || "",
+      solutionSteps: Array.isArray(snapOrDoc.solution?.solutionSteps) ? snapOrDoc.solution.solutionSteps.slice() : [],
+      rubric: snapOrDoc.solution?.rubric || ""
+    };
+
+    const existingUnlock = await unlocksCol.findOne({ _id: unlockDocId });
+    if (existingUnlock) {
+      const wallet = await getMemberWalletBalance(db, memberId);
+      return {
+        unlocked: true,
+        alreadyUnlocked: true,
+        costCoins: 0,
+        walletBalance: wallet?.coins ?? 0,
+        solution: solPayload
+      };
+    }
+
+    const settings = await getSettingsDoc(db);
+    const costCoins = snapOrDoc.unlockCostCoins ?? resolveQuestionEconomics(snapOrDoc, settings).unlockCostCoins;
+    const timestamp = now();
+
+    const chargeRes = await chargeLogicalSolutionUnlock(db, {
+      memberId,
+      questionId: snapOrDoc.questionId,
+      cost: costCoins,
+      now: new Date(timestamp)
+    });
+
+    if (!chargeRes.ok) {
+      throw httpError(402, "Insufficient coins to unlock this solution.", {
+        code: "INSUFFICIENT_COINS",
+        balance: chargeRes.balance,
+        required: chargeRes.required
+      });
+    }
+
+    await unlocksCol.updateOne(
+      { _id: unlockDocId },
+      {
+        $setOnInsert: {
+          _id: unlockDocId,
+          memberId,
+          questionId: snapOrDoc.questionId,
+          costCoins: chargeRes.charged || 0,
+          transactionId: chargeRes.transactionId || null,
+          unlockedAt: timestamp
+        }
+      },
+      { upsert: true }
+    );
+
+    if (!chargeRes.alreadyUnlocked) {
+      const progressCol = db.collection("dsaLogicalProgress");
+      const existingProg = (await progressCol.findOne({ _id: memberId })) || emptyProgressDoc(memberId);
+      const historyEntry = {
+        type: "unlock",
+        questionId: snapOrDoc.questionId,
+        title: snapOrDoc.title,
+        category: snapOrDoc.category,
+        difficulty: snapOrDoc.difficulty,
+        status: "solution_unlocked",
+        coinsEarned: 0,
+        coinsSpent: chargeRes.charged || 0,
+        timestamp
+      };
+      await progressCol.updateOne(
+        { _id: memberId },
+        {
+          $set: {
+            memberId,
+            coinsSpent: (existingProg.coinsSpent || 0) + (chargeRes.charged || 0),
+            solutionsUnlockedCount: (existingProg.solutionsUnlockedCount || 0) + 1,
+            recentHistory: [historyEntry, ...(existingProg.recentHistory || [])].slice(0, 50),
+            updatedAt: timestamp
+          }
+        },
+        { upsert: true }
+      );
+    }
+
+    return {
+      unlocked: true,
+      alreadyUnlocked: Boolean(chargeRes.alreadyUnlocked),
+      costCoins: chargeRes.charged || 0,
+      walletBalance: chargeRes.balance,
+      solution: solPayload
+    };
   }
 
   async function abandonAttempt({ attemptId, userId }) {
@@ -546,12 +1054,69 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     return sanitizeAttempt(updated);
   }
 
-  // ================= ADMIN QUESTION MANAGER =================
+  // ================= ADMIN QUESTION MANAGER & SETTINGS =================
+
+  async function getAdminSettings() {
+    const db = await requireReadyDb();
+    return getSettingsDoc(db);
+  }
+
+  async function updateAdminSettings({ raw = {}, adminUser }) {
+    const db = await requireReadyDb();
+    const current = await getSettingsDoc(db);
+
+    const nextDailyCap = raw.dailyRewardCap !== undefined
+      ? Number(raw.dailyRewardCap)
+      : current.dailyRewardCap;
+    if (!Number.isInteger(nextDailyCap) || nextDailyCap < 0 || nextDailyCap > 10000) {
+      throw httpError(400, "Daily reward cap must be an integer between 0 and 10000.");
+    }
+
+    const nextRewards = { ...current.rewardsByDifficulty };
+    const nextCosts = { ...current.unlockCostsByDifficulty };
+    for (const diff of LOGICAL_DIFFICULTIES) {
+      if (raw.rewardsByDifficulty?.[diff] !== undefined) {
+        const val = Number(raw.rewardsByDifficulty[diff]);
+        if (!Number.isInteger(val) || val < 0 || val > 500) {
+          throw httpError(400, `Invalid reward coins for ${diff}.`);
+        }
+        nextRewards[diff] = val;
+      }
+      if (raw.unlockCostsByDifficulty?.[diff] !== undefined) {
+        const val = Number(raw.unlockCostsByDifficulty[diff]);
+        if (!Number.isInteger(val) || val < 0 || val > 500) {
+          throw httpError(400, `Invalid unlock cost for ${diff}.`);
+        }
+        nextCosts[diff] = val;
+      }
+    }
+
+    const timestamp = now();
+    const doc = {
+      _id: DEFAULT_LOGICAL_SETTINGS._id,
+      dailyRewardCap: nextDailyCap,
+      rewardsByDifficulty: nextRewards,
+      unlockCostsByDifficulty: nextCosts,
+      updatedAt: timestamp,
+      updatedBy: adminUser?.id || "admin"
+    };
+
+    await db.collection("dsaLogicalSettings").updateOne(
+      { _id: DEFAULT_LOGICAL_SETTINGS._id },
+      { $set: doc },
+      { upsert: true }
+    );
+    invalidatePublicCache(db);
+    return doc;
+  }
 
   async function getAdminStats() {
     const db = await requireReadyDb();
-    const questions = await db.collection("dsaLogicalQuestions").find({}).toArray();
-    const totalAttempts = await db.collection("dsaLogicalAttempts").countDocuments({});
+    const [questions, totalAttempts, settings] = await Promise.all([
+      db.collection("dsaLogicalQuestions").find({}).toArray(),
+      db.collection("dsaLogicalAttempts").countDocuments({}),
+      getSettingsDoc(db)
+    ]);
 
     const byStatus = { draft: 0, review: 0, published: 0, archived: 0 };
     const byCategory = {};
@@ -575,7 +1140,8 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
       byStatus,
       byCategory,
       byDifficulty,
-      byAnswerType
+      byAnswerType,
+      settings
     };
   }
 
@@ -602,12 +1168,14 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
     const col = db.collection("dsaLogicalQuestions");
-    const total = await col.countDocuments(query);
-    const items = await col.find(query)
-      .sort({ updatedAt: -1, createdAt: -1 })
-      .skip((safePage - 1) * safeLimit)
-      .limit(safeLimit)
-      .toArray();
+    const [total, items] = await Promise.all([
+      col.countDocuments(query),
+      col.find(query)
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .skip((safePage - 1) * safeLimit)
+        .limit(safeLimit)
+        .toArray()
+    ]);
 
     return {
       questions: items,
@@ -660,6 +1228,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     };
 
     await col.insertOne(doc);
+    invalidatePublicCache(db);
     return doc;
   }
 
@@ -704,6 +1273,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
     };
 
     await col.updateOne({ id: existing.id }, { $set: updatedFields });
+    invalidatePublicCache(db);
     return await col.findOne({ id: existing.id });
   }
 
@@ -738,6 +1308,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
         }
       }
     );
+    invalidatePublicCache(db);
     return await col.findOne({ id: existing.id });
   }
 
@@ -749,6 +1320,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
 
     if (hard) {
       await col.deleteOne({ id: existing.id });
+      invalidatePublicCache(db);
       return { deleted: true, id: existing.id };
     }
     await col.updateOne(
@@ -762,6 +1334,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
         }
       }
     );
+    invalidatePublicCache(db);
     return await col.findOne({ id: existing.id });
   }
 
@@ -803,6 +1376,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
 
     if (docsToInsert.length > 0) {
       await col.insertMany(docsToInsert);
+      invalidatePublicCache(db);
     }
 
     return {
@@ -842,11 +1416,15 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
   return {
     ensureSeeded: requireReadyDb,
     getHubSummary,
+    getProgressDashboard,
     listPublishedPuzzles,
     startAttempt,
     getAttempt,
     submitAnswer,
+    unlockSolution,
     abandonAttempt,
+    getAdminSettings,
+    updateAdminSettings,
     getAdminStats,
     listAdminQuestions,
     getAdminQuestion,
@@ -860,5 +1438,6 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
 }
 
 module.exports = {
-  createLogicalService
+  createLogicalService,
+  DEFAULT_LOGICAL_SETTINGS
 };

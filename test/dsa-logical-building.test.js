@@ -28,17 +28,29 @@ function createLogicalFakeDb() {
     return key.split(".").reduce((cur, p) => (cur == null ? undefined : cur[p]), obj);
   }
 
+  function setPath(obj, key, val) {
+    const parts = key.split(".");
+    let cur = obj;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (cur[parts[i]] == null || typeof cur[parts[i]] !== "object") cur[parts[i]] = {};
+      cur = cur[parts[i]];
+    }
+    cur[parts[parts.length - 1]] = val;
+  }
+
   function matchCondition(actual, cond) {
     if (cond && typeof cond === "object" && !Array.isArray(cond) && !(cond instanceof RegExp)) {
       if ("$ne" in cond) {
         if (Array.isArray(actual)) {
-          // e.g. "answers.questionIndex": { $ne: 0 }
           return !actual.includes(cond.$ne);
         }
         return actual !== cond.$ne;
       }
       if ("$in" in cond) {
         return cond.$in.includes(actual);
+      }
+      if ("$gte" in cond) {
+        return Number(actual) >= Number(cond.$gte);
       }
     }
     if (cond instanceof RegExp) {
@@ -135,22 +147,57 @@ function createLogicalFakeDb() {
         for (const item of arr) docs.push(structuredClone(item));
         return { insertedCount: arr.length };
       },
-      async updateOne(filter, update) {
-        const idx = docs.findIndex((d) => matches(d, filter));
-        if (idx === -1) return { matchedCount: 0, modifiedCount: 0 };
+      async updateOne(filter, update, opts = {}) {
+        let idx = docs.findIndex((d) => matches(d, filter));
+        let upsertedId = null;
+        if (idx === -1) {
+          if (!opts.upsert) return { matchedCount: 0, modifiedCount: 0, upsertedCount: 0, upsertedId: null };
+          const base = {};
+          for (const [k, v] of Object.entries(filter)) {
+            if (!k.startsWith("$") && (typeof v !== "object" || v === null)) setPath(base, k, structuredClone(v));
+          }
+          if (update.$setOnInsert) {
+            for (const [k, v] of Object.entries(update.$setOnInsert)) setPath(base, k, structuredClone(v));
+          }
+          docs.push(base);
+          idx = docs.length - 1;
+          upsertedId = base._id ?? base.id ?? idx;
+        }
         const target = docs[idx];
         if (update.$set) {
           for (const [k, val] of Object.entries(update.$set)) {
-            target[k] = structuredClone(val);
+            setPath(target, k, structuredClone(val));
+          }
+        }
+        if (update.$inc) {
+          for (const [k, val] of Object.entries(update.$inc)) {
+            const curVal = Number(getPath(target, k) || 0);
+            setPath(target, k, curVal + Number(val));
           }
         }
         if (update.$push) {
           for (const [k, val] of Object.entries(update.$push)) {
-            if (!Array.isArray(target[k])) target[k] = [];
-            target[k].push(structuredClone(val));
+            const arr = getPath(target, k);
+            if (!Array.isArray(arr)) setPath(target, k, []);
+            getPath(target, k).push(structuredClone(val));
           }
         }
-        return { matchedCount: 1, modifiedCount: 1 };
+        return { matchedCount: idx === -1 ? 0 : 1, modifiedCount: 1, upsertedCount: upsertedId ? 1 : 0, upsertedId };
+      },
+      async findOneAndUpdate(filter, update) {
+        const idx = docs.findIndex((d) => matches(d, filter));
+        if (idx === -1) return { value: null };
+        const target = docs[idx];
+        if (update.$set) {
+          for (const [k, val] of Object.entries(update.$set)) setPath(target, k, structuredClone(val));
+        }
+        if (update.$inc) {
+          for (const [k, val] of Object.entries(update.$inc)) {
+            const curVal = Number(getPath(target, k) || 0);
+            setPath(target, k, curVal + Number(val));
+          }
+        }
+        return { value: structuredClone(target) };
       },
       async deleteOne(filter) {
         const idx = docs.findIndex((d) => matches(d, filter));
@@ -338,7 +385,9 @@ test("Logical Building API: auth, hub, answer-key protection, scoring, open-ende
     }, { "x-user": "alice" });
     assert.equal(ans0.status, 200);
     assert.equal(ans0.body.attempt.questions[0].answered, true);
-    assert.ok(ans0.body.attempt.questions[0].feedback.explanation.length > 0);
+    assert.equal(ans0.body.attempt.questions[0].feedback.solutionUnlocked, false);
+    assert.equal(ans0.body.attempt.questions[0].feedback.explanation, undefined);
+    assert.ok(ans0.body.attempt.questions[0].feedback.unlockCostCoins > 0);
 
     // Duplicate submission rejected
     const dup = await request(server, "POST", `/api/games/logical/attempts/${attempt.attemptId}/answer`, {
@@ -512,19 +561,178 @@ test("Seed is idempotent, preserves admin edits, UI renders all 4 categories, an
         ? { selectedIndex: 0 }
         : q.answerType === "ordered_steps"
           ? { orderedSteps: q.stepPool }
-          : { text: "42" };
+          : { text: "420" };
       const sub = await request(server, "POST", `/api/games/logical/attempts/${att.attemptId}/answer`, {
         questionIndex: 0,
         answer
       }, { "x-user": "player-1" });
       assert.equal(sub.status, 200, `Failed to submit ${cat}`);
       assert.equal(sub.body.attempt.status, "completed");
-      assert.ok(sub.body.attempt.questions[0].feedback.explanation.length > 0);
+      assert.ok(["correct", "incorrect", "rubric_review"].includes(sub.body.attempt.questions[0].feedback.reviewStatus));
 
       const saved = await request(server, "GET", `/api/games/logical/attempts/${att.attemptId}`, null, { "x-user": "player-1" });
       assert.equal(saved.status, 200);
       assert.equal(saved.body.attempt.status, "completed");
     }
+  } finally {
+    await new Promise((r) => server.close(r));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("V2 Progress, Coin Rewards, Solution Unlocking, Admin Settings, Security, and Performance", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "logical-v2-"));
+  const { app, db } = createTestApp(tmpDir);
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+
+  try {
+    // Give alice 20 initial coins in CharacterVerse profile
+    await db.collection("characterVerseProfiles").updateOne(
+      { _id: "alice" },
+      { $setOnInsert: { _id: "alice", memberId: "alice", wallet: { coins: 20 } } },
+      { upsert: true }
+    );
+
+    // Performance measurement: cold vs warm /hub
+    const tCold0 = Date.now();
+    const coldHub = await request(server, "GET", "/api/games/logical/hub", null, { "x-user": "alice" });
+    const coldMs = Date.now() - tCold0;
+    assert.equal(coldHub.status, 200);
+    assert.equal(coldHub.body.walletBalance, 20);
+
+    const tWarm0 = Date.now();
+    const warmHub = await request(server, "GET", "/api/games/logical/hub", null, { "x-user": "alice" });
+    const warmMs = Date.now() - tWarm0;
+    assert.equal(warmHub.status, 200);
+    assert.ok(warmMs <= coldMs + 50, `Expected fast warm hub (${warmMs}ms vs cold ${coldMs}ms)`);
+
+    // Paginated puzzles endpoint
+    const page1 = await request(server, "GET", "/api/games/logical/puzzles?category=mathematical_logic&page=1&limit=5", null, { "x-user": "alice" });
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.puzzles.length, 5);
+    assert.equal(page1.body.totalPages, 3);
+
+    // Admin creates a Medium puzzle with custom 6 reward & 10 unlock cost
+    const created = await request(server, "POST", "/api/games/logical/admin/questions", {
+      category: "mathematical_logic",
+      difficulty: "Medium",
+      answerType: "numeric",
+      status: "published",
+      title: "V2 Reward & Unlock Test",
+      statement: "What is 7 * 8?",
+      correctAnswer: "56",
+      explanation: "Seven multiplied by eight equals 56.",
+      solutionSteps: ["Multiply 7 by 8 to get 56."],
+      rewardCoins: 6,
+      unlockCostCoins: 10
+    }, { "x-user": "admin-1", "x-role": "admin" });
+    assert.equal(created.status, 201);
+    const qId = created.body.question.id;
+
+    // 1. Incorrect attempt -> 0 coins, solution locked, NO answer/explanation leaked
+    const attWrong = await request(server, "POST", "/api/games/logical/attempts", {
+      category: "mathematical_logic",
+      mode: "practice",
+      questionId: qId
+    }, { "x-user": "alice" });
+    assert.equal(attWrong.status, 201);
+
+    const subWrong = await request(server, "POST", `/api/games/logical/attempts/${attWrong.body.attempt.attemptId}/answer`, {
+      questionIndex: 0,
+      answer: { text: "99" }
+    }, { "x-user": "alice" });
+    assert.equal(subWrong.status, 200);
+    const fbWrong = subWrong.body.attempt.questions[0].feedback;
+    assert.equal(fbWrong.isCorrect, false);
+    assert.equal(fbWrong.coinsEarned, 0);
+    assert.equal(fbWrong.solutionUnlocked, false);
+    assert.equal(fbWrong.correctAnswerDisplay, undefined);
+    assert.equal(fbWrong.explanation, undefined);
+    assert.equal(fbWrong.solutionSteps, undefined);
+    assert.equal(fbWrong.unlockCostCoins, 10);
+
+    // 2. Correct attempt -> +6 coins (balance 20 -> 26), unique solved = 1, streak = 1
+    const attRight = await request(server, "POST", "/api/games/logical/attempts", {
+      category: "mathematical_logic",
+      mode: "practice",
+      questionId: qId
+    }, { "x-user": "alice" });
+    const subRight = await request(server, "POST", `/api/games/logical/attempts/${attRight.body.attempt.attemptId}/answer`, {
+      questionIndex: 0,
+      answer: { text: "56" }
+    }, { "x-user": "alice" });
+    assert.equal(subRight.status, 200);
+    assert.equal(subRight.body.attempt.questions[0].feedback.isCorrect, true);
+    assert.equal(subRight.body.attempt.questions[0].feedback.coinsEarned, 6);
+    assert.equal(subRight.body.attempt.walletBalance, 26);
+
+    // 3. Replay same puzzle -> 0 duplicate coins, unique solved stays 1
+    const attReplay = await request(server, "POST", "/api/games/logical/attempts", {
+      category: "mathematical_logic",
+      mode: "practice",
+      questionId: qId
+    }, { "x-user": "alice" });
+    const subReplay = await request(server, "POST", `/api/games/logical/attempts/${attReplay.body.attempt.attemptId}/answer`, {
+      questionIndex: 0,
+      answer: { text: "56" }
+    }, { "x-user": "alice" });
+    assert.equal(subReplay.body.attempt.questions[0].feedback.coinsEarned, 0);
+    assert.equal(subReplay.body.attempt.questions[0].feedback.alreadyRewarded, true);
+    assert.equal(subReplay.body.attempt.walletBalance, 26);
+
+    // 4. Unlock solution -> charges 10 coins (26 -> 16), reveals explanation & answer
+    const unlock1 = await request(server, "POST", `/api/games/logical/puzzles/${qId}/unlock`, {
+      attemptId: attWrong.body.attempt.attemptId
+    }, { "x-user": "alice" });
+    assert.equal(unlock1.status, 200);
+    assert.equal(unlock1.body.unlocked, true);
+    assert.equal(unlock1.body.costCoins, 10);
+    assert.equal(unlock1.body.walletBalance, 16);
+    assert.equal(unlock1.body.solution.correctAnswerDisplay, "56");
+    assert.match(unlock1.body.solution.explanation, /56/);
+
+    // 5. Re-unlocking same puzzle is permanent & free (0 coins, balance stays 16)
+    const unlock2 = await request(server, "POST", `/api/games/logical/puzzles/${qId}/unlock`, {}, { "x-user": "alice" });
+    assert.equal(unlock2.status, 200);
+    assert.equal(unlock2.body.alreadyUnlocked, true);
+    assert.equal(unlock2.body.costCoins, 0);
+    assert.equal(unlock2.body.walletBalance, 16);
+
+    // 6. Insufficient coins test for bob (3 coins < 10 unlock cost)
+    await db.collection("characterVerseProfiles").updateOne(
+      { _id: "bob" },
+      { $setOnInsert: { _id: "bob", memberId: "bob", wallet: { coins: 3 } } },
+      { upsert: true }
+    );
+    const bobUnlock = await request(server, "POST", `/api/games/logical/puzzles/${qId}/unlock`, {}, { "x-user": "bob" });
+    assert.equal(bobUnlock.status, 402);
+    assert.equal(bobUnlock.body.code, "INSUFFICIENT_COINS");
+
+    // 7. Progress dashboard accuracy & metrics check (alice: 3 attempts, 2 correct, 1 incorrect -> 66.7%)
+    const prog = await request(server, "GET", "/api/games/logical/progress", null, { "x-user": "alice" });
+    assert.equal(prog.status, 200);
+    assert.equal(prog.body.totalAttempted, 3);
+    assert.equal(prog.body.totalCorrect, 2);
+    assert.equal(prog.body.totalIncorrect, 1);
+    assert.equal(prog.body.uniqueSolvedCount, 1);
+    assert.equal(prog.body.overallAccuracy, 66.7);
+    assert.equal(prog.body.coinsEarned, 6);
+    assert.equal(prog.body.coinsSpent, 10);
+    assert.equal(prog.body.solutionsUnlockedCount, 1);
+    assert.equal(prog.body.walletBalance, 16);
+
+    // 8. Admin settings endpoint security & update
+    const memberSet = await request(server, "PUT", "/api/games/logical/admin/settings", { dailyRewardCap: 50 }, { "x-user": "alice" });
+    assert.equal(memberSet.status, 403);
+    const adminSet = await request(server, "PUT", "/api/games/logical/admin/settings", {
+      dailyRewardCap: 50,
+      rewardsByDifficulty: { Easy: 4, Medium: 6, Hard: 10 },
+      unlockCostsByDifficulty: { Easy: 6, Medium: 12, Hard: 18 }
+    }, { "x-user": "admin-1", "x-role": "admin" });
+    assert.equal(adminSet.status, 200);
+    assert.equal(adminSet.body.settings.dailyRewardCap, 50);
   } finally {
     await new Promise((r) => server.close(r));
     fs.rmSync(tmpDir, { recursive: true, force: true });

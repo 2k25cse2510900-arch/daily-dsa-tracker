@@ -44,7 +44,12 @@
       headers: { "Content-Type": "application/json", ...(options.headers || {}) }
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    if (!res.ok) {
+      const err = new Error(data.error || `Request failed (${res.status})`);
+      err.status = res.status;
+      err.body = data;
+      throw err;
+    }
     return data;
   }
 
@@ -113,37 +118,76 @@
     const state = {
       view: "hub",
       hubData: null,
+      walletBalance: 0,
+      progressData: null,
+      progressPage: 1,
       selectedCategory: null,
       difficulty: "All",
       search: "",
+      puzzlesPage: 1,
       puzzlesData: null,
       attempt: null,
       currentIndex: 0,
       draftMcqIndex: null,
       draftText: "",
       draftOrder: [],
+      confirmUnlockQuestionId: null,
+      toast: "",
       busy: false,
       error: ""
     };
+
+    let hubFetchPromise = null;
 
     function resetDraftForCurrentQuestion() {
       const q = state.attempt?.questions?.[state.currentIndex];
       state.draftMcqIndex = null;
       state.draftText = "";
+      state.confirmUnlockQuestionId = null;
       state.draftOrder = q && q.answerType === "ordered_steps"
         ? (q.stepPool || []).slice()
         : [];
     }
 
-    async function loadHub() {
+    async function loadHub(force = false) {
       state.view = "hub";
       state.error = "";
+      if (state.hubData && !force) {
+        render();
+        return;
+      }
+      if (hubFetchPromise) return hubFetchPromise;
+
       state.busy = true;
       render();
+      hubFetchPromise = apiCall("/api/games/logical/hub")
+        .then((data) => {
+          state.hubData = data;
+          if (typeof data.walletBalance === "number") state.walletBalance = data.walletBalance;
+        })
+        .catch((err) => {
+          state.error = err.message || "Failed to load Logical Building.";
+        })
+        .finally(() => {
+          hubFetchPromise = null;
+          state.busy = false;
+          render();
+        });
+      return hubFetchPromise;
+    }
+
+    async function loadProgress(page = 1) {
+      state.view = "progress";
+      state.progressPage = page;
+      state.busy = true;
+      state.error = "";
+      render();
       try {
-        state.hubData = await apiCall("/api/games/logical/hub");
+        const data = await apiCall(`/api/games/logical/progress?page=${page}&limit=10`);
+        state.progressData = data;
+        if (typeof data.walletBalance === "number") state.walletBalance = data.walletBalance;
       } catch (err) {
-        state.error = err.message || "Failed to load Logical Building.";
+        state.error = err.message || "Could not load progress dashboard.";
       } finally {
         state.busy = false;
         render();
@@ -155,6 +199,7 @@
       state.selectedCategory = categoryId;
       state.difficulty = "All";
       state.search = "";
+      state.puzzlesPage = 1;
       state.error = "";
       await loadCategoryPuzzles();
     }
@@ -168,7 +213,8 @@
         params.set("category", state.selectedCategory);
         if (state.difficulty !== "All") params.set("difficulty", state.difficulty);
         if (state.search.trim()) params.set("search", state.search.trim());
-        params.set("limit", "40");
+        params.set("page", String(state.puzzlesPage || 1));
+        params.set("limit", "12");
         state.puzzlesData = await apiCall(`/api/games/logical/puzzles?${params.toString()}`);
       } catch (err) {
         state.error = err.message || "Could not load category puzzles.";
@@ -181,6 +227,7 @@
     async function startAttempt({ mode, questionId = null }) {
       state.busy = true;
       state.error = "";
+      state.toast = "";
       render();
       try {
         const data = await apiCall("/api/games/logical/attempts", {
@@ -194,6 +241,9 @@
           })
         });
         state.attempt = data.attempt;
+        if (typeof data.attempt?.walletBalance === "number") {
+          state.walletBalance = data.attempt.walletBalance;
+        }
         state.currentIndex = 0;
         state.view = "solver";
         resetDraftForCurrentQuestion();
@@ -230,6 +280,7 @@
 
       state.busy = true;
       state.error = "";
+      state.toast = "";
       render();
       try {
         const res = await apiCall(`/api/games/logical/attempts/${encodeURIComponent(state.attempt.attemptId)}/answer`, {
@@ -240,12 +291,61 @@
           })
         });
         state.attempt = res.attempt;
+        if (typeof res.attempt?.walletBalance === "number") {
+          state.walletBalance = res.attempt.walletBalance;
+        }
+        const fb = res.attempt?.questions?.[state.currentIndex]?.feedback;
+        if (fb?.isCorrect) {
+          state.toast = fb.coinsEarned > 0
+            ? `+${fb.coinsEarned} Coins earned! Progress and streak updated.`
+            : fb.alreadyRewarded
+              ? "Solved! (Reward already claimed for this puzzle earlier.)"
+              : fb.capReached
+                ? "Solved! (Daily coin reward cap reached for today.)"
+                : "Solved! Progress updated.";
+          // Mark hubData stale so returning to hub refreshes counts
+          state.hubData = null;
+        }
       } catch (err) {
         state.error = err.message || "Failed to submit answer.";
       } finally {
         state.busy = false;
         render();
       }
+    }
+
+    async function confirmSolutionUnlock(questionId) {
+      if (state.busy) return;
+      state.busy = true;
+      state.error = "";
+      try {
+        const res = await apiCall(`/api/games/logical/puzzles/${encodeURIComponent(questionId)}/unlock`, {
+          method: "POST",
+          body: JSON.stringify({ attemptId: state.attempt?.attemptId || null })
+        });
+        if (typeof res.walletBalance === "number") {
+          state.walletBalance = res.walletBalance;
+        }
+        state.confirmUnlockQuestionId = null;
+        // Refresh current attempt so feedback now includes unlocked solution
+        if (state.attempt?.attemptId) {
+          const attRes = await apiCall(`/api/games/logical/attempts/${encodeURIComponent(state.attempt.attemptId)}`);
+          state.attempt = attRes.attempt;
+        }
+        state.toast = res.alreadyUnlocked
+          ? "Solution already unlocked — revealed at no extra cost."
+          : `Solution unlocked (-${res.costCoins} Coins). Permanent access saved!`;
+        state.hubData = null;
+      } catch (err) {
+        state.error = err.message || "Could not unlock solution.";
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }
+
+    function walletPillHtml() {
+      return `<span class="dsa-logical-wallet-pill" title="DSAverse Wallet Balance"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#FFC247" stroke="#C85F1E" stroke-width="2"/><text x="10" y="13.5" text-anchor="middle" font-size="10" font-weight="900" fill="#36291D">C</text></svg>${Number(state.walletBalance || 0).toLocaleString()} Coins</span>`;
     }
 
     function renderHeader(kicker, title, subtitle, rightButtonsHtml) {
@@ -257,6 +357,7 @@
             ${subtitle ? `<p class="dsa-logical-subtitle">${esc(subtitle)}</p>` : ""}
           </div>
           <div class="dsa-logical-actions">
+            ${walletPillHtml()}
             ${rightButtonsHtml || ""}
           </div>
         </div>
@@ -274,17 +375,21 @@
               ...def,
               totalPublished: 0,
               byDifficulty: { Easy: 0, Medium: 0, Hard: 0 },
-              userSolved: 0
+              userSolved: 0,
+              userAccuracy: 0
             };
       });
       const isInitialLoading = state.busy && !state.hubData;
       const totalPublished = state.hubData?.totalPublished ?? categories.reduce((s, c) => s + (c.totalPublished || 0), 0);
+      const prog = state.hubData?.progressSummary;
       const subtitleText = isInitialLoading
         ? "Loading visual patterns, interview brain teasers, mathematical reasoning, and deduction puzzles…"
         : `Master visual patterns, interview brain teasers, mathematical reasoning, and deduction (${totalPublished} active puzzles).`;
+
       const adminBtn = isAdmin && window.DSALogicalManager
         ? `<button type="button" class="dsa-logical-btn dsa-logical-btn-gold" data-action="open-admin">Manage Question Bank</button>`
         : "";
+      const progressBtn = `<button type="button" class="dsa-logical-btn" data-action="open-progress">📊 Progress</button>`;
       const backBtn = onExit
         ? `<button type="button" class="dsa-logical-btn" data-action="exit-hub">← Back to DSA Games</button>`
         : "";
@@ -294,12 +399,20 @@
           "DSAverse · Phase 4",
           "Logical Building",
           subtitleText,
-          `${adminBtn}${backBtn}`
+          `${progressBtn}${adminBtn}${backBtn}`
         )}
+        ${prog ? `
+          <div class="dsa-logical-stats-row">
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Unique Solved</div><div class="dsa-logical-stat-val">${prog.uniqueSolvedCount}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Accuracy</div><div class="dsa-logical-stat-val">${prog.overallAccuracy}%</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Current Streak</div><div class="dsa-logical-stat-val">🔥 ${prog.currentStreak}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Coins Earned</div><div class="dsa-logical-stat-val">+${prog.coinsEarned}</div></div>
+          </div>
+        ` : ""}
         ${state.error ? `
           <div class="dsa-logical-error-banner" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <span>${esc(state.error)}</span>
-            <button type="button" class="dsa-logical-btn dsa-logical-btn-sm" data-action="back-hub">Retry</button>
+            <button type="button" class="dsa-logical-btn dsa-logical-btn-sm" data-action="retry-hub">Retry</button>
           </div>
         ` : ""}
         <div class="dsa-logical-cat-grid">
@@ -334,10 +447,106 @@
       `;
     }
 
+    function renderProgressView() {
+      const p = state.progressData;
+      return `
+        ${renderHeader(
+          "Logical Building · Analytics",
+          "Your Logical Progress Dashboard",
+          "Server-verified accuracy, streaks, category mastery, and coin history.",
+          `<button type="button" class="dsa-logical-btn" data-action="back-hub">← All Categories</button>`
+        )}
+        ${state.error ? `<div class="dsa-logical-error-banner">${esc(state.error)}</div>` : ""}
+        ${!p ? `<div class="dsa-logical-solver-card"><p class="dsa-logical-subtitle">Loading your progress metrics…</p></div>` : `
+          <div class="dsa-logical-progress-grid">
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Attempted</div><div class="dsa-logical-stat-val">${p.totalAttempted}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Correct</div><div class="dsa-logical-stat-val">${p.totalCorrect}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Incorrect</div><div class="dsa-logical-stat-val">${p.totalIncorrect}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Unanswered</div><div class="dsa-logical-stat-val">${p.totalUnanswered}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Overall Accuracy</div><div class="dsa-logical-stat-val">${p.overallAccuracy}%</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Current Streak</div><div class="dsa-logical-stat-val">🔥 ${p.currentStreak}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Longest Streak</div><div class="dsa-logical-stat-val">🏆 ${p.longestStreak}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Unique Solved</div><div class="dsa-logical-stat-val">${p.uniqueSolvedCount}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Coins Earned</div><div class="dsa-logical-stat-val">+${p.coinsEarned}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Coins Spent</div><div class="dsa-logical-stat-val">-${p.coinsSpent}</div></div>
+            <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Solutions Unlocked</div><div class="dsa-logical-stat-val">🔓 ${p.solutionsUnlockedCount}</div></div>
+          </div>
+
+          <div class="dsa-logical-cat-progress-grid">
+            ${(p.categories || []).map((c) => `
+              <article class="dsa-logical-cat-card">
+                <div class="dsa-logical-cat-top">
+                  <span class="dsa-logical-cat-code">${esc(c.code)}</span>
+                  <span class="dsa-logical-pill">${c.accuracy}% Accuracy</span>
+                </div>
+                <h3 class="dsa-logical-cat-title">${esc(c.title)}</h3>
+                <div class="dsa-logical-cat-meta">
+                  <span>Attempted: <strong>${c.attempted}</strong></span>
+                  <span>Correct: <strong>${c.correct}</strong></span>
+                  <span>Incorrect: <strong>${c.incorrect}</strong></span>
+                </div>
+                <div class="dsa-logical-cat-meta">
+                  <span>Solved: Easy ${c.completedByDifficulty?.Easy || 0}/${c.availableByDifficulty?.Easy || 0} · Med ${c.completedByDifficulty?.Medium || 0}/${c.availableByDifficulty?.Medium || 0} · Hard ${c.completedByDifficulty?.Hard || 0}/${c.availableByDifficulty?.Hard || 0}</span>
+                </div>
+                <div class="dsa-logical-cat-meta">
+                  <span>Unique Solved: <strong>${c.uniqueSolved}/${c.totalPublished}</strong></span>
+                  <span>Best Challenge Score: <strong>${c.bestScore}</strong></span>
+                </div>
+              </article>
+            `).join("")}
+          </div>
+
+          <div class="dsa-logical-solver-card">
+            <h3 style="margin:0;font-size:1rem;">Recent Puzzle &amp; Coin History</h3>
+            ${(p.history?.items || []).length === 0
+              ? `<p class="dsa-logical-subtitle">No puzzle attempts recorded yet. Solve your first puzzle to start tracking progress!</p>`
+              : `
+                <div class="dsa-logical-table-wrap">
+                  <table class="dsa-logical-table">
+                    <thead>
+                      <tr>
+                        <th>Puzzle</th>
+                        <th>Category</th>
+                        <th>Difficulty</th>
+                        <th>Status</th>
+                        <th>Coins</th>
+                        <th>Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${p.history.items.map((h) => `
+                        <tr>
+                          <td><strong>${esc(h.title)}</strong></td>
+                          <td>${esc(h.category)}</td>
+                          <td>${difficultyBadge(h.difficulty)}</td>
+                          <td>${esc(String(h.status).replace(/_/g, " "))}</td>
+                          <td>${h.coinsEarned > 0 ? `+${h.coinsEarned}` : h.coinsSpent > 0 ? `-${h.coinsSpent}` : "0"}</td>
+                          <td>${new Date(h.timestamp).toLocaleDateString()}</td>
+                        </tr>
+                      `).join("")}
+                    </tbody>
+                  </table>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span class="dsa-logical-subtitle">Page ${p.history.page} of ${p.history.totalPages} (${p.history.total} events)</span>
+                  <div style="display:flex;gap:8px;">
+                    <button type="button" class="dsa-logical-btn dsa-logical-btn-sm" data-action="prog-prev" ${p.history.page <= 1 ? "disabled" : ""}>Previous</button>
+                    <button type="button" class="dsa-logical-btn dsa-logical-btn-sm" data-action="prog-next" ${p.history.page >= p.history.totalPages ? "disabled" : ""}>Next</button>
+                  </div>
+                </div>
+              `
+            }
+          </div>
+        `}
+      `;
+    }
+
     function renderCategoryView() {
-      const meta = (state.hubData?.categories || []).find((c) => c.id === state.selectedCategory)
+      const meta = (state.hubData?.categories || DEFAULT_CATEGORIES).find((c) => c.id === state.selectedCategory)
         || { code: "Category", title: state.selectedCategory, description: "" };
       const puzzles = state.puzzlesData?.puzzles || [];
+      const page = state.puzzlesData?.page || 1;
+      const totalPages = state.puzzlesData?.totalPages || 1;
 
       const diffPills = ["All", "Easy", "Medium", "Hard"].map((d) => `
         <button type="button" class="dsa-logical-filter-pill ${state.difficulty === d ? "is-active" : ""}" data-action="set-diff" data-diff="${d}">${d}</button>
@@ -356,20 +565,22 @@
         )}
         <div class="dsa-logical-toolbar">
           <div class="dsa-logical-filter-pills">${diffPills}</div>
-          <div style="display:flex;gap:8px;align-items:center;min-width:240px;flex:0 1 320px;">
+          <div style="display:flex;gap:8px;align-items:center;min-width:220px;flex:0 1 320px;">
             <input type="text" class="dsa-logical-input" id="dsaLogicalCatSearch" placeholder="Search puzzle title or topic..." value="${esc(state.search)}" />
             <button type="button" class="dsa-logical-btn dsa-logical-btn-sm" data-action="run-cat-search">Search</button>
           </div>
         </div>
         ${state.error ? `<div class="dsa-logical-error-banner">${esc(state.error)}</div>` : ""}
         ${puzzles.length === 0
-          ? `<div class="dsa-logical-solver-card"><p class="dsa-logical-subtitle">No published puzzles match the current filter.</p></div>`
+          ? `<div class="dsa-logical-solver-card"><p class="dsa-logical-subtitle">${state.busy ? "Loading puzzles…" : "No published puzzles match the current filter."}</p></div>`
           : `<div class="dsa-logical-puzzle-list">
               ${puzzles.map((p) => `
                 <article class="dsa-logical-puzzle-item">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                     ${difficultyBadge(p.difficulty)}
-                    <span class="dsa-logical-pill">${esc(p.answerType.replace("_", " "))}</span>
+                    <span class="dsa-logical-pill">+${p.rewardCoins} Coins</span>
+                    ${p.solvedByMe ? `<span class="dsa-logical-pill dsa-logical-pill-easy">✓ Solved</span>` : ""}
+                    ${p.solutionUnlocked ? `<span class="dsa-logical-pill">🔓 Unlocked</span>` : ""}
                   </div>
                   <h4>${esc(p.title)}</h4>
                   <p>${esc(p.statement)}</p>
@@ -378,6 +589,13 @@
                   </button>
                 </article>
               `).join("")}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+              <span class="dsa-logical-subtitle">Page ${page} of ${totalPages} (${state.puzzlesData?.total || puzzles.length} puzzles)</span>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="dsa-logical-btn dsa-logical-btn-sm" data-action="cat-prev" ${page <= 1 ? "disabled" : ""}>Previous</button>
+                <button type="button" class="dsa-logical-btn dsa-logical-btn-sm" data-action="cat-next" ${page >= totalPages ? "disabled" : ""}>Next</button>
+              </div>
             </div>`
         }
       `;
@@ -391,6 +609,8 @@
       const progressPct = Math.round(((att.answeredCount || 0) / Math.max(1, att.totalQuestions)) * 100);
       const feedback = q.feedback;
       const letters = ["A", "B", "C", "D", "E", "F"];
+      const unlockCost = feedback?.unlockCostCoins ?? q.unlockCostCoins ?? 10;
+      const isConfirmingUnlock = state.confirmUnlockQuestionId === q.questionId;
 
       let inputHtml = "";
       if (q.answerType === "mcq") {
@@ -402,7 +622,7 @@
                 const subIdx = feedback.submittedAnswer?.selectedIndex;
                 if (feedback.isCorrect && subIdx === idx) cls = "is-correct";
                 else if (!feedback.isCorrect && subIdx === idx) cls = "is-wrong";
-                else if (opt === feedback.correctAnswerDisplay) cls = "is-correct";
+                else if (feedback.solutionUnlocked && opt === feedback.correctAnswerDisplay) cls = "is-correct";
               } else if (state.draftMcqIndex === idx) {
                 cls = "is-selected";
               }
@@ -457,19 +677,52 @@
         const badgeLabel = feedback.reviewStatus === "rubric_review"
           ? "Rubric Self-Review (Compare Your Reasoning)"
           : feedback.isCorrect
-            ? `Correct! (+${feedback.pointsAwarded} pts)`
-            : `Not Quite — Correct Answer: ${feedback.correctAnswerDisplay}`;
+            ? `Correct Answer! ${feedback.coinsEarned > 0 ? `(+${feedback.coinsEarned} Coins)` : "(+0 Coins — already claimed or cap reached)"}`
+            : "Incorrect Answer";
+
         feedbackHtml = `
           <div class="dsa-logical-feedback ${boxCls}">
             <strong>${esc(badgeLabel)}</strong>
-            ${feedback.explanation ? `<p style="margin:0;">${esc(feedback.explanation)}</p>` : ""}
-            ${feedback.rubric ? `<p style="margin:0;"><strong>Evaluation Rubric:</strong> ${esc(feedback.rubric)}</p>` : ""}
-            ${(feedback.solutionSteps || []).length > 0 ? `
-              <div>
-                <strong>Step-by-Step Solution:</strong>
-                <ol>${feedback.solutionSteps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+            ${feedback.solutionUnlocked ? `
+              <div><strong>Correct Answer:</strong> ${esc(feedback.correctAnswerDisplay || "")}</div>
+              ${feedback.explanation ? `<p style="margin:0;">${esc(feedback.explanation)}</p>` : ""}
+              ${(feedback.solutionSteps || []).length > 0 ? `
+                <div>
+                  <strong>Step-by-Step Solution:</strong>
+                  <ol>${feedback.solutionSteps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+                </div>
+              ` : ""}
+            ` : feedback.reviewStatus === "rubric_review" ? `
+              ${feedback.rubric ? `<p style="margin:0;"><strong>Evaluation Rubric:</strong> ${esc(feedback.rubric)}</p>` : ""}
+            ` : `
+              <div class="dsa-logical-unlock-card">
+                <div class="dsa-logical-unlock-head">
+                  <strong>🔒 Detailed Solution Locked</strong>
+                  <span class="dsa-logical-wallet-pill">Price: ${unlockCost} Coins</span>
+                </div>
+                <p style="margin:0;font-size:0.86rem;color:#5E4B38;">
+                  ${feedback.isCorrect
+                    ? "Want to review the official reasoning and step-by-step breakdown? Unlock permanent access to this solution."
+                    : "The correct answer and explanation remain hidden. Unlock permanent access to this puzzle's solution using your DSAverse coins."}
+                </p>
+                ${isConfirmingUnlock ? `
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" class="dsa-logical-btn dsa-logical-btn-primary dsa-logical-btn-sm" data-action="confirm-unlock" data-qid="${esc(q.questionId)}" ${state.busy ? "disabled" : ""}>
+                      Confirm Unlock (-${unlockCost} Coins)
+                    </button>
+                    <button type="button" class="dsa-logical-btn dsa-logical-btn-sm" data-action="cancel-unlock">Cancel</button>
+                    <span class="dsa-logical-subtitle">Your balance: ${Number(state.walletBalance || 0)} Coins</span>
+                  </div>
+                ` : `
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" class="dsa-logical-btn dsa-logical-btn-gold dsa-logical-btn-sm" data-action="request-unlock" data-qid="${esc(q.questionId)}" ${state.busy ? "disabled" : ""}>
+                      🔓 Unlock Solution (${unlockCost} Coins)
+                    </button>
+                    <span class="dsa-logical-subtitle">Your balance: ${Number(state.walletBalance || 0)} Coins</span>
+                  </div>
+                `}
               </div>
-            ` : ""}
+            `}
           </div>
         `;
       }
@@ -487,22 +740,23 @@
         ${renderHeader(
           `${att.mode === "challenge" ? "Challenge Mode" : "Practice Mode"} · Puzzle ${state.currentIndex + 1} of ${att.totalQuestions}`,
           q.title,
-          `Score: ${att.score} pts · Solved: ${att.correctCount}/${att.evaluatedCount || 0} objective`,
+          `Score: ${att.score} pts · Coins Earned: +${att.coinsEarnedTotal || 0} · Solved: ${att.correctCount}/${att.evaluatedCount || 0}`,
           `<button type="button" class="dsa-logical-btn" data-action="back-category">← Back to Category</button>`
         )}
         <div class="dsa-logical-progress-bar">
           <div class="dsa-logical-progress-fill" style="width:${progressPct}%"></div>
         </div>
+        ${state.toast ? `<div class="dsa-logical-toast"><span>🎉 ${esc(state.toast)}</span></div>` : ""}
         ${state.error ? `<div class="dsa-logical-error-banner">${esc(state.error)}</div>` : ""}
         <div class="dsa-logical-solver-card">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             ${difficultyBadge(q.difficulty)}
             <span class="dsa-logical-pill">${esc(q.answerType.replace("_", " "))}</span>
-            ${q.subtype ? `<span class="dsa-logical-pill">${esc(q.subtype.replace(/_/g, " "))}</span>` : ""}
+            <span class="dsa-logical-pill">+${q.rewardCoins ?? 5} Coins Reward</span>
           </div>
           ${q.imageUrl ? `
             <div class="dsa-logical-image-stage">
-              <img src="${esc(q.imageUrl)}" alt="${esc(q.imageAlt || q.title)}" />
+              <img src="${esc(q.imageUrl)}" alt="${esc(q.imageAlt || q.title)}" loading="lazy" />
             </div>
           ` : ""}
           <p class="dsa-logical-statement">${esc(q.statement)}</p>
@@ -525,32 +779,25 @@
           "Challenge Summary",
           `Score: ${att.score} pts · Accuracy: ${att.accuracy}% (${att.correctCount}/${att.evaluatedCount} objective puzzles)`,
           `
+            <button type="button" class="dsa-logical-btn" data-action="open-progress">📊 Progress Dashboard</button>
             <button type="button" class="dsa-logical-btn" data-action="back-category">← Category Puzzles</button>
             <button type="button" class="dsa-logical-btn dsa-logical-btn-primary" data-action="back-hub">All Categories</button>
           `
         )}
         <div class="dsa-logical-stats-row">
-          <div class="dsa-logical-stat-box">
-            <div class="dsa-logical-stat-label">Total Score</div>
-            <div class="dsa-logical-stat-val">${att.score}</div>
-          </div>
-          <div class="dsa-logical-stat-box">
-            <div class="dsa-logical-stat-label">Accuracy</div>
-            <div class="dsa-logical-stat-val">${att.accuracy}%</div>
-          </div>
-          <div class="dsa-logical-stat-box">
-            <div class="dsa-logical-stat-label">Puzzles Completed</div>
-            <div class="dsa-logical-stat-val">${att.answeredCount}/${att.totalQuestions}</div>
-          </div>
+          <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Total Score</div><div class="dsa-logical-stat-val">${att.score}</div></div>
+          <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Accuracy</div><div class="dsa-logical-stat-val">${att.accuracy}%</div></div>
+          <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Coins Earned</div><div class="dsa-logical-stat-val">+${att.coinsEarnedTotal || 0}</div></div>
+          <div class="dsa-logical-stat-box"><div class="dsa-logical-stat-label">Completed</div><div class="dsa-logical-stat-val">${att.answeredCount}/${att.totalQuestions}</div></div>
         </div>
         <div class="dsa-logical-solver-card">
           ${(att.questions || []).map((q, i) => `
             <div class="dsa-logical-feedback ${q.feedback?.reviewStatus === "rubric_review" ? "is-review" : q.feedback?.isCorrect ? "is-correct" : "is-wrong"}">
               <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                 <strong>${i + 1}. ${esc(q.title)}</strong>
-                <span>${q.feedback?.reviewStatus === "rubric_review" ? "Rubric Review" : q.feedback?.isCorrect ? "Correct" : "Incorrect"}</span>
+                <span>${q.feedback?.reviewStatus === "rubric_review" ? "Rubric Review" : q.feedback?.isCorrect ? `Correct (+${q.feedback?.coinsEarned || 0} Coins)` : "Incorrect (Solution Locked)"}</span>
               </div>
-              <div style="font-size:0.87rem;">${esc(q.feedback?.explanation || "")}</div>
+              ${q.feedback?.solutionUnlocked ? `<div style="font-size:0.87rem;">${esc(q.feedback.explanation || "")}</div>` : ""}
             </div>
           `).join("")}
         </div>
@@ -560,6 +807,7 @@
     function render() {
       let html = "";
       if (state.view === "hub") html = renderHubView();
+      else if (state.view === "progress") html = renderProgressView();
       else if (state.view === "category") html = renderCategoryView();
       else if (state.view === "solver") html = renderSolverView();
       else html = renderSummaryView();
@@ -576,7 +824,7 @@
       if (catSearch) {
         catSearch.addEventListener("input", (e) => { state.search = e.target.value; });
         catSearch.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") loadCategoryPuzzles();
+          if (e.key === "Enter") { state.puzzlesPage = 1; loadCategoryPuzzles(); }
         });
       }
 
@@ -591,15 +839,22 @@
         const action = btn.getAttribute("data-action");
         if (action === "exit-hub" && onExit) return onExit();
         if (action === "back-hub") return loadHub();
+        if (action === "retry-hub") return loadHub(true);
+        if (action === "open-progress") return loadProgress(1);
+        if (action === "prog-prev") return loadProgress(Math.max(1, state.progressPage - 1));
+        if (action === "prog-next") return loadProgress(state.progressPage + 1);
         if (action === "open-admin" && window.DSALogicalManager) {
-          return window.DSALogicalManager.mountManager(container, { onBack: () => loadHub() });
+          return window.DSALogicalManager.mountManager(container, { onBack: () => loadHub(true) });
         }
         if (action === "open-category") return openCategory(btn.getAttribute("data-category"));
         if (action === "set-diff") {
           state.difficulty = btn.getAttribute("data-diff") || "All";
+          state.puzzlesPage = 1;
           return loadCategoryPuzzles();
         }
-        if (action === "run-cat-search") return loadCategoryPuzzles();
+        if (action === "run-cat-search") { state.puzzlesPage = 1; return loadCategoryPuzzles(); }
+        if (action === "cat-prev") { state.puzzlesPage = Math.max(1, state.puzzlesPage - 1); return loadCategoryPuzzles(); }
+        if (action === "cat-next") { state.puzzlesPage += 1; return loadCategoryPuzzles(); }
         if (action === "start-practice") return startAttempt({ mode: "practice" });
         if (action === "start-challenge") return startAttempt({ mode: "challenge" });
         if (action === "solve-one") {
@@ -631,9 +886,22 @@
           return;
         }
         if (action === "submit-answer") return submitCurrentAnswer();
+        if (action === "request-unlock") {
+          state.confirmUnlockQuestionId = btn.getAttribute("data-qid");
+          state.error = "";
+          return render();
+        }
+        if (action === "cancel-unlock") {
+          state.confirmUnlockQuestionId = null;
+          return render();
+        }
+        if (action === "confirm-unlock") {
+          return confirmSolutionUnlock(btn.getAttribute("data-qid"));
+        }
         if (action === "next-question") {
           state.currentIndex += 1;
           state.error = "";
+          state.toast = "";
           resetDraftForCurrentQuestion();
           return render();
         }
@@ -644,7 +912,7 @@
       });
     }
 
-    loadHub();
+    loadHub(true);
   }
 
   window.DSALogicalUI = { mountLogicalHub };

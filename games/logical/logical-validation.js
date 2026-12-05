@@ -143,6 +143,20 @@ function validateLogicalQuestionInput(raw = {}, { requirePublishable = false } =
     errors.push("Interview Brain Teasers require explicit assumptions/constraints before publishing.");
   }
 
+  const rewardCoinsRaw = raw.rewardCoins !== undefined && raw.rewardCoins !== null && raw.rewardCoins !== ""
+    ? Number(raw.rewardCoins)
+    : null;
+  const unlockCostCoinsRaw = raw.unlockCostCoins !== undefined && raw.unlockCostCoins !== null && raw.unlockCostCoins !== ""
+    ? Number(raw.unlockCostCoins)
+    : null;
+
+  if (rewardCoinsRaw !== null && (!Number.isInteger(rewardCoinsRaw) || rewardCoinsRaw < 0 || rewardCoinsRaw > 500)) {
+    errors.push("Reward coins must be an integer between 0 and 500 (or blank for default).");
+  }
+  if (unlockCostCoinsRaw !== null && (!Number.isInteger(unlockCostCoinsRaw) || unlockCostCoinsRaw < 0 || unlockCostCoinsRaw > 500)) {
+    errors.push("Solution unlock cost must be an integer between 0 and 500 (or blank for default).");
+  }
+
   if (requirePublishable && explanation.length < 12) {
     errors.push("A detailed explanation (at least 12 characters) is required before publishing.");
   }
@@ -163,6 +177,8 @@ function validateLogicalQuestionInput(raw = {}, { requirePublishable = false } =
     rubric,
     explanation,
     solutionSteps,
+    rewardCoins: rewardCoinsRaw !== null && Number.isInteger(rewardCoinsRaw) ? rewardCoinsRaw : null,
+    unlockCostCoins: unlockCostCoinsRaw !== null && Number.isInteger(unlockCostCoinsRaw) ? unlockCostCoinsRaw : null,
     source,
     tags,
     fingerprint: normalizeLogicalFingerprint({ category, title, statement, imageUrl, options })

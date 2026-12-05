@@ -30,6 +30,19 @@ function createLogicalRouter({ memberOnly, adminOnly, logicalServiceFor, uploadD
     }
   });
 
+  router.get("/progress", memberOnly, async (req, res) => {
+    try {
+      const progress = await logicalServiceFor().getProgressDashboard({
+        userId: req.member.id,
+        page: req.query.page,
+        limit: req.query.limit
+      });
+      res.json(progress);
+    } catch (err) {
+      res.status(err?.status || 503).json({ error: err?.message || "Could not load Logical Building progress." });
+    }
+  });
+
   router.get("/puzzles", memberOnly, async (req, res) => {
     try {
       const result = await logicalServiceFor().listPublishedPuzzles({
@@ -37,11 +50,30 @@ function createLogicalRouter({ memberOnly, adminOnly, logicalServiceFor, uploadD
         difficulty: req.query.difficulty,
         search: req.query.search,
         page: req.query.page,
-        limit: req.query.limit
+        limit: req.query.limit,
+        userId: req.member.id
       });
       res.json(result);
     } catch (err) {
       res.status(err?.status || 503).json({ error: err?.message || "Could not load puzzles." });
+    }
+  });
+
+  router.post("/puzzles/:questionId/unlock", memberOnly, async (req, res) => {
+    try {
+      const result = await logicalServiceFor().unlockSolution({
+        memberId: req.member.id,
+        questionId: req.params.questionId,
+        attemptId: req.body?.attemptId || null
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(err?.status || 503).json({
+        error: err?.message || "Could not unlock solution.",
+        code: err?.code,
+        balance: err?.balance,
+        required: err?.required
+      });
     }
   });
 
@@ -101,6 +133,27 @@ function createLogicalRouter({ memberOnly, adminOnly, logicalServiceFor, uploadD
   });
 
   // ================= ADMIN QUESTION MANAGER ROUTES =================
+
+  router.get("/admin/settings", adminOnly, async (_req, res) => {
+    try {
+      const settings = await logicalServiceFor().getAdminSettings();
+      res.json({ settings });
+    } catch (err) {
+      res.status(err?.status || 503).json({ error: err?.message || "Could not load Logical Building settings." });
+    }
+  });
+
+  router.put("/admin/settings", adminOnly, async (req, res) => {
+    try {
+      const settings = await logicalServiceFor().updateAdminSettings({
+        raw: req.body || {},
+        adminUser: req.member
+      });
+      res.json({ settings });
+    } catch (err) {
+      res.status(err?.status || 503).json({ error: err?.message || "Could not update Logical Building settings." });
+    }
+  });
 
   router.get("/admin/stats", adminOnly, async (_req, res) => {
     try {
