@@ -840,6 +840,7 @@ function createLogicalService({ getDb, now = () => Date.now() } = {}) {
   }
 
   return {
+    ensureSeeded: requireReadyDb,
     getHubSummary,
     listPublishedPuzzles,
     startAttempt,

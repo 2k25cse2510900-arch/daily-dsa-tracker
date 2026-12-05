@@ -1,6 +1,33 @@
 "use strict";
 
 (function initDSALogicalUI() {
+  const DEFAULT_CATEGORIES = [
+    {
+      id: "visual_logic",
+      code: "01 · VISUAL",
+      title: "Visual Logic Puzzles",
+      description: "Pattern matrices, mirror symmetry, rotations, cube nets, and visual counting."
+    },
+    {
+      id: "interview_brain_teasers",
+      code: "02 · INTERVIEW",
+      title: "Interview Brain Teasers",
+      description: "Classic algorithmic and lateral-thinking puzzles with explicit assumptions and step-by-step solutions."
+    },
+    {
+      id: "mathematical_logic",
+      code: "03 · MATH",
+      title: "Mathematical & Number Logic",
+      description: "Number sequences, probability, combinatorics, modular arithmetic, and logical algebra."
+    },
+    {
+      id: "deduction_strategy",
+      code: "04 · DEDUCTION",
+      title: "Deduction & Strategy Puzzles",
+      description: "Truth-teller/liar logic, constraint seating, river crossings, scheduling, and game-theory strategy."
+    }
+  ];
+
   function esc(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
@@ -237,8 +264,24 @@
     }
 
     function renderHubView() {
-      const categories = state.hubData?.categories || [];
-      const totalPublished = state.hubData?.totalPublished || 0;
+      const apiCats = state.hubData?.categories || [];
+      const apiById = new Map(apiCats.map((c) => [c.id, c]));
+      const categories = DEFAULT_CATEGORIES.map((def) => {
+        const live = apiById.get(def.id);
+        return live
+          ? { ...def, ...live }
+          : {
+              ...def,
+              totalPublished: 0,
+              byDifficulty: { Easy: 0, Medium: 0, Hard: 0 },
+              userSolved: 0
+            };
+      });
+      const isInitialLoading = state.busy && !state.hubData;
+      const totalPublished = state.hubData?.totalPublished ?? categories.reduce((s, c) => s + (c.totalPublished || 0), 0);
+      const subtitleText = isInitialLoading
+        ? "Loading visual patterns, interview brain teasers, mathematical reasoning, and deduction puzzles…"
+        : `Master visual patterns, interview brain teasers, mathematical reasoning, and deduction (${totalPublished} active puzzles).`;
       const adminBtn = isAdmin && window.DSALogicalManager
         ? `<button type="button" class="dsa-logical-btn dsa-logical-btn-gold" data-action="open-admin">Manage Question Bank</button>`
         : "";
@@ -250,17 +293,29 @@
         ${renderHeader(
           "DSAverse · Phase 4",
           "Logical Building",
-          `Master visual patterns, interview brain teasers, mathematical reasoning, and deduction (${totalPublished} active puzzles).`,
+          subtitleText,
           `${adminBtn}${backBtn}`
         )}
-        ${state.error ? `<div class="dsa-logical-error-banner">${esc(state.error)}</div>` : ""}
+        ${state.error ? `
+          <div class="dsa-logical-error-banner" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <span>${esc(state.error)}</span>
+            <button type="button" class="dsa-logical-btn dsa-logical-btn-sm" data-action="back-hub">Retry</button>
+          </div>
+        ` : ""}
         <div class="dsa-logical-cat-grid">
-          ${categories.map((cat) => `
+          ${categories.map((cat) => {
+            const count = Number(cat.totalPublished || 0);
+            const hasPuzzles = count > 0;
+            const badgeText = isInitialLoading ? "Loading…" : `${count} Puzzles`;
+            const emptyHint = !isInitialLoading && !hasPuzzles
+              ? `<div style="font-size:0.78rem;color:#9C2B22;font-weight:600;">No published puzzles available yet in this category.</div>`
+              : "";
+            return `
             <article class="dsa-logical-cat-card">
               <div class="dsa-logical-cat-preview">${categorySvgPreview(cat.id)}</div>
               <div class="dsa-logical-cat-top">
                 <span class="dsa-logical-cat-code">${esc(cat.code)}</span>
-                <span class="dsa-logical-pill">${cat.totalPublished} Puzzles</span>
+                <span class="dsa-logical-pill">${esc(badgeText)}</span>
               </div>
               <h3 class="dsa-logical-cat-title">${esc(cat.title)}</h3>
               <p class="dsa-logical-cat-desc">${esc(cat.description)}</p>
@@ -268,11 +323,13 @@
                 <span>Easy ${cat.byDifficulty?.Easy || 0} · Med ${cat.byDifficulty?.Medium || 0} · Hard ${cat.byDifficulty?.Hard || 0}</span>
                 <span>Solved: <strong>${cat.userSolved || 0}</strong></span>
               </div>
-              <button type="button" class="dsa-logical-btn dsa-logical-btn-primary" data-action="open-category" data-category="${esc(cat.id)}">
-                Explore & Solve →
+              ${emptyHint}
+              <button type="button" class="dsa-logical-btn dsa-logical-btn-primary" data-action="open-category" data-category="${esc(cat.id)}" ${!isInitialLoading && !hasPuzzles ? "disabled" : ""}>
+                ${isInitialLoading ? "Loading…" : hasPuzzles ? "Explore & Solve →" : "No Puzzles Yet"}
               </button>
             </article>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
       `;
     }

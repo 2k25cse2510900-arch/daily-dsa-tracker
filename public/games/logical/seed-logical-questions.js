@@ -870,13 +870,14 @@ async function ensureInitialLogicalBank(db, now = () => new Date()) {
   if (!db) return { inserted: 0, totalSeed: INITIAL_LOGICAL_QUESTIONS.length };
   await ensureLogicalIndexes(db);
   const col = db.collection("dsaLogicalQuestions");
-  let inserted = 0;
   const ts = typeof now === "function" ? now() : now;
 
-  for (const item of INITIAL_LOGICAL_QUESTIONS) {
-    const existing = await col.findOne({ seedKey: item.seedKey });
-    if (existing) continue;
-    await col.insertOne({
+  const existingDocs = await col.find({}).project({ seedKey: 1 }).toArray();
+  const existingKeys = new Set(existingDocs.map((d) => d.seedKey).filter(Boolean));
+
+  const missingDocs = INITIAL_LOGICAL_QUESTIONS
+    .filter((item) => !existingKeys.has(item.seedKey))
+    .map((item) => ({
       _id: `lq-${item.seedKey}`,
       id: `lq-${item.seedKey}`,
       ...item,
@@ -884,10 +885,19 @@ async function ensureInitialLogicalBank(db, now = () => new Date()) {
       updatedBy: "system:seed",
       createdAt: ts,
       updatedAt: ts
-    });
-    inserted += 1;
+    }));
+
+  if (missingDocs.length > 0) {
+    try {
+      await col.insertMany(missingDocs, { ordered: false });
+    } catch (err) {
+      if (err?.code !== 11000 && !Array.isArray(err?.writeErrors)) {
+        throw err;
+      }
+    }
   }
-  return { inserted, totalSeed: INITIAL_LOGICAL_QUESTIONS.length };
+
+  return { inserted: missingDocs.length, totalSeed: INITIAL_LOGICAL_QUESTIONS.length };
 }
 
 module.exports = {

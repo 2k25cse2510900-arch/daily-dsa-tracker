@@ -173,6 +173,9 @@ function initializeRuntime() {
       db = mongo.db();
       stage = "mongodb-index-creation";
       await createRequiredIndexes(db);
+      await dsaLogicalService.ensureSeeded().catch(err => {
+        console.warn("[logical-building] startup seed warning:", err?.message || "seed deferred");
+      });
       runtimeInitializationFailure = undefined;
       runtimeRetryAfter = 0;
     })().catch(error => {

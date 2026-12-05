@@ -471,3 +471,62 @@ test("Admin Manager: publish validation, versioning, import/export, and snapshot
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("Seed is idempotent, preserves admin edits, UI renders all 4 categories, and all 4 categories are playable", async () => {
+  const { ensureInitialLogicalBank } = require("../games/logical/seed-logical-questions");
+  const uiCode = fs.readFileSync(path.join(__dirname, "..", "games", "logical", "logical-ui.js"), "utf8");
+  for (const cat of LOGICAL_CATEGORIES) {
+    assert.match(uiCode, new RegExp(cat), `logical-ui.js must include default category ${cat}`);
+  }
+  assert.match(uiCode, /DEFAULT_CATEGORIES\.map/);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "logical-4cats-"));
+  const { app, db } = createTestApp(tmpDir);
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+
+  try {
+    // Seed twice -> idempotent
+    const firstSeed = await ensureInitialLogicalBank(db, Date.now());
+    assert.equal(firstSeed.inserted, 60);
+    await db.collection("dsaLogicalQuestions").updateOne(
+      { seedKey: "vl-01" },
+      { $set: { title: "Admin Edited Visual Title" } }
+    );
+    const secondSeed = await ensureInitialLogicalBank(db, Date.now());
+    assert.equal(secondSeed.inserted, 0);
+    const editedDoc = await db.collection("dsaLogicalQuestions").findOne({ seedKey: "vl-01" });
+    assert.equal(editedDoc.title, "Admin Edited Visual Title");
+
+    // All 4 categories are playable end-to-end
+    for (const cat of LOGICAL_CATEGORIES) {
+      const start = await request(server, "POST", "/api/games/logical/attempts", {
+        category: cat,
+        mode: "practice"
+      }, { "x-user": "player-1" });
+      assert.equal(start.status, 201, `Failed to start ${cat}`);
+      const att = start.body.attempt;
+      const q = att.questions[0];
+      const answer = q.answerType === "mcq"
+        ? { selectedIndex: 0 }
+        : q.answerType === "ordered_steps"
+          ? { orderedSteps: q.stepPool }
+          : { text: "42" };
+      const sub = await request(server, "POST", `/api/games/logical/attempts/${att.attemptId}/answer`, {
+        questionIndex: 0,
+        answer
+      }, { "x-user": "player-1" });
+      assert.equal(sub.status, 200, `Failed to submit ${cat}`);
+      assert.equal(sub.body.attempt.status, "completed");
+      assert.ok(sub.body.attempt.questions[0].feedback.explanation.length > 0);
+
+      const saved = await request(server, "GET", `/api/games/logical/attempts/${att.attemptId}`, null, { "x-user": "player-1" });
+      assert.equal(saved.status, 200);
+      assert.equal(saved.body.attempt.status, "completed");
+    }
+  } finally {
+    await new Promise((r) => server.close(r));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
