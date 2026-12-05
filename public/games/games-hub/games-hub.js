@@ -23,6 +23,14 @@
   }
 
   function openGameIntroModal(container, game) {
+    if (game.id === "dsa-quiz" && window.DSAQuizUI?.openQuizIntroModal) {
+      window.DSAQuizUI.openQuizIntroModal(container, hubState, {
+        onExit: () => renderGamesHub(container),
+        onPlayAgain: () => openGameIntroModal(container, game)
+      });
+      return;
+    }
+
     const modal = container.querySelector("#dsaGamesIntroModal");
     const body = container.querySelector("#dsaGamesIntroBody");
     if (!modal || !body) return;
@@ -118,6 +126,7 @@
               <span>${esc(prettyChar)}</span>
               <strong>${Number(hubState?.coins || 0).toLocaleString()} Coins</strong>
             </div>
+            ${hubState?.isAdmin ? `<button type="button" class="btn btn-light btn-sm" id="dsaGamesOpenQuizMgrBtn">Manage Quiz Bank (Admin)</button>` : ""}
           </div>
         </section>
 
@@ -126,7 +135,7 @@
             <article class="dsa-games-card ${g.status === "coming_soon" ? "is-coming-soon" : ""}" data-game-id="${esc(g.id)}" tabindex="0" role="button">
               <div class="dsa-games-card-top">
                 <span class="dsa-games-badge ${g.status === "playable" ? "is-live" : "is-soon"}">
-                  ${g.status === "playable" ? "Playable · Phase 1" : "Coming Soon"}
+                  ${esc(g.phaseLabel || (g.status === "playable" ? "Playable · Phase 1" : "Coming Soon"))}
                 </span>
                 <span style="font-size:1.25rem;" aria-hidden="true">${g.id === "dsa-battle" ? "⚔️" : g.id === "dsa-quiz" ? "⚡" : "🎮"}</span>
               </div>
@@ -160,6 +169,12 @@
     container.querySelector("#dsaGamesIntroCloseBtn")?.addEventListener("click", () => { modal.hidden = true; });
     container.querySelector("#dsaGamesIntroBackdrop")?.addEventListener("click", () => { modal.hidden = true; });
 
+    container.querySelector("#dsaGamesOpenQuizMgrBtn")?.addEventListener("click", () => {
+      window.DSAQuizQuestionManager?.mountQuestionManager(container, {
+        onExit: () => renderGamesHub(container)
+      });
+    });
+
     container.querySelectorAll("[data-game-id]").forEach(card => {
       const open = () => {
         const game = games.find(x => x.id === card.dataset.gameId);
@@ -175,9 +190,17 @@
   async function renderGamesHub(container) {
     if (!container) return;
     window.DSABattleUI?.stopBattleTimer?.();
+    window.DSAQuizUI?.stopQuizTimer?.();
     container.innerHTML = `<div class="dsa-games-root"><div class="dsa-games-hero"><p style="margin:0;">Loading DSA Games Hub…</p></div></div>`;
     try {
       hubState = await apiCall("/api/games/hub");
+      if (window.DSAQuizUI?.tryResumeActiveQuiz) {
+        const resumed = await window.DSAQuizUI.tryResumeActiveQuiz(container, {
+          onExit: () => renderGamesHub(container),
+          onPlayAgain: () => openGameIntroModal(container, { id: "dsa-quiz", title: "DSA Quiz" })
+        });
+        if (resumed) return;
+      }
       renderHubMarkup(container);
     } catch (err) {
       container.innerHTML = `<div class="dsa-games-root"><div class="dsa-games-hero"><p style="margin:0;">${esc(err.message || "Sign in as a member to enter DSA Games.")}</p></div></div>`;

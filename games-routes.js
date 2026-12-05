@@ -1,10 +1,11 @@
 "use strict";
 
 const express = require("express");
-const { getBattleEntryFee, getMemberWalletBalance } = require("./games/shared/wallet-adapter");
+const { getBattleEntryFee, getQuizEntryFee, getMemberWalletBalance } = require("./games/shared/wallet-adapter");
 const { loadPlayerCharacterAppearance } = require("./games/shared/character-adapter");
+const { QUIZ_TOPICS, QUIZ_DIFFICULTIES } = require("./games/quiz/question-validation");
 
-function createGamesRouter({ memberOnly, getDb, battleServiceFor }) {
+function createGamesRouter({ memberOnly, getDb, battleServiceFor, isAdminSession = null }) {
   const router = express.Router();
 
   router.get("/hub", memberOnly, async (req, res) => {
@@ -21,6 +22,7 @@ function createGamesRouter({ memberOnly, getDb, battleServiceFor }) {
         entryFee: getBattleEntryFee(),
         executionAvailable: execAvail.available,
         executionReason: execAvail.reason,
+        isAdmin: typeof isAdminSession === "function" ? Boolean(isAdminSession(req)) : false,
         character,
         games: [
           {
@@ -29,6 +31,7 @@ function createGamesRouter({ memberOnly, getDb, battleServiceFor }) {
             subtitle: "Player vs AI · 3-Round Coding Arena",
             description: "Compete head-to-head against an AI opponent across 3 timed DSA rounds. Write optimal code while opponent code stays locked until reveal.",
             status: "playable",
+            phaseLabel: "Playable · Phase 1",
             difficulties: ["Easy", "Medium", "Hard"],
             rounds: 3,
             roundDurationMinutes: 5,
@@ -37,9 +40,16 @@ function createGamesRouter({ memberOnly, getDb, battleServiceFor }) {
           {
             id: "dsa-quiz",
             title: "DSA Quiz",
-            subtitle: "Phase 2 · Timed Concept & Complexity Blitz",
-            description: "Rapid-fire algorithmic reasoning, complexity analysis, and edge-case challenges. Coming in Phase 2.",
-            status: "coming_soon"
+            subtitle: "Phase 2 · Bright Day Mode · 10-Question Blitz",
+            description: "Challenge your mind across 6 DSA question formats: Complexity, Output Prediction, Algorithm & Data Structure Selection, Reasoning, and Code Analysis.",
+            status: "playable",
+            phaseLabel: "Playable · Phase 2",
+            difficulties: QUIZ_DIFFICULTIES,
+            topics: QUIZ_TOPICS,
+            questionCount: 10,
+            timePerQuestionSec: 30,
+            maxScore: 100,
+            entryFee: getQuizEntryFee()
           },
           {
             id: "dsa-mystery",

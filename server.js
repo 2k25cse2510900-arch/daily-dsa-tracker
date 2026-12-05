@@ -72,6 +72,9 @@ const { createLearningCoachProgressRouter } = require("./learning-coach-progress
 const { createBattleService } = require("./games/battle/battle-service");
 const { createGamesRouter } = require("./games-routes");
 const { createExecutionProvider } = require("./code-execution-engine");
+const { createQuestionBankService } = require("./games/quiz/question-bank");
+const { createQuizService } = require("./games/quiz/quiz-service");
+const { createQuizRouter } = require("./quiz-routes");
 const { groupDailySubmissions, fetchLeetCodeQuestionDetail } = require("./daily-activity-helper");
 
 const PAGES = ["overview", "daily", "concepts", "members", "arena", "report", "leaderboard", "visualizer", "library"];
@@ -375,6 +378,12 @@ const dsaBattleService = () => createBattleService({
   executionProvider: sharedExecutionProvider
 });
 
+const dsaQuizQuestionBank = () => createQuestionBankService({ db });
+const dsaQuizService = () => createQuizService({
+  db,
+  questionBank: dsaQuizQuestionBank()
+});
+
 app.disable("x-powered-by");
 app.set("trust proxy", (production || process.env.RENDER === "true") ? 1 : false);
 app.use(helmet({ crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }, contentSecurityPolicy: { directives: { "default-src": ["'self'"], "script-src": ["'self'", "https://www.gstatic.com", "https://apis.google.com"], "style-src": ["'self'", "'unsafe-inline'"], "img-src": ["'self'", "data:", "blob:"], "connect-src": ["'self'", "blob:", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://www.googleapis.com", "https://*.firebaseapp.com", "https://*.web.app"], "frame-src": ["'self'", "https://accounts.google.com", "https://*.firebaseapp.com", "https://*.web.app"], "object-src": ["'self'"], "frame-ancestors": ["'self'"] } } }));
@@ -644,10 +653,18 @@ app.use("/api/learning-coach", createLearningCoachProgressRouter({
   getDb: () => db,
   memberOnly
 }));
+app.use("/api/games/quiz", createQuizRouter({
+  memberOnly,
+  adminOnly,
+  getDb: () => db,
+  quizServiceFor: dsaQuizService,
+  questionBankFor: dsaQuizQuestionBank
+}));
 app.use("/api/games", createGamesRouter({
   memberOnly,
   getDb: () => db,
-  battleServiceFor: dsaBattleService
+  battleServiceFor: dsaBattleService,
+  isAdminSession
 }));
 
 app.get("/api/session", async (req, res) => {

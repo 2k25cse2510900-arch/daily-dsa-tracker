@@ -762,6 +762,7 @@ function showPage(pageName, options = {}) {
     window.DSAGamesHub.renderGamesHub($("gamesHubMount"));
   } else if (pageName !== "games") {
     window.DSABattleUI?.stopBattleTimer?.();
+    window.DSAQuizUI?.stopQuizTimer?.();
     window.DSAGamesCharacterUI?.unmountAllGameCharacters?.();
   }
   if (pageName === "daily" && isAdmin) loadDailyActivityStatus();

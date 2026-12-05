@@ -12,6 +12,11 @@ function getBattleEntryFee() {
   return Number.isInteger(raw) && raw >= 0 ? raw : 0;
 }
 
+function getQuizEntryFee() {
+  const raw = Number.parseInt(process.env.DSA_QUIZ_ENTRY_FEE || "0", 10);
+  return Number.isInteger(raw) && raw >= 0 ? raw : 0;
+}
+
 async function getMemberWalletBalance(db, memberId) {
   const profile = await ensureProfile(db.collection("characterVerseProfiles"), memberId);
   return {
@@ -164,9 +169,20 @@ async function refundBattleEntryFee(db, { memberId, matchId, fee, now = new Date
   }
 }
 
+async function chargeQuizEntryFee(db, { memberId, attemptId, fee = getQuizEntryFee(), now = new Date() }) {
+  return chargeBattleEntryFee(db, { memberId, matchId: `quiz:${attemptId}`, fee, now });
+}
+
+async function refundQuizEntryFee(db, { memberId, attemptId, fee = getQuizEntryFee(), now = new Date() }) {
+  return refundBattleEntryFee(db, { memberId, matchId: `quiz:${attemptId}`, fee, now });
+}
+
 module.exports = {
   getBattleEntryFee,
+  getQuizEntryFee,
   getMemberWalletBalance,
   chargeBattleEntryFee,
-  refundBattleEntryFee
+  refundBattleEntryFee,
+  chargeQuizEntryFee,
+  refundQuizEntryFee
 };
