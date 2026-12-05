@@ -404,7 +404,15 @@ function sendDashboardShell(_req, res) {
 app.get(["/", "/index.html"], sendDashboardShell);
 app.get(["/learning-coach", "/learning-coach/*path"], sendDashboardShell);
 // Serve static /games/* assets BEFORE the /games SPA shell fallback so CSS/JS never return text/html.
-app.use("/games", express.static(path.join(__dirname, "games"), { index: false, maxAge: production ? "1h" : 0 }));
+app.use("/games", express.static(path.join(__dirname, "games"), {
+  index: false,
+  maxAge: production ? "1h" : 0,
+  setHeaders: (res, filePath) => {
+    if (filePath.includes(`${path.sep}memory${path.sep}`) && (filePath.endsWith(".js") || filePath.endsWith(".css"))) {
+      res.setHeader("Cache-Control", "no-cache, must-revalidate");
+    }
+  }
+}));
 app.get(["/games", "/games/*path"], sendDashboardShell);
 app.get("/profile/:memberId", (req, res) => {
   if (!/^[\w-]{1,100}$/.test(req.params.memberId)) return res.status(404).send("Profile not found.");

@@ -145,6 +145,12 @@ test("Find the Ball UI assets, 3D cup styling, animation cleanup, and index.html
   assert.match(hubJs, /findTheBallPreviewSvg/);
   assert.match(hubJs, /dsa-memory-card-btn/);
   assert.match(hubJs, /isLaunching/);
+
+  // Cache-busting versioned URLs in index.html and no-cache headers in server.js for memory assets
+  assert.match(indexHtml, /\/games\/memory\/memory\.css\?v=/);
+  assert.match(indexHtml, /\/games\/memory\/memory-hub\.js\?v=/);
+  const serverSource = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.match(serverSource, /no-cache, must-revalidate/);
 });
 
 test("Find the Ball API: Easy/Medium/Hard gameplay, answer-key hiding, partial scoring, IDOR, and idempotent rewards", async () => {
