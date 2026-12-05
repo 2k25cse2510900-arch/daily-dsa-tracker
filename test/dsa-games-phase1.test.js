@@ -187,11 +187,13 @@ test("DSA Battle: hidden AI code rule, 3-round flow, duplicate submit block, tim
     assert.equal(hub.status, 200);
     assert.equal(hub.body.coins, 200);
     assert.equal(hub.body.character.equippedCharacterId, "superman");
-    assert.equal(hub.body.games.length, 3);
+    assert.equal(hub.body.games.length, 4);
     assert.equal(hub.body.games[0].status, "playable");
     assert.equal(hub.body.games[1].status, "playable");
     assert.equal(hub.body.games[2].status, "playable");
     assert.equal(hub.body.games[2].id, "memory-sharpening");
+    assert.equal(hub.body.games[3].status, "playable");
+    assert.equal(hub.body.games[3].id, "logical-building");
 
     // 2. Start 3-round match
     const start = await requestJson(server, "POST", "/api/games/battle/matches", {

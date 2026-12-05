@@ -36,6 +36,13 @@
       });
       return;
     }
+    if (game.id === "logical-building" && window.DSALogicalUI?.mountLogicalHub) {
+      window.DSALogicalUI.mountLogicalHub(container, {
+        isAdmin: Boolean(hubState?.isAdmin),
+        onExit: () => renderGamesHub(container)
+      });
+      return;
+    }
 
     const modal = container.querySelector("#dsaGamesIntroModal");
     const body = container.querySelector("#dsaGamesIntroBody");
@@ -143,7 +150,7 @@
                 <span class="dsa-games-badge ${g.status === "playable" ? "is-live" : "is-soon"}">
                   ${esc(g.phaseLabel || (g.status === "playable" ? "Playable · Phase 1" : "Coming Soon"))}
                 </span>
-                <span style="font-size:1.25rem;" aria-hidden="true">${g.id === "dsa-battle" ? "⚔️" : g.id === "dsa-quiz" ? "⚡" : g.id === "memory-sharpening" ? "🧠" : "🎮"}</span>
+                <span style="font-size:1.25rem;" aria-hidden="true">${g.id === "dsa-battle" ? "⚔️" : g.id === "dsa-quiz" ? "⚡" : g.id === "memory-sharpening" ? "🧠" : g.id === "logical-building" ? "🧩" : "🎮"}</span>
               </div>
               <h3>${esc(g.title)}</h3>
               <p>${esc(g.description)}</p>

@@ -77,6 +77,8 @@ const { createQuizService } = require("./games/quiz/quiz-service");
 const { createQuizRouter } = require("./quiz-routes");
 const { createMemoryService } = require("./memory-service");
 const { createMemoryRouter } = require("./memory-routes");
+const { createLogicalService } = require("./logical-service");
+const { createLogicalRouter } = require("./logical-routes");
 const { groupDailySubmissions, fetchLeetCodeQuestionDetail } = require("./daily-activity-helper");
 
 const PAGES = ["overview", "daily", "concepts", "members", "arena", "report", "leaderboard", "visualizer", "library"];
@@ -386,6 +388,8 @@ const dsaQuizService = () => createQuizService({
   questionBank: dsaQuizQuestionBank()
 });
 const dsaMemoryService = () => createMemoryService({ db });
+const dsaLogicalUploadDir = path.join(__dirname, "uploads", "logical-puzzles");
+const dsaLogicalService = createLogicalService({ getDb: () => db });
 
 app.disable("x-powered-by");
 app.set("trust proxy", (production || process.env.RENDER === "true") ? 1 : false);
@@ -408,9 +412,16 @@ app.use("/games", express.static(path.join(__dirname, "games"), {
   index: false,
   maxAge: production ? "1h" : 0,
   setHeaders: (res, filePath) => {
-    if (filePath.includes(`${path.sep}memory${path.sep}`) && (filePath.endsWith(".js") || filePath.endsWith(".css"))) {
+    if ((filePath.includes(`${path.sep}memory${path.sep}`) || filePath.includes(`${path.sep}logical${path.sep}`)) && (filePath.endsWith(".js") || filePath.endsWith(".css"))) {
       res.setHeader("Cache-Control", "no-cache, must-revalidate");
     }
+  }
+}));
+app.use("/uploads/logical-puzzles", express.static(dsaLogicalUploadDir, {
+  index: false,
+  maxAge: production ? "7d" : 0,
+  setHeaders: (res) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
   }
 }));
 app.get(["/games", "/games/*path"], sendDashboardShell);
@@ -663,6 +674,12 @@ app.use("/api/races", createCodingRaceArenaRouter({
 app.use("/api/learning-coach", createLearningCoachProgressRouter({
   getDb: () => db,
   memberOnly
+}));
+app.use("/api/games/logical", createLogicalRouter({
+  memberOnly,
+  adminOnly,
+  logicalServiceFor: () => dsaLogicalService,
+  uploadDir: dsaLogicalUploadDir
 }));
 app.use("/api/games/memory", createMemoryRouter({
   memberOnly,

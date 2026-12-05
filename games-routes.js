@@ -58,6 +58,14 @@ function createGamesRouter({ memberOnly, getDb, battleServiceFor, isAdminSession
             description: "Sharpen visual scanning and working memory. Play Number Rush (1–50) now; Cup Tracking coming soon.",
             status: "playable",
             phaseLabel: "Playable · Phase 3A"
+          },
+          {
+            id: "logical-building",
+            title: "Logical Building",
+            subtitle: "Phase 4 · Visual, Interview, Math & Deduction",
+            description: "Train structured reasoning across Visual Logic Puzzles, Interview Brain Teasers, Mathematical & Number Logic, and Deduction & Strategy.",
+            status: "playable",
+            phaseLabel: "Playable · Phase 4"
           }
         ]
       });
