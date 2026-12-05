@@ -75,6 +75,8 @@ const { createExecutionProvider } = require("./code-execution-engine");
 const { createQuestionBankService } = require("./games/quiz/question-bank");
 const { createQuizService } = require("./games/quiz/quiz-service");
 const { createQuizRouter } = require("./quiz-routes");
+const { createMemoryService } = require("./memory-service");
+const { createMemoryRouter } = require("./memory-routes");
 const { groupDailySubmissions, fetchLeetCodeQuestionDetail } = require("./daily-activity-helper");
 
 const PAGES = ["overview", "daily", "concepts", "members", "arena", "report", "leaderboard", "visualizer", "library"];
@@ -383,6 +385,7 @@ const dsaQuizService = () => createQuizService({
   db,
   questionBank: dsaQuizQuestionBank()
 });
+const dsaMemoryService = () => createMemoryService({ db });
 
 app.disable("x-powered-by");
 app.set("trust proxy", (production || process.env.RENDER === "true") ? 1 : false);
@@ -652,6 +655,11 @@ app.use("/api/races", createCodingRaceArenaRouter({
 app.use("/api/learning-coach", createLearningCoachProgressRouter({
   getDb: () => db,
   memberOnly
+}));
+app.use("/api/games/memory", createMemoryRouter({
+  memberOnly,
+  getDb: () => db,
+  memoryServiceFor: dsaMemoryService
 }));
 app.use("/api/games/quiz", createQuizRouter({
   memberOnly,

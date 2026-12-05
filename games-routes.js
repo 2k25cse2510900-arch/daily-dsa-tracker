@@ -52,11 +52,12 @@ function createGamesRouter({ memberOnly, getDb, battleServiceFor, isAdminSession
             entryFee: getQuizEntryFee()
           },
           {
-            id: "dsa-mystery",
-            title: "Mystery Arena #3",
-            subtitle: "Phase 3 · Concept In Development",
-            description: "A brand-new competitive DSAverse game mode is on the drawing board for a future phase.",
-            status: "coming_soon"
+            id: "memory-sharpening",
+            title: "Memory Sharpening",
+            subtitle: "Phase 3A · Number Rush & Cup Tracking",
+            description: "Sharpen visual scanning and working memory. Play Number Rush (1–50) now; Cup Tracking coming soon.",
+            status: "playable",
+            phaseLabel: "Playable · Phase 3A"
           }
         ]
       });

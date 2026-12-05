@@ -30,6 +30,12 @@
       });
       return;
     }
+    if (game.id === "memory-sharpening" && window.DSAMemoryHub?.mountMemoryHub) {
+      window.DSAMemoryHub.mountMemoryHub(container, {
+        onExit: () => renderGamesHub(container)
+      });
+      return;
+    }
 
     const modal = container.querySelector("#dsaGamesIntroModal");
     const body = container.querySelector("#dsaGamesIntroBody");
@@ -137,7 +143,7 @@
                 <span class="dsa-games-badge ${g.status === "playable" ? "is-live" : "is-soon"}">
                   ${esc(g.phaseLabel || (g.status === "playable" ? "Playable · Phase 1" : "Coming Soon"))}
                 </span>
-                <span style="font-size:1.25rem;" aria-hidden="true">${g.id === "dsa-battle" ? "⚔️" : g.id === "dsa-quiz" ? "⚡" : "🎮"}</span>
+                <span style="font-size:1.25rem;" aria-hidden="true">${g.id === "dsa-battle" ? "⚔️" : g.id === "dsa-quiz" ? "⚡" : g.id === "memory-sharpening" ? "🧠" : "🎮"}</span>
               </div>
               <h3>${esc(g.title)}</h3>
               <p>${esc(g.description)}</p>
@@ -191,6 +197,7 @@
     if (!container) return;
     window.DSABattleUI?.stopBattleTimer?.();
     window.DSAQuizUI?.stopQuizTimer?.();
+    window.DSANumberRush?.stop?.();
     container.innerHTML = `<div class="dsa-games-root"><div class="dsa-games-hero"><p style="margin:0;">Loading DSA Games Hub…</p></div></div>`;
     try {
       hubState = await apiCall("/api/games/hub");
@@ -200,6 +207,13 @@
           onPlayAgain: () => openGameIntroModal(container, { id: "dsa-quiz", title: "DSA Quiz" })
         });
         if (resumed) return;
+      }
+      if (window.DSANumberRush?.tryResumeActive) {
+        const resumedNr = await window.DSANumberRush.tryResumeActive(container, {
+          onReturnMemory: () => window.DSAMemoryHub?.mountMemoryHub(container, { onExit: () => renderGamesHub(container) }),
+          onReturnGames: () => renderGamesHub(container)
+        });
+        if (resumedNr) return;
       }
       renderHubMarkup(container);
     } catch (err) {

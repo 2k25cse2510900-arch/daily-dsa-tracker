@@ -763,6 +763,7 @@ function showPage(pageName, options = {}) {
   } else if (pageName !== "games") {
     window.DSABattleUI?.stopBattleTimer?.();
     window.DSAQuizUI?.stopQuizTimer?.();
+    window.DSANumberRush?.stop?.();
     window.DSAGamesCharacterUI?.unmountAllGameCharacters?.();
   }
   if (pageName === "daily" && isAdmin) loadDailyActivityStatus();
