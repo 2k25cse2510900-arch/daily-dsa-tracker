@@ -11748,17 +11748,14 @@ function renderGlobalMasterRoadmap() {
       <span class="coach-legend-item"><i class="dot-red"></i>In Progress</span>
       <span class="coach-legend-item"><i class="dot-gold"></i>Completed</span>
     </div>
-    <div id="coach3dWorldMount" style="width:100%;border-radius:10px;overflow:hidden;"></div>
+    <div id="coachWorldScrollTrack" class="coach-world-scroll-track">
+      <div id="coach3dWorldMount" class="coach-world-sticky-viewport"></div>
+    </div>
   `;
 
+  const track = body.querySelector("#coachWorldScrollTrack");
   const mount = body.querySelector("#coach3dWorldMount");
   if (!mount) return;
-
-  function _computeIndependentMountHeight() {
-    return Math.max(520, Math.min(760, Math.round((window.innerHeight || 800) * 0.72)));
-  }
-
-  mount.style.height = _computeIndependentMountHeight() + "px";
 
   const loadToken = _dsaWorld3dLoadToken;
   import("/dsa-world-3d.js")
@@ -11768,6 +11765,7 @@ function renderGlobalMasterRoadmap() {
         container: mount,
         getTopics: getDsaSheetTopics,
         getTopicConfig: getCoachTopicConfig,
+        pageScrollDriven: true,
         onCheckpointClick: (topicId) => {
           coachInlineState.activeGlobalTopicId = topicId;
           if (getCoachTopicConfig(topicId)) coachInlineState.expandedTopics.add(topicId);
@@ -11780,14 +11778,34 @@ function renderGlobalMasterRoadmap() {
           }
         },
       });
+
+      // Full-page scroll drives the 3D Learning Road from Checkpoint 1 to 23 (no nested scrollbar)
+      const syncPageScrollToWorld = () => {
+        if (!_dsaWorld3d || !track || !document.body.contains(track)) return;
+        const rect = track.getBoundingClientRect();
+        const vh = window.innerHeight || 800;
+        const travel = Math.max(1, rect.height - vh * 0.72);
+        const passed = Math.max(0, -rect.top + 24);
+        const progress = Math.max(0, Math.min(1, passed / travel));
+        if (typeof _dsaWorld3d.setScrollProgress === "function") {
+          _dsaWorld3d.setScrollProgress(progress);
+        }
+      };
+      window.addEventListener("scroll", syncPageScrollToWorld, { passive: true });
+      mount._cleanupWorldScroll = () => window.removeEventListener("scroll", syncPageScrollToWorld);
+      syncPageScrollToWorld();
+
       if (window.ResizeObserver) {
         let lastW = mount.clientWidth;
+        let lastH = mount.clientHeight;
         _dsaWorld3dObserver = new ResizeObserver(() => {
           if (!_dsaWorld3d || !document.body.contains(mount)) return;
           const nextW = mount.clientWidth;
-          if (Math.abs(nextW - lastW) > 2) {
+          const nextH = mount.clientHeight;
+          if (Math.abs(nextW - lastW) > 2 || Math.abs(nextH - lastH) > 2) {
             lastW = nextW;
-            _dsaWorld3d.resize(nextW, mount.clientHeight);
+            lastH = nextH;
+            _dsaWorld3d.resize(nextW, nextH);
           }
         });
         _dsaWorld3dObserver.observe(mount);

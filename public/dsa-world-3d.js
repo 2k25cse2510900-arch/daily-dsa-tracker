@@ -262,7 +262,7 @@ function checkpointPositions(n) {
 /* ══════════════════════════════════════════════════════════
    MAIN ENTRY POINT
 ══════════════════════════════════════════════════════════ */
-export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpointClick }) {
+export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpointClick, pageScrollDriven = false }) {
   _seed = 1337;
 
   if (!window.WebGLRenderingContext) {
@@ -291,8 +291,8 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
   renderer.toneMappingExposure = 1.1;
   container.appendChild(renderer.domElement);
   container.style.overflow = 'hidden';
-  container.style.overscrollBehavior = 'none';
-  renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;border-radius:0;cursor:pointer;touch-action:none;overscroll-behavior:none;';
+  container.style.overscrollBehavior = 'auto';
+  renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;border-radius:0;cursor:pointer;touch-action:pan-y;overscroll-behavior:auto;';
 
   /* ── scene: anime sky gradient backdrop + matching atmospheric fog ── */
   const scene = new THREE.Scene();
@@ -309,7 +309,7 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
   const sun = new THREE.DirectionalLight(0xfff0c2, 1.65);
   sun.position.set(70, 145, -60);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left   = -95;
   sun.shadow.camera.right  =  95;
   sun.shadow.camera.top    =  95;
@@ -324,6 +324,28 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
   rimFill.position.set(-75, 55, 110);
   scene.add(rimFill);
 
+  function applyThemeLighting() {
+    const isLight = typeof document !== 'undefined' && document.documentElement?.getAttribute?.('data-theme') === 'light';
+    if (isLight) {
+      hemi.intensity = 1.05;
+      sun.intensity = 1.75;
+      rimFill.intensity = 0.42;
+      renderer.toneMappingExposure = 1.12;
+    } else {
+      hemi.intensity = 0.78;
+      sun.intensity = 1.35;
+      rimFill.intensity = 0.34;
+      renderer.toneMappingExposure = 0.98;
+    }
+  }
+  applyThemeLighting();
+  const themeObserver = typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.documentElement
+    ? new MutationObserver(applyThemeLighting)
+    : null;
+  if (themeObserver) {
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
   /* ── build world ── */
   const topics = getTopics ? getTopics() : [];
   const cpPositions = checkpointPositions(topics.length || 23);
@@ -334,6 +356,7 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
   const sceneryRefs = buildBiomeScenery(scene, cpPositions);
   const waterMesh = buildWaterAndTunnel(scene);
   const living = buildLivingWorld(scene, cpPositions, waterMesh, sceneryRefs);
+  loadBlenderWorldProps(scene, cpPositions);
 
   /* ── Sequential Progression & Reward State (Modules 3 & 4) ── */
   let progState = computeSequentialProgression(topics, getTopicConfig);
@@ -411,7 +434,9 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
     sun.target.updateMatrixWorld();
   }
   applyElevatedCamera();
-  container.style.position = 'relative';
+  if (typeof getComputedStyle !== 'function' || getComputedStyle(container).position === 'static') {
+    container.style.position = 'relative';
+  }
 
   /* ── Raycaster & Ground Plane for Checkpoints + Path-Restricted Explorer Movement ── */
   const raycaster = new THREE.Raycaster();
@@ -451,29 +476,29 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
   const activeTouches = new Map();
 
   function onWheel(e) {
-    // Guard: only handle events that originate on the 3D canvas itself.
-    // This prevents the roadmap sheet's scroll events from reaching the camera.
     const tgt = e.target;
     if (tgt !== renderer.domElement && !renderer.domElement.contains(tgt)) return;
-    // We own this event — prevent the page from scrolling under the canvas.
-    e.preventDefault();
-    // Normalize delta across different deltaMode values (pixel=0, line=1, page=2)
     const scale = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 300 : 1;
     const rawDeltaY = e.deltaY * scale;
     const rawDeltaX = (e.deltaX || 0) * scale;
     if (e.ctrlKey || e.metaKey || e.altKey) {
-      // Ctrl/Meta/Alt + wheel = deliberate zoom ONLY — never triggered by ordinary clicks
+      // Ctrl/Meta/Alt + wheel = deliberate limited zoom ONLY
+      e.preventDefault();
       camCtrl.targetZoomOffset = clamp(camCtrl.targetZoomOffset + rawDeltaY * 0.06, ZOOM_MIN_OFFSET, ZOOM_MAX_OFFSET);
       return;
     }
-    // Plain vertical wheel / trackpad scroll: continuous scrolling through the ENTIRE 1..23 route
-    // (does not stop at Checkpoint 1 and never unlocks or completes locked topics).
+    // When pageScrollDriven=true (Learning Coach full-page layout), let plain vertical wheel
+    // bubble to the browser so the main page scrollbar controls vertical navigation.
+    if (!pageScrollDriven) {
+      e.preventDefault();
+    }
     if (Math.abs(rawDeltaY) > 0) {
-      camCtrl.followExplorer = false;
-      camCtrl.targetScrollZ = clamp(camCtrl.targetScrollZ + rawDeltaY * 0.14, Z_MIN_BOUND, Z_MAX_BOUND);
-      camCtrl.targetPanX = roadXAt(camCtrl.targetScrollZ) * 0.45;
+      if (!pageScrollDriven) {
+        camCtrl.followExplorer = false;
+        camCtrl.targetScrollZ = clamp(camCtrl.targetScrollZ + rawDeltaY * 0.14, Z_MIN_BOUND, Z_MAX_BOUND);
+        camCtrl.targetPanX = roadXAt(camCtrl.targetScrollZ) * 0.45;
+      }
     } else if (Math.abs(rawDeltaX) > 2) {
-      // Pure horizontal trackpad gesture: limited lateral movement within road corridor
       living.nudgeExplorerAlongPath(0, rawDeltaX * 0.008);
     }
   }
@@ -870,6 +895,13 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
     updateTrailColors(trailInfo, topics, getTopicConfig);
   }
 
+  function setScrollProgress(progress01) {
+    const t = clamp(Number(progress01) || 0, 0, 1);
+    camCtrl.followExplorer = false;
+    camCtrl.targetScrollZ = lerp(Z_MIN_BOUND, Z_MAX_BOUND, t);
+    camCtrl.targetPanX = roadXAt(camCtrl.targetScrollZ) * 0.45;
+  }
+
   /* ── focusTopic: smoothly move explorer to valid checkpoint without bypassing progression or zooming ── */
   function focusTopic(topicId) {
     const idx = topics.findIndex(t => t.id === topicId);
@@ -896,6 +928,7 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
     renderer.domElement.removeEventListener('click', onCanvasClick);
     renderer.domElement.removeEventListener('mousemove', onCanvasMove);
     document.removeEventListener('visibilitychange', onVisChange);
+    if (themeObserver) themeObserver.disconnect();
     visObs.disconnect();
     renderer.dispose();
     if (tooltipEl.parentNode) tooltipEl.parentNode.removeChild(tooltipEl);
@@ -904,7 +937,7 @@ export function initDSAWorld({ container, getTopics, getTopicConfig, onCheckpoin
     if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
   }
 
-  return { resize, refresh, destroy, focusTopic };
+  return { resize, refresh, destroy, focusTopic, setScrollProgress };
 }
 
 /* ─── Lightweight Anime Sky Gradient + Painted Cumulus Clouds (zero extra draw calls) ─── */
@@ -1015,7 +1048,7 @@ function buildSculptedTerrain(scene) {
   geo.setAttribute('color', new THREE.BufferAttribute(colBuf, 3));
 
   const detailTex = makeTerrainDetailTexture();
-  const mat = new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05, 
     vertexColors: true,
     map: detailTex,
     bumpMap: detailTex,
@@ -1136,7 +1169,7 @@ function buildTrailMesh(scene, cpPositions, topics, getTopicConfig) {
   geo.setIndex(indices);
   geo.computeVertexNormals();
 
-  const mat = new THREE.MeshStandardMaterial({ map: makeTrailTexture(), vertexColors: true, roughness: 0.85 });
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  map: makeTrailTexture(), vertexColors: true, roughness: 0.85 });
   const trail = new THREE.Mesh(geo, mat);
   trail.castShadow = true;
   trail.receiveShadow = true;
@@ -1145,7 +1178,7 @@ function buildTrailMesh(scene, cpPositions, topics, getTopicConfig) {
   // Solid 3D stone/paver blocks along the winding pathway (single InstancedMesh draw call)
   const PAVER_COUNT = 210;
   const paverGeo = new THREE.BoxGeometry(2.75, 0.22, 1.35);
-  const paverMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.05 });
+  const paverMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xffffff, roughness: 0.78, metalness: 0.05 });
   const pavers = new THREE.InstancedMesh(paverGeo, paverMat, PAVER_COUNT);
   pavers.castShadow = true;
   pavers.receiveShadow = true;
@@ -1242,13 +1275,13 @@ function buildCheckpoints(scene, topics, positions, getTopicConfig) {
   const pedMat  = new THREE.MeshLambertMaterial({ color: 0x57534e });
   const platGeo = new THREE.CylinderGeometry(3.05, 2.85, 0.58, 28);
   const faceGeo = new THREE.CylinderGeometry(2.38, 2.38, 0.08, 24);
-  const faceMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 });
+  const faceMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xffffff, roughness: 0.72 });
   const hitGeo  = new THREE.CylinderGeometry(3.8, 3.8, 4.5, 12);
   const hitMat  = new THREE.MeshBasicMaterial({ visible: false });
   const poleGeo = new THREE.CylinderGeometry(0.11, 0.14, 3.8, 7);
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, metalness: 0.4, roughness: 0.35 });
+  const poleMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xe7e5e4, metalness: 0.4, roughness: 0.35 });
   const finialGeo = new THREE.SphereGeometry(0.22, 8, 6);
-  const finialMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.25 });
+  const finialMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xfbbf24, metalness: 0.6, roughness: 0.25 });
   const flagGeo = new THREE.ConeGeometry(0.65, 1.85, 3);
   flagGeo.rotateZ(-Math.PI / 2);
 
@@ -1264,9 +1297,9 @@ function buildCheckpoints(scene, topics, positions, getTopicConfig) {
   const chestLockGeo  = new THREE.BoxGeometry(0.32, 0.36, 0.14);
   const chestGemGeo   = new THREE.OctahedronGeometry(0.28, 0);
   const chestGlowGeo  = new THREE.SphereGeometry(0.68, 10, 8);
-  const chestWoodMat  = new THREE.MeshToonMaterial({ color: 0x6b3a1a, gradientMap: chestToonGrad });
-  const chestGoldMat  = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.78, roughness: 0.22 });
-  const chestGemMat   = new THREE.MeshStandardMaterial({
+  const chestWoodMat  = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x6b3a1a,});
+  const chestGoldMat  = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xfbbf24, metalness: 0.78, roughness: 0.22 });
+  const chestGemMat   = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05, 
     color: 0x22d3ee, emissive: new THREE.Color(0x06b6d4), emissiveIntensity: 1.1, roughness: 0.12, metalness: 0.35,
   });
   const chestGlowMat  = new THREE.MeshBasicMaterial({
@@ -1303,7 +1336,7 @@ function buildCheckpoints(scene, topics, positions, getTopicConfig) {
     ring.visible = state !== 'incomplete';
     scene.add(ring);
 
-    const platMat = new THREE.MeshStandardMaterial({
+    const platMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05, 
       color: col, roughness: 0.35, metalness: 0.45,
       emissive: new THREE.Color(state === 'complete' ? C_COMPLETE_E : 0x000000),
       emissiveIntensity: state === 'complete' ? 0.38 : 0,
@@ -1332,7 +1365,7 @@ function buildCheckpoints(scene, topics, positions, getTopicConfig) {
     finial.position.set(pos.x + 2.5, baseY + 3.85, pos.z - 1.3);
     scene.add(finial);
 
-    const flagMat = new THREE.MeshStandardMaterial({ color: state === 'incomplete' ? 0x6366f1 : col, roughness: 0.45 });
+    const flagMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: state === 'incomplete' ? 0x6366f1 : col, roughness: 0.45 });
     const flagMesh = new THREE.Mesh(flagGeo, flagMat);
     flagMesh.position.set(pos.x + 3.4, baseY + 3.25, pos.z - 1.3);
     flagMesh.castShadow = true;
@@ -1342,7 +1375,7 @@ function buildCheckpoints(scene, topics, positions, getTopicConfig) {
     const orbBaseY = baseY + 2.35;
     if (state !== 'incomplete') {
       const orbGeo = new THREE.OctahedronGeometry(0.55, 0);
-      const orbMat = new THREE.MeshStandardMaterial({
+      const orbMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05, 
         color: state === 'complete' ? 0xffd700 : 0xff6666,
         emissive: state === 'complete' ? new THREE.Color(0xc07010) : new THREE.Color(0x880000),
         emissiveIntensity: 0.5, roughness: 0.2, metalness: 0.6,
@@ -1477,14 +1510,14 @@ function buildBiomeScenery(scene, cpPositions) {
 
   const barkTex = makeBarkTexture();
   const rockTex = makeRockTexture();
-  const trunkMat  = new THREE.MeshStandardMaterial({ color: 0x6d4c41, map: barkTex, bumpMap: barkTex, bumpScale: 0.28, roughness: 0.92 });
+  const trunkMat  = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x6d4c41, map: barkTex, bumpMap: barkTex, bumpScale: 0.28, roughness: 0.92 });
   const leafDark  = new THREE.MeshLambertMaterial({ color: 0x1b5e20 });
   const leafMid   = new THREE.MeshLambertMaterial({ color: 0x2e7d32 });
   const leafLite  = new THREE.MeshLambertMaterial({ color: 0x4caf50 });
   const bushMat   = new THREE.MeshLambertMaterial({ color: 0x43a047 });
-  const rockMat   = new THREE.MeshStandardMaterial({ color: 0x8a827c, map: rockTex, bumpMap: rockTex, bumpScale: 0.4, roughness: 0.88 });
-  const rockDark  = new THREE.MeshStandardMaterial({ color: 0x635e59, map: rockTex, bumpMap: rockTex, bumpScale: 0.45, roughness: 0.9 });
-  const snowMat   = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 });
+  const rockMat   = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x8a827c, map: rockTex, bumpMap: rockTex, bumpScale: 0.4, roughness: 0.88 });
+  const rockDark  = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x635e59, map: rockTex, bumpMap: rockTex, bumpScale: 0.45, roughness: 0.9 });
+  const snowMat   = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xf1f5f9, roughness: 0.75 });
 
   const swayFlowers = [];
   const swayTrees = [];
@@ -1692,7 +1725,7 @@ function buildBiomeScenery(scene, cpPositions) {
 
   // Rich varied Anime Meadow Grass (1 InstancedMesh draw call, clear of path & checkpoints)
   const GRASS_COUNT = 520;
-  const grassMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: animeToonGrad });
+  const grassMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xffffff,});
   const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, GRASS_COUNT);
   let gIdx = 0;
   for (let i = 0; i < GRASS_COUNT; i++) {
@@ -1718,7 +1751,7 @@ function buildBiomeScenery(scene, cpPositions) {
 
   // Colourful Meadow Wildflowers (1 InstancedMesh draw call)
   const FLOWER_COUNT = 260;
-  const flowerMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: animeToonGrad });
+  const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xffffff,});
   const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerMat, FLOWER_COUNT);
   let fIdx = 0;
   for (let i = 0; i < FLOWER_COUNT; i++) {
@@ -1740,7 +1773,7 @@ function buildBiomeScenery(scene, cpPositions) {
   scene.add(flowerInst);
 
   // Stylized Anime Wooden Fences along Meadow path edges (2 InstancedMesh draw calls)
-  const fenceWoodMat = new THREE.MeshToonMaterial({ color: 0x7c4a26, gradientMap: animeToonGrad });
+  const fenceWoodMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x7c4a26,});
   const fencePostGeo = new THREE.CylinderGeometry(0.14, 0.16, 1.35, 6);
   const fenceRailGeo = new THREE.BoxGeometry(0.1, 0.12, 3.6);
   const fenceSegments = [
@@ -1833,7 +1866,7 @@ function buildBiomeScenery(scene, cpPositions) {
     instAO.push(_dummy.matrix.clone());
   }
   // Meadow pond with lily pads + tall reed cattails
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(10.5, 28), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.08, metalness: 0.35 }));
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(10.5, 28), new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x38bdf8, roughness: 0.08, metalness: 0.35 }));
   pond.rotation.x = -Math.PI / 2;
   const pondY = heightAt(-28, -252) + 0.25;
   pond.position.set(-28, pondY, -252);
@@ -1915,7 +1948,7 @@ function buildBiomeScenery(scene, cpPositions) {
     scene.add(m);
   }
   if (instLobes.length > 0) {
-    const canopyToonMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: animeToonGrad });
+    const canopyToonMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xffffff,});
     const m = new THREE.InstancedMesh(canopyGeoA, canopyToonMat, instLobes.length);
     m.castShadow = true;
     m.receiveShadow = true;
@@ -1925,7 +1958,7 @@ function buildBiomeScenery(scene, cpPositions) {
     scene.add(m);
   }
   const pineGeos = [coneGeo1, coneGeo2, coneGeo3];
-  const pineToonMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: animeToonGrad });
+  const pineToonMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xffffff,});
   for (let t = 0; t < 3; t++) {
     if (instPines[t].length === 0) continue;
     const m = new THREE.InstancedMesh(pineGeos[t], pineToonMat, instPines[t].length);
@@ -1947,7 +1980,7 @@ function buildBiomeScenery(scene, cpPositions) {
 
   // Forest ferns/shrubs (single InstancedMesh with toon shading)
   const FERN_COUNT = 200;
-  const fernToonMat = new THREE.MeshToonMaterial({ color: 0x3da35d, gradientMap: animeToonGrad });
+  const fernToonMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x3da35d,});
   const fernMesh = new THREE.InstancedMesh(bushGeo, fernToonMat, FERN_COUNT);
   for (let i = 0; i < FERN_COUNT; i++) {
     const fx = srng(-70, 70), fz = srng(-206, -102);
@@ -1964,7 +1997,7 @@ function buildBiomeScenery(scene, cpPositions) {
   // Oversized Stylized Anime Broad-Leaf Forest Plants (inspired by World 2 reference)
   const broadStemGeo = new THREE.CylinderGeometry(0.14, 0.22, 4.2, 6);
   const broadLeafGeo = new THREE.CylinderGeometry(2.1, 1.8, 0.14, 7);
-  const broadLeafMat = new THREE.MeshToonMaterial({ color: 0x52c464, gradientMap: animeToonGrad });
+  const broadLeafMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x52c464,});
   const BROAD_COUNT = 26;
   const broadStemInst = new THREE.InstancedMesh(broadStemGeo, broadLeafMat, BROAD_COUNT);
   const broadLeafInst = new THREE.InstancedMesh(broadLeafGeo, broadLeafMat, BROAD_COUNT);
@@ -2141,8 +2174,8 @@ function buildBiomeScenery(scene, cpPositions) {
   });
 
   /* ── WORLD 3: DESERT (z: -100 .. +10): Stepped Pyramids, Hoodoo Spires, Archway, Cacti ── */
-  const sandStoneMat = new THREE.MeshStandardMaterial({ color: 0xd9a05b, map: rockTex, bumpMap: rockTex, bumpScale: 0.4, roughness: 0.88 });
-  const desertRockMat = new THREE.MeshStandardMaterial({ color: 0xb97a44, map: rockTex, bumpMap: rockTex, bumpScale: 0.48, roughness: 0.9 });
+  const sandStoneMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xd9a05b, map: rockTex, bumpMap: rockTex, bumpScale: 0.4, roughness: 0.88 });
+  const desertRockMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xb97a44, map: rockTex, bumpMap: rockTex, bumpScale: 0.48, roughness: 0.9 });
   const cactusMat = new THREE.MeshLambertMaterial({ color: 0x4b7f36 });
   const cacStemGeo = new THREE.CylinderGeometry(0.36, 0.44, 3.8, 8);
   const cacArmGeo  = new THREE.CylinderGeometry(0.22, 0.25, 1.5, 7);
@@ -2167,7 +2200,7 @@ function buildBiomeScenery(scene, cpPositions) {
     ramp.castShadow = true;
     pyrGroup.add(ramp);
     // Capstone
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(base * 0.08, h * 0.12, 4), new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.3 }));
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(base * 0.08, h * 0.12, 4), new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xf59e0b, metalness: 0.6, roughness: 0.3 }));
     cap.position.y = h + 0.3;
     cap.rotation.y = Math.PI / 4;
     pyrGroup.add(cap);
@@ -2216,7 +2249,7 @@ function buildBiomeScenery(scene, cpPositions) {
   });
 
   // Palm trees flanking archway and scattered near ruins (reference: desert ruins with palms)
-  const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x8d6e44, roughness: 0.9 });
+  const palmTrunkMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x8d6e44, roughness: 0.9 });
   const palmLeafMat = new THREE.MeshLambertMaterial({ color: 0x33691e });
   [[archX - 6, archZ - 2], [archX + 6, archZ + 2], [archX - 10, archZ + 8], [archX + 10, archZ - 6]].forEach(([px, pz]) => {
     if (nearRoad(px, pz, 7.5)) return;
@@ -2248,7 +2281,7 @@ function buildBiomeScenery(scene, cpPositions) {
   });
 
   // Purple crystal clusters near ruins (reference: purple crystals at desert archway)
-  const desertCrystalMat = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, emissive: new THREE.Color(0x4c1d95), emissiveIntensity: 0.4, roughness: 0.2, metalness: 0.5 });
+  const desertCrystalMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x8b5cf6, emissive: new THREE.Color(0x4c1d95), emissiveIntensity: 0.4, roughness: 0.2, metalness: 0.5 });
   const crysBaseGeo = new THREE.OctahedronGeometry(0.9, 0);
   for (let i = 0; i < 20; i++) {
     const cx = archX + srng(-18, 18), cz = archZ + srng(-8, 15);
@@ -2385,9 +2418,9 @@ function buildBiomeScenery(scene, cpPositions) {
   }
 
   /* ── WORLD 6: FANTASY KINGDOM (z: +210 .. +305): Castle, Bridge, Crystals, Trees ── */
-  const castleWallMat = new THREE.MeshStandardMaterial({ color: 0xe2d9f3, map: rockTex, roughness: 0.75 });
-  const spireMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.35, metalness: 0.35 });
-  const crystalMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: new THREE.Color(0x0891b2), emissiveIntensity: 0.55, roughness: 0.18, metalness: 0.4 });
+  const castleWallMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xe2d9f3, map: rockTex, roughness: 0.75 });
+  const spireMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x6d28d9, roughness: 0.35, metalness: 0.35 });
+  const crystalMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x22d3ee, emissive: new THREE.Color(0x0891b2), emissiveIntensity: 0.55, roughness: 0.18, metalness: 0.4 });
   const fantasyLeafMat = new THREE.MeshLambertMaterial({ color: 0xc084fc });
 
   // Grand Fantasy Castle beside the final levels
@@ -2491,7 +2524,7 @@ function buildWaterAndTunnel(scene) {
   const waterGeo = new THREE.PlaneGeometry(240, 92, 24, 16);
   waterGeo.rotateX(-Math.PI / 2);
   const waterTex = makeWaterTexture();
-  const waterMat = new THREE.MeshStandardMaterial({
+  const waterMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05, 
     color: 0x0ea5e9, map: waterTex, bumpMap: waterTex, bumpScale: 0.22,
     transparent: true, opacity: 0.46, roughness: 0.1, metalness: 0.28,
   });
@@ -2626,11 +2659,11 @@ function buildLivingWorld(scene, cpPositions, waterMesh, sceneryRefs) {
 
   // Detailed Anime 3D Snakes coiled on visible forest branches with subtle natural slither
   const creatureToonGrad = makeToonGradient(4);
-  const snakeMat = new THREE.MeshToonMaterial({ color: 0x16a34a, gradientMap: creatureToonGrad });
-  const snakeBellyMat = new THREE.MeshToonMaterial({ color: 0x86efac, gradientMap: creatureToonGrad });
-  const snakeHeadMat = new THREE.MeshToonMaterial({ color: 0x22c55e, gradientMap: creatureToonGrad });
+  const snakeMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x16a34a,});
+  const snakeBellyMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x86efac,});
+  const snakeHeadMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x22c55e,});
   const snakeEyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-  const branchPerchMat = new THREE.MeshToonMaterial({ color: 0x5d4037, gradientMap: creatureToonGrad });
+  const branchPerchMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x5d4037,});
   [[-14, -162], [15, -124]].forEach(([ox, sz], idx) => {
     const sx = roadXAt(sz) + ox;
     const sy = heightAt(sx, sz) + 3.8;
@@ -2672,8 +2705,8 @@ function buildLivingWorld(scene, cpPositions, waterMesh, sceneryRefs) {
   });
 
   // Detailed Anime 3D Monkeys swinging/climbing continuously along connected canopy branch bridges
-  const monkeyMat = new THREE.MeshToonMaterial({ color: 0x92400e, gradientMap: creatureToonGrad });
-  const faceMMat  = new THREE.MeshToonMaterial({ color: 0xfed7aa, gradientMap: creatureToonGrad });
+  const monkeyMat = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0x92400e,});
+  const faceMMat  = new THREE.MeshStandardMaterial({ roughness: 0.76, metalness: 0.05,  color: 0xfed7aa,});
   const monkeyEyeMat = new THREE.MeshBasicMaterial({ color: 0x1e1b4b });
   [[roadXAt(-180) - 11, -180], [roadXAt(-148) + 11, -148]].forEach(([mx, mz], idx) => {
     const my = heightAt(mx, mz) + 7.2;
@@ -3102,6 +3135,109 @@ function animateLivingWorld(living, t, dt) {
       armR.rotation.x = -Math.sin(t * 2) * 0.06;
     }
   }
+}
+
+/* ─── Lightweight glTF 2.0 (.glb) Loader for Blender-Authored Environment Props ─── */
+function loadBlenderWorldProps(scene, cpPositions) {
+  if (typeof fetch !== 'function' || typeof DataView !== 'function' || typeof THREE.BufferGeometry !== 'function') return;
+  fetch('/assets/3d/dsa-world-props.glb')
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .then((buf) => {
+      if (!buf || buf.byteLength < 20) return;
+      const view = new DataView(buf);
+      if (view.getUint32(0, true) !== 0x46546c67) return; // 'glTF'
+      const jsonLen = view.getUint32(12, true);
+      const jsonStr = new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen));
+      const gltf = JSON.parse(jsonStr);
+      const binOffset = 20 + jsonLen;
+      const binLen = view.getUint32(binOffset, true);
+      const binStart = binOffset + 8;
+      if (binStart + binLen > buf.byteLength) return;
+
+      const readAccessor = (accIdx) => {
+        const acc = gltf.accessors[accIdx];
+        const bv = gltf.bufferViews[acc.bufferView];
+        const byteOff = binStart + (bv.byteOffset || 0) + (acc.byteOffset || 0);
+        const compCount = acc.type === 'VEC3' ? 3 : acc.type === 'VEC2' ? 2 : acc.type === 'VEC4' ? 4 : 1;
+        const len = acc.count * compCount;
+        if (acc.componentType === 5126) return new Float32Array(buf, byteOff, len);
+        if (acc.componentType === 5123) return new Uint16Array(buf, byteOff, len);
+        if (acc.componentType === 5125) return new Uint32Array(buf, byteOff, len);
+        return null;
+      };
+
+      const makeMat = (matIdx) => {
+        const m = gltf.materials?.[matIdx];
+        const pbr = m?.pbrMetallicRoughness || {};
+        const bc = pbr.baseColorFactor || [0.7, 0.7, 0.7, 1];
+        return new THREE.MeshStandardMaterial({
+          color: new THREE.Color(bc[0], bc[1], bc[2]),
+          roughness: pbr.roughnessFactor ?? 0.78,
+          metalness: pbr.metallicFactor ?? 0.05
+        });
+      };
+
+      const templates = new Map();
+      for (const node of gltf.nodes || []) {
+        if (node.mesh == null) continue;
+        const meshDef = gltf.meshes[node.mesh];
+        const grp = new THREE.Group();
+        for (const prim of meshDef.primitives || []) {
+          const geo = new THREE.BufferGeometry();
+          const pos = prim.attributes?.POSITION != null ? readAccessor(prim.attributes.POSITION) : null;
+          if (!pos) continue;
+          geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+          const norm = prim.attributes?.NORMAL != null ? readAccessor(prim.attributes.NORMAL) : null;
+          if (norm) geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+          else geo.computeVertexNormals();
+          if (prim.indices != null) {
+            const idxArr = readAccessor(prim.indices);
+            if (idxArr) geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+          }
+          // Blender exports Z-up; convert cleanly to Three.js Y-up
+          geo.rotateX(-Math.PI / 2);
+          const mesh = new THREE.Mesh(geo, makeMat(prim.material));
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          grp.add(mesh);
+        }
+        templates.set(node.name, grp);
+      }
+
+      // Ground realistic Blender stone pedestals beneath all 23 checkpoints
+      const pedTpl = templates.get('Prop_StonePedestal');
+      if (pedTpl && Array.isArray(cpPositions)) {
+        cpPositions.forEach((cp) => {
+          const ped = pedTpl.clone();
+          ped.position.set(cp.x, cp.y - 0.55, cp.z);
+          ped.scale.setScalar(1.35);
+          scene.add(ped);
+        });
+      }
+
+      // Scatter Blender-authored trees, boulders, and cacti along the 6 biomes
+      const pineTpl = templates.get('Prop_PineTree');
+      const oakTpl = templates.get('Prop_OakTree');
+      const rockTpl = templates.get('Prop_RockCluster');
+      const cacTpl = templates.get('Prop_DesertCactus');
+      for (let i = 0; i < 36; i++) {
+        const z = -265 + i * 15.2;
+        const side = i % 2 === 0 ? 1 : -1;
+        const x = roadXAt(z) + side * (11 + (i % 4) * 3.5);
+        const y = heightAt(x, z) - 0.15;
+        let tpl = pineTpl;
+        if (z < -200) tpl = i % 3 === 0 ? oakTpl : pineTpl;
+        else if (z >= -100 && z < 10) tpl = i % 2 === 0 ? cacTpl : rockTpl;
+        else if (z >= 10 && z < 120) tpl = i % 3 === 0 ? rockTpl : pineTpl;
+        if (!tpl) continue;
+        const inst = tpl.clone();
+        inst.position.set(x, y, z);
+        inst.rotation.y = (i * 1.17) % (Math.PI * 2);
+        inst.scale.setScalar(0.95 + (i % 3) * 0.22);
+        scene.add(inst);
+      }
+    })
+    .catch(() => {});
 }
 
 /* ─── Static fallback for no-WebGL ─── */

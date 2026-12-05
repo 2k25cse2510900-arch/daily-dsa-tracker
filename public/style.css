@@ -31154,9 +31154,10 @@ body.coach-pdf-open .mobile-header {
    ===================================================================== */
 #learningCoachPage .coach-workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1.45fr) minmax(360px, 1fr);
+  gap: 22px;
+  align-items: stretch;
+  overflow: visible;
 }
 
 #learningCoachPage .coach-striver-sheet {
@@ -31326,6 +31327,66 @@ body.coach-pdf-open .mobile-header {
 #learningCoachPage .coach-global-roadmap-body {
   padding: 4px 6px 24px;
   overflow: visible;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+#learningCoachPage .coach-world-scroll-track {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 2200px;
+}
+
+#learningCoachPage .coach-world-sticky-viewport {
+  position: sticky;
+  top: 14px;
+  width: 100%;
+  height: calc(100vh - 28px);
+  min-height: 520px;
+  max-height: 820px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 194, 71, 0.28);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+}
+
+[data-theme="light"] #learningCoachPage .coach-compact-head {
+  background: linear-gradient(135deg, #FFFDF8 0%, #FFF4DF 100%);
+  border-color: #E8DCCE;
+}
+
+[data-theme="light"] #learningCoachPage .coach-compact-title,
+[data-theme="light"] #learningCoachPage .coach-global-roadmap-title {
+  color: #36291D;
+  text-shadow: none;
+}
+
+[data-theme="light"] #learningCoachPage .coach-road-summary,
+[data-theme="light"] #learningCoachPage .coach-road-legend {
+  color: #746354;
+}
+
+[data-theme="light"] #learningCoachPage .coach-road-gold-count {
+  color: #C85F1E;
+}
+
+[data-theme="light"] #learningCoachPage .coach-world-sticky-viewport {
+  border-color: #E8DCCE;
+  box-shadow: 0 12px 32px rgba(54, 41, 29, 0.1);
+}
+
+@media (max-width: 1024px) {
+  #learningCoachPage .coach-world-scroll-track {
+    min-height: 0;
+  }
+  #learningCoachPage .coach-world-sticky-viewport {
+    position: relative;
+    top: 0;
+    height: 460px;
+    min-height: 420px;
+  }
 }
 
 #learningCoachPage .coach-road-summary {
