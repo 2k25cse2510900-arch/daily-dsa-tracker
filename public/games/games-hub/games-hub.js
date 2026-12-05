@@ -198,6 +198,7 @@
     window.DSABattleUI?.stopBattleTimer?.();
     window.DSAQuizUI?.stopQuizTimer?.();
     window.DSANumberRush?.stop?.();
+    window.DSAFindTheBall?.stop?.();
     container.innerHTML = `<div class="dsa-games-root"><div class="dsa-games-hero"><p style="margin:0;">Loading DSA Games Hub…</p></div></div>`;
     try {
       hubState = await apiCall("/api/games/hub");
@@ -214,6 +215,13 @@
           onReturnGames: () => renderGamesHub(container)
         });
         if (resumedNr) return;
+      }
+      if (window.DSAFindTheBall?.tryResumeActive) {
+        const resumedCup = await window.DSAFindTheBall.tryResumeActive(container, {
+          onReturnMemory: () => window.DSAMemoryHub?.mountMemoryHub(container, { onExit: () => renderGamesHub(container) }),
+          onReturnGames: () => renderGamesHub(container)
+        });
+        if (resumedCup) return;
       }
       renderHubMarkup(container);
     } catch (err) {

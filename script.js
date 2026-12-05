@@ -764,6 +764,7 @@ function showPage(pageName, options = {}) {
     window.DSABattleUI?.stopBattleTimer?.();
     window.DSAQuizUI?.stopQuizTimer?.();
     window.DSANumberRush?.stop?.();
+    window.DSAFindTheBall?.stop?.();
     window.DSAGamesCharacterUI?.unmountAllGameCharacters?.();
   }
   if (pageName === "daily" && isAdmin) loadDailyActivityStatus();

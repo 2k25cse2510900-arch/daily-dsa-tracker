@@ -17,6 +17,11 @@ function getQuizEntryFee() {
   return Number.isInteger(raw) && raw >= 0 ? raw : 0;
 }
 
+function getFindBallRewardCoins() {
+  const raw = Number.parseInt(process.env.DSA_FIND_BALL_REWARD_COINS || "0", 10);
+  return Number.isInteger(raw) && raw >= 0 ? raw : 0;
+}
+
 async function getMemberWalletBalance(db, memberId) {
   const profile = await ensureProfile(db.collection("characterVerseProfiles"), memberId);
   return {
@@ -177,12 +182,82 @@ async function refundQuizEntryFee(db, { memberId, attemptId, fee = getQuizEntryF
   return refundBattleEntryFee(db, { memberId, matchId: `quiz:${attemptId}`, fee, now });
 }
 
+async function creditFindBallReward(db, { memberId, attemptId, coins = getFindBallRewardCoins(), now = new Date() }) {
+  const safeCoins = Math.max(0, Number(coins) || 0);
+  if (safeCoins === 0) return { ok: true, credited: 0 };
+
+  const profiles = db.collection("characterVerseProfiles");
+  const ledger = db.collection("characterVerseRewardLedger");
+  const rewardTxId = `dsa-find-ball:reward:${attemptId}`;
+  await ensureProfile(profiles, memberId, now);
+
+  const ledgerDoc = {
+    _id: rewardTxId,
+    transactionId: rewardTxId,
+    memberId,
+    transactionType: "reward",
+    category: "dsa-find-ball-reward",
+    amount: safeCoins,
+    status: "applied",
+    metadata: { attemptId },
+    createdAt: now,
+    appliedAt: now
+  };
+
+  if (typeof db?.client?.startSession === "function") {
+    const session = db.client.startSession();
+    try {
+      let txRes = null;
+      await session.withTransaction(async () => {
+        const upsertRes = await ledger.updateOne({ _id: rewardTxId }, { $setOnInsert: ledgerDoc }, { upsert: true, session });
+        const inserted = upsertRes?.upsertedCount === 1 || Boolean(upsertRes?.upsertedId);
+        if (!inserted) {
+          const prof = await profiles.findOne({ _id: memberId }, { session });
+          txRes = { ok: true, credited: safeCoins, balance: Number(prof?.wallet?.coins || 0), idempotentReplay: true };
+          return;
+        }
+        const updated = await profiles.findOneAndUpdate(
+          { _id: memberId },
+          { $inc: { "wallet.coins": safeCoins }, $set: { updatedAt: now } },
+          { returnDocument: "after", session }
+        );
+        const updatedDoc = updated?.value ?? updated;
+        txRes = { ok: true, credited: safeCoins, balance: Number(updatedDoc?.wallet?.coins || 0) };
+      });
+      return txRes;
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  const upsertRes = await ledger.updateOne(
+    { _id: rewardTxId },
+    { $setOnInsert: { ...ledgerDoc, status: "pending", appliedAt: null } },
+    { upsert: true }
+  );
+  const inserted = upsertRes?.upsertedCount === 1 || Boolean(upsertRes?.upsertedId);
+  if (!inserted) {
+    const prof = await ensureProfile(profiles, memberId, now);
+    return { ok: true, credited: safeCoins, balance: Number(prof?.wallet?.coins || 0), idempotentReplay: true };
+  }
+  const updated = await profiles.findOneAndUpdate(
+    { _id: memberId },
+    { $inc: { "wallet.coins": safeCoins }, $set: { updatedAt: now } },
+    { returnDocument: "after" }
+  );
+  const updatedDoc = updated?.value ?? updated;
+  await ledger.updateOne({ _id: rewardTxId }, { $set: { status: "applied", appliedAt: now } });
+  return { ok: true, credited: safeCoins, balance: Number(updatedDoc?.wallet?.coins || 0) };
+}
+
 module.exports = {
   getBattleEntryFee,
   getQuizEntryFee,
+  getFindBallRewardCoins,
   getMemberWalletBalance,
   chargeBattleEntryFee,
   refundBattleEntryFee,
   chargeQuizEntryFee,
-  refundQuizEntryFee
+  refundQuizEntryFee,
+  creditFindBallReward
 };

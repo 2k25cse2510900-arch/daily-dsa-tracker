@@ -317,3 +317,186 @@
     width: min(92vw, 390px);
   }
 }
+
+/* Find the Ball — 3D-Shaded Cups & Stationary Tilted Gaming Table */
+.dsa-cup-shell {
+  background: var(--mem-bg);
+  color: var(--mem-text);
+  border: 1px solid var(--mem-border);
+  border-radius: 20px;
+  padding: 16px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 10px 28px rgba(54, 41, 29, 0.08);
+}
+
+.dsa-cup-intro-card {
+  width: min(560px, 100%);
+  background: #FFFFFF;
+  border: 1px solid var(--mem-border);
+  border-radius: 18px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dsa-cup-diff-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dsa-cup-diff-btn {
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--mem-border);
+  background: #FFFDF9;
+  color: var(--mem-text);
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dsa-cup-diff-btn.is-selected {
+  border-color: var(--mem-accent);
+  background: #FFF2DC;
+}
+
+.dsa-cup-stage-perspective {
+  width: min(680px, 100%);
+  perspective: 920px;
+}
+
+.dsa-cup-table {
+  width: 100%;
+  background: linear-gradient(180deg, #F6E6CD 0%, #EAD2AE 100%);
+  border: 2px solid #D9BC92;
+  border-radius: 22px;
+  padding: 18px 14px;
+  box-shadow: 0 16px 32px rgba(54, 41, 29, 0.14), inset 0 2px 8px rgba(255, 255, 255, 0.65);
+  transform: rotateX(9deg);
+  transform-origin: center center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dsa-cup-row-track {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  border-radius: 14px;
+  background: rgba(255, 248, 236, 0.56);
+  border: 1px solid rgba(217, 188, 146, 0.75);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.dsa-cup-row-track.is-row-correct {
+  background: #E8F5E9;
+  border-color: #66BB6A;
+}
+
+.dsa-cup-row-track.is-row-incorrect {
+  background: #FCE9E5;
+  border-color: #E57373;
+}
+
+.dsa-cup-row-label {
+  position: absolute;
+  left: 10px;
+  top: 6px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #746354;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.dsa-cup-slot-coaster {
+  position: absolute;
+  bottom: 14px;
+  width: 58px;
+  height: 16px;
+  margin-left: -29px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(54, 41, 29, 0.22), rgba(54, 41, 29, 0.05));
+  pointer-events: none;
+}
+
+.dsa-cup-ball {
+  position: absolute;
+  bottom: 16px;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #FFF3B0 0%, #FFC247 45%, #D96B16 100%);
+  box-shadow: 0 4px 10px rgba(54, 41, 29, 0.28);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.dsa-cup-ball.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.dsa-cup-actor {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  width: 74px;
+  height: 82px;
+  margin-left: -37px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 12;
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dsa-cup-actor:disabled {
+  cursor: default;
+}
+
+.dsa-cup-body-wrap {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+}
+
+.dsa-cup-actor.is-lifted .dsa-cup-body-wrap {
+  transform: translateY(-38px) rotate(-7deg);
+}
+
+.dsa-cup-actor.is-selected .dsa-cup-body-wrap {
+  filter: drop-shadow(0 0 8px rgba(232, 121, 50, 0.85));
+}
+
+.dsa-cup-actor.is-golden .dsa-cup-body-wrap {
+  filter: drop-shadow(0 0 10px rgba(255, 194, 71, 0.95));
+}
+
+@media (max-width: 600px) {
+  .dsa-cup-diff-grid {
+    grid-template-columns: 1fr;
+  }
+  .dsa-cup-row-track {
+    height: 98px;
+  }
+  .dsa-cup-actor {
+    width: 64px;
+    height: 72px;
+    margin-left: -32px;
+  }
+}
+

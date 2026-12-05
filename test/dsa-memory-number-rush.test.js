@@ -111,7 +111,8 @@ test("Number Rush UI, animation loop, Cup Tracking placeholder, and index.html w
   assert.match(nrJs, /cancelAnimationFrame/);
   assert.match(nrJs, /window\.confirm/);
   assert.match(nrJs, /sessionStorage/);
-  assert.match(hubJs, /COMING SOON|Coming Soon/);
+  assert.match(hubJs, /MEMORY SHARPENING/);
+  assert.match(hubJs, /Choose your memory challenge\./);
 });
 
 test("Number Rush accuracy formula matches 42 correct / 3 mistakes -> 93.33%", () => {
@@ -146,8 +147,8 @@ test("Number Rush gameplay: sequential 1..50 completion, wrong/future rejections
     assert.equal(hub.status, 200);
     assert.equal(hub.body.modes[0].id, "number-rush");
     assert.equal(hub.body.modes[0].status, "playable");
-    assert.equal(hub.body.modes[1].id, "cup-tracking");
-    assert.equal(hub.body.modes[1].status, "coming_soon");
+    assert.equal(hub.body.modes[1].id, "find-the-ball");
+    assert.equal(hub.body.modes[1].status, "playable");
 
     // 2. Start & begin attempt 1
     const created = await requestJson(server, "POST", "/api/games/memory/number-rush/attempts", { idempotencyKey: "nr-test-001" }, { "x-user": "member-nr1" });
